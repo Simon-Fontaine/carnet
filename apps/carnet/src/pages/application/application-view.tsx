@@ -1,7 +1,14 @@
 import { cn } from "@carnet/core/cn";
 import { profileLanguages } from "@carnet/core/profile";
 import { langName } from "@carnet/core/text";
-import { type ReactNode, useRef, useState, useTransition } from "react";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { DateField } from "~/components/date-field";
 import { AddFileButton, FileList } from "~/components/file-list";
 import { Icon } from "~/components/icons";
@@ -38,7 +45,6 @@ import {
   createLetter,
   deleteApplication,
   restoreApplication,
-  saveOffer,
   setNextStep,
   setStatus,
   updateApplication,
@@ -65,6 +71,10 @@ import { channelLabel, channels, kindInfo, statusInfo } from "~/lib/vocab";
 import { Link, navigate } from "~/router";
 import { SendDialog } from "./send-dialog";
 import { Timeline } from "./timeline";
+
+const ApplicationOfferCard = lazy(() =>
+  import("~/ai/offer-card").then((m) => ({ default: m.ApplicationOfferCard })),
+);
 
 export interface DocCard {
   id: string;
@@ -875,68 +885,9 @@ export function ApplicationView({
             application={application}
           />
           <DetailsCard application={application} />
-          {application.offer && (
-            <Card
-              title={t("application.offerSummary")}
-              description={
-                application.offer.contract
-                  ? application.offer.contract
-                  : undefined
-              }
-              actions={
-                <IconButton
-                  icon="trash"
-                  size="sm"
-                  label={t("application.deleteSummary")}
-                  onClick={() => {
-                    const before = application.offer;
-                    attempt(() => {
-                      saveOffer(application.id, null);
-                      undoToast(t("application.summaryDeleted"), () =>
-                        saveOffer(application.id, before),
-                      );
-                    });
-                  }}
-                />
-              }
-            >
-              <div className="flex flex-col gap-3 text-sm">
-                {application.offer.missions.length > 0 && (
-                  <div>
-                    <div className="mb-1 font-medium text-ink-2">
-                      {t("application.missions")}
-                    </div>
-                    <ul className="list-disc space-y-0.5 pl-4 text-ink-2">
-                      {application.offer.missions.map((m) => (
-                        <li key={m}>{m}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {application.offer.requirements.length > 0 && (
-                  <div>
-                    <div className="mb-1 font-medium text-ink-2">
-                      {t("application.requirements")}
-                    </div>
-                    <ul className="list-disc space-y-0.5 pl-4 text-ink-2">
-                      {application.offer.requirements.map((r) => (
-                        <li key={r}>{r}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {application.offer.keywords.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {application.offer.keywords.map((k) => (
-                      <Badge key={k} tone="grey">
-                        {k}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Card>
-          )}
+          <Suspense fallback={null}>
+            <ApplicationOfferCard application={application} />
+          </Suspense>
           <Card
             title={t("common.notes")}
             description={t("application.forMeOnlyNeverPrinted")}

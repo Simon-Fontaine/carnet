@@ -25,7 +25,7 @@ import { MenuItem, MenuSeparator, Popover } from "./overlays";
 import { Tour } from "./tour";
 import { buttonClass, IconButton, Segmented, Spinner } from "./ui";
 
-const AssistantDrawer = lazy(() => import("~/ai/drawer"));
+const Assistant = lazy(() => import("~/ai/assistant"));
 
 type Count = "today" | "open";
 interface NavItem {
@@ -219,7 +219,7 @@ function AssistantPanel() {
           </div>
         }
       >
-        <AssistantDrawer onClose={closeAssistant} />
+        <Assistant onClose={closeAssistant} />
       </Suspense>
     </aside>
   );

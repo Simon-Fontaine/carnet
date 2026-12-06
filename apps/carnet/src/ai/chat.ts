@@ -1,39 +1,51 @@
 /**
- * Conversations with the assistant: one per document, and one for the
- * assistant beside every page, kept in this browser (IndexedDB "chats"; not
- * in backups), and the loop that runs one turn.
+ * Conversations and the unified agent loop.
  *
- * A conversation only ever grows: its instructions are fixed when it starts,
- * each message carries the state that changed, and what the provider sent is
- * replayed as it came. That keeps the provider's cache warm and its
- * reasoning valid.
+ * Stored locally in IndexedDB ("chats"; never in backups) and synchronized
+ * across open tabs via BroadcastChannel. Both multi-turn chats (`runTurn`)
+ * and one-off tasks (`summarizeOffer`, `complete`) share the same retry and
+ * backoff transport (`callWithRetry`) covering HTTP 429, 5xx, truncated
+ * streams, and provider `pause` turns (server-side URL fetching).
  */
-import { t } from "~/i18n";
-import { idb } from "~/lib/db";
-import { newId, now } from "~/lib/store";
+import { t, type UiLang, uiLang } from "~/i18n";
+import { broadcast, idb } from "~/lib/db";
+import { getStore, newId, now } from "~/lib/store";
 import type { Proposal } from "./edits";
 import {
   type Activity,
   AiError,
   type Item,
+  retryDelayMs,
+  sleepAbortable,
   type Stop,
   type ToolCall,
   type ToolResult,
+  type TurnResult,
   turn,
 } from "./llm";
 import {
   offerFromText,
   offerFromUrl,
   offerSystem,
+  PROMPT_VERSION,
   proposeOfferSummary,
   type ToolSpec,
 } from "./prompt";
 import { addUsage, type ProviderId, type Usage } from "./providers";
+import {
+  type ActionProposal,
+  type CreateDocProposal,
+  isReadTool,
+  type ProfileProposal,
+  runReadTool,
+} from "./tools";
 
 export type Decision = "accepted" | "refused" | "stale";
 
 /** The proposals of one propose_edits call, for the conversation's history. */
 export interface BatchRecord {
+  /** Target document id (set when targeting a draft outside the open editor). */
+  documentId?: string;
   proposals: Proposal[];
   errors: string[];
   decisions: Record<string, Decision>;
@@ -41,29 +53,72 @@ export interface BatchRecord {
   reported?: boolean;
 }
 
+/** The proposals of one propose_actions call. */
+export interface ActionBatchRecord {
+  proposals: ActionProposal[];
+  errors: string[];
+  decisions: Record<string, Decision>;
+  reported?: boolean;
+}
+
+/** The proposals of one propose_profile_edits call. */
+export interface ProfileBatchRecord {
+  proposals: ProfileProposal[];
+  errors: string[];
+  decisions: Record<string, Decision>;
+  reported?: boolean;
+}
+
+/** The proposal of one create_document call. */
+export interface CreateDocRecord {
+  proposal: CreateDocProposal;
+  decision?: Decision;
+  createdDocId?: string;
+  reported?: boolean;
+}
+
 export interface Conversation {
   version: 1;
   /** The document's id, or OVERVIEW (lib/db.ts). */
   id: string;
+  /** Bumped when agent instructions/tools evolve so existing threads upgrade cleanly. */
+  promptVersion?: number;
+  /** Interface language the system prompt was built for. */
+  lang?: UiLang;
   system: string;
   items: Item[];
   /** Fingerprints of the state last sent (context.ts). */
   sent: Record<string, string>;
-  /** By tool call id. */
+  /** Document edit batches, by tool call id. */
   batches: Record<string, BatchRecord>;
+  /** App action batches, by tool call id. */
+  actionBatches?: Record<string, ActionBatchRecord>;
+  /** Profile edit batches, by tool call id. */
+  profileBatches?: Record<string, ProfileBatchRecord>;
+  /** Document creation proposals, by tool call id. */
+  docProposals?: Record<string, CreateDocRecord>;
   createdAt: string;
   updatedAt: string;
 }
 
-export function newConversation(id: string, system: string): Conversation {
+export function newConversation(
+  id: string,
+  system: string,
+  lang: UiLang = uiLang(),
+): Conversation {
   const stamp = now();
   return {
     version: 1,
     id,
+    promptVersion: PROMPT_VERSION,
+    lang,
     system,
     items: [],
     sent: {},
     batches: {},
+    actionBatches: {},
+    profileBatches: {},
+    docProposals: {},
     createdAt: stamp,
     updatedAt: stamp,
   };
@@ -71,19 +126,39 @@ export function newConversation(id: string, system: string): Conversation {
 
 export async function loadConversation(
   id: string,
+  freshSystem?: () => string,
+  lang: UiLang = uiLang(),
 ): Promise<Conversation | null> {
   const saved = await idb.get<Conversation>("chats", id).catch(() => undefined);
-  return saved?.version === 1 && saved.id === id ? saved : null;
+  if (saved?.version !== 1 || saved.id !== id) return null;
+  if (
+    freshSystem &&
+    (saved.promptVersion !== PROMPT_VERSION || saved.lang !== lang)
+  ) {
+    return {
+      ...saved,
+      promptVersion: PROMPT_VERSION,
+      lang,
+      system: freshSystem(),
+      // Reset state fingerprints on prompt upgrade so fresh context is sent cleanly.
+      sent: saved.promptVersion !== PROMPT_VERSION ? {} : saved.sent,
+    };
+  }
+  return saved;
 }
 
 export function saveConversation(conversation: Conversation) {
   return idb
     .put("chats", conversation.id, { ...conversation, updatedAt: now() })
+    .then(() => broadcast({ type: "chats", id: conversation.id }))
     .catch(() => {});
 }
 
 export function deleteConversation(id: string) {
-  return idb.delete("chats", id).catch(() => {});
+  return idb
+    .delete("chats", id)
+    .then(() => broadcast({ type: "chats", id }))
+    .catch(() => {});
 }
 
 /** Native content may be replayed when every past turn came from this very model. */
@@ -107,24 +182,80 @@ export interface Draft {
   activity: Activity | null;
 }
 
-/** What a tool call did: the result told to the assistant, and whether it should try again. */
+/** What a terminal proposal tool call did. */
 export interface Handled {
   result: ToolResult;
   batch?: BatchRecord;
+  actionBatch?: ActionBatchRecord;
+  profileBatch?: ProfileBatchRecord;
+  docProposal?: CreateDocRecord;
   retry: boolean;
 }
 
 const stopped = () => t("ai.stopped");
 
 /**
- * One turn: the person's message, then the assistant's answer, its tool
- * calls handled, and again when a call failed (at most three rounds).
+ * Shared transport wrapper with exponential backoff + jitter + Retry-After
+ * for HTTP 429, 5xx, and truncated streams, plus replay-fallback on 400.
+ */
+async function callWithRetry(options: {
+  target: Target;
+  system: string;
+  items: Item[];
+  tools: ToolSpec[];
+  readUrls?: boolean;
+  replay: boolean;
+  maxTokens: number;
+  signal: AbortSignal;
+  onReset: () => void;
+  onText: (delta: string) => void;
+  onActivity: (activity: Activity) => void;
+}): Promise<TurnResult> {
+  let replay = options.replay;
+  const maxAttempts = 3;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    options.onReset();
+    try {
+      return await turn({
+        ...options.target,
+        system: options.system,
+        items: options.items,
+        tools: options.tools,
+        readUrls: options.readUrls,
+        replay,
+        maxTokens: options.maxTokens,
+        signal: options.signal,
+        onText: options.onText,
+        onActivity: options.onActivity,
+      });
+    } catch (error) {
+      if (options.signal.aborted) throw error;
+      if (error instanceof AiError && error.replay && replay) {
+        replay = false;
+        continue;
+      }
+      const canRetry =
+        attempt < maxAttempts - 1 && error instanceof AiError && error.retry;
+      if (!canRetry) throw error;
+      options.onActivity("retrying");
+      await sleepAbortable(retryDelayMs(attempt, error), options.signal);
+    }
+  }
+  throw new AiError(t("ai.theAisAnswerCouldntBe"));
+}
+
+/**
+ * One unified agent turn:
+ * - Executes Tier A read tools automatically (up to 6 read/pause steps).
+ * - Hands Tier B proposal tools to `options.handle` and stops for user review.
+ * - Retries 429 / 5xx / truncated streams with abortable backoff.
  */
 export async function runTurn(options: {
   conversation: Conversation;
   user: Extract<Item, { kind: "user" }>;
   target: Target;
   tools: ToolSpec[];
+  readUrls?: boolean;
   signal: AbortSignal;
   onDraft: (draft: Draft) => void;
   onChange: (conversation: Conversation) => void;
@@ -142,63 +273,56 @@ export async function runTurn(options: {
   };
   commit(conversation);
 
-  for (let round = 0; round < 3; round++) {
+  let readRounds = 0;
+  let retryRounds = 0;
+
+  for (let round = 0; round < 8; round++) {
     let draft = "";
-    let replay = replayable(conversation.items, target.provider, target.model);
-    let result: Awaited<ReturnType<typeof turn>> | null = null;
-    for (let attempt = 0; attempt < 2 && !result; attempt++) {
-      draft = "";
-      try {
-        result = await turn({
-          ...target,
-          system: conversation.system,
-          items: conversation.items,
-          tools: options.tools,
-          replay,
-          maxTokens: 16000,
-          signal,
-          onText: (delta) => {
-            draft += delta;
-            options.onDraft({ text: draft, activity: "writing" });
+    let result: TurnResult;
+    try {
+      result = await callWithRetry({
+        target,
+        system: conversation.system,
+        items: conversation.items,
+        tools: options.tools,
+        readUrls: options.readUrls,
+        replay: replayable(conversation.items, target.provider, target.model),
+        maxTokens: 16000,
+        signal,
+        onReset: () => {
+          draft = "";
+        },
+        onText: (delta) => {
+          draft += delta;
+          options.onDraft({ text: draft, activity: "writing" });
+        },
+        onActivity: (activity) => options.onDraft({ text: draft, activity }),
+      });
+    } catch (error) {
+      const failed = signal.aborted
+        ? stopped()
+        : error instanceof AiError
+          ? error.message
+          : String(error);
+      commit({
+        ...conversation,
+        items: [
+          ...conversation.items,
+          {
+            kind: "assistant",
+            id: newId(),
+            text: draft,
+            calls: [],
+            provider: target.provider,
+            model: target.model,
+            stop: "end",
+            at: now(),
+            failed,
           },
-          onActivity: (activity) => options.onDraft({ text: draft, activity }),
-        });
-      } catch (error) {
-        const again =
-          !signal.aborted &&
-          attempt === 0 &&
-          error instanceof AiError &&
-          (error.retry || (error.replay && replay));
-        if (again) {
-          if (error instanceof AiError && error.replay) replay = false;
-          continue;
-        }
-        const failed = signal.aborted
-          ? stopped()
-          : error instanceof AiError
-            ? error.message
-            : String(error);
-        commit({
-          ...conversation,
-          items: [
-            ...conversation.items,
-            {
-              kind: "assistant",
-              id: newId(),
-              text: draft,
-              calls: [],
-              provider: target.provider,
-              model: target.model,
-              stop: "end",
-              at: now(),
-              failed,
-            },
-          ],
-        });
-        return;
-      }
+        ],
+      });
+      return;
     }
-    if (!result) return;
 
     const assistant: Extract<Item, { kind: "assistant" }> = {
       kind: "assistant",
@@ -217,51 +341,82 @@ export async function runTurn(options: {
       at: now(),
     };
     commit({ ...conversation, items: [...conversation.items, assistant] });
+
+    // Server-side pause (e.g. Anthropic web_fetch): continue seamlessly.
+    if (result.stop === "pause" && !result.calls.length) {
+      if (readRounds++ >= 6) return;
+      options.onDraft({ text: "", activity: "reading" });
+      continue;
+    }
     if (!result.calls.length) return;
 
-    // Every call is answered, even when it can't be used.
-    const handled = result.calls.map((call): Handled => {
-      if (result.stop === "length")
-        return {
-          result: {
-            callId: call.id,
-            name: call.name,
-            isError: true,
-            content:
-              "Your answer was cut off before this call was complete, so nothing was shown. Propose fewer changes at a time.",
-          },
-          retry: true,
-        };
-      if (result.stop === "refusal")
-        return {
-          result: {
-            callId: call.id,
-            name: call.name,
-            isError: true,
-            content: "Not applied.",
-          },
-          retry: false,
-        };
-      return options.handle(call);
-    });
     const batches = { ...conversation.batches };
-    handled.forEach((h, i) => {
-      if (h.batch) batches[result.calls[i].id] = h.batch;
+    const actionBatches = { ...(conversation.actionBatches ?? {}) };
+    const profileBatches = { ...(conversation.profileBatches ?? {}) };
+    const docProposals = { ...(conversation.docProposals ?? {}) };
+
+    let allRead = true;
+    let shouldRetry = false;
+
+    const results: ToolResult[] = result.calls.map((call) => {
+      if (result.stop === "length") {
+        allRead = false;
+        shouldRetry = true;
+        return {
+          callId: call.id,
+          name: call.name,
+          isError: true,
+          content:
+            "Your answer was cut off before this call was complete, so nothing was shown. Propose fewer changes at a time.",
+        };
+      }
+      if (result.stop === "refusal") {
+        allRead = false;
+        return {
+          callId: call.id,
+          name: call.name,
+          isError: true,
+          content: "Not applied.",
+        };
+      }
+      if (isReadTool(call.name)) {
+        options.onDraft({ text: "", activity: "reading" });
+        return runReadTool(call, getStore());
+      }
+      allRead = false;
+      const handled = options.handle(call);
+      if (handled.batch) batches[call.id] = handled.batch;
+      if (handled.actionBatch) actionBatches[call.id] = handled.actionBatch;
+      if (handled.profileBatch) profileBatches[call.id] = handled.profileBatch;
+      if (handled.docProposal) docProposals[call.id] = handled.docProposal;
+      if (handled.retry) shouldRetry = true;
+      return handled.result;
     });
+
     commit({
       ...conversation,
       batches,
+      actionBatches,
+      profileBatches,
+      docProposals,
       items: [
         ...conversation.items,
         {
           kind: "results",
           id: newId(),
-          results: handled.map((h) => h.result),
+          results,
           at: now(),
         },
       ],
     });
-    if (result.stop === "refusal" || !handled.some((h) => h.retry)) return;
+
+    if (result.stop === "refusal") return;
+    if (allRead) {
+      if (readRounds++ >= 6) return;
+      continue;
+    }
+    if (shouldRetry && retryRounds++ < 2) continue;
+    return;
   }
 }
 
@@ -282,7 +437,7 @@ export function turnUsage(
   return { usage, provider: last?.provider, model: last?.model };
 }
 
-/** A one-off request, outside any conversation. */
+/** A one-off request, outside any conversation, sharing retry/backoff handling. */
 async function once(options: {
   target: Target;
   system: string;
@@ -304,8 +459,9 @@ async function once(options: {
   let usage: Usage | undefined;
   // A provider may pause while it reads a page: it is sent back to carry on.
   for (let round = 0; round < 4; round++) {
-    const result = await turn({
-      ...target,
+    let roundText = "";
+    const result = await callWithRetry({
+      target,
       system: options.system,
       items,
       tools: options.tools,
@@ -313,12 +469,16 @@ async function once(options: {
       replay: true,
       maxTokens: options.maxTokens,
       signal: options.signal,
+      onReset: () => {
+        roundText = "";
+      },
       onText: (delta) => {
-        text += delta;
-        options.onText?.(text);
+        roundText += delta;
+        options.onText?.(text + roundText);
       },
       onActivity: (activity) => options.onActivity?.(activity),
     });
+    text += roundText;
     usage = addUsage(usage, result.usage);
     const call = result.calls.find((c) => c.name === options.until);
     if (call || result.stop !== "pause")
@@ -383,9 +543,6 @@ export async function complete(
     maxTokens: 32000,
     onText,
   });
-  if (result.stop === "length")
-    throw new AiError(
-      t("ai.theAisAnswerWasToo"),
-    );
+  if (result.stop === "length") throw new AiError(t("ai.theAisAnswerWasToo"));
   return { text: result.text, usage: result.usage };
 }

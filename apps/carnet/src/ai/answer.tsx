@@ -1,11 +1,11 @@
 /**
  * The assistant's answers, as the panel shows them: the text, what it is
- * doing meanwhile, and each batch of changes it proposed, with what became
- * of them.
+ * doing meanwhile, word-level diffs, and each batch of document edits with
+ * what became of them.
  */
 import { cn } from "@carnet/core/cn";
 import { Icon } from "~/components/icons";
-import { Button } from "~/components/ui";
+import { Button, ButtonLink } from "~/components/ui";
 import { t, tPlural } from "~/i18n";
 import { getStore } from "~/lib/store";
 import type { Application, Doc } from "~/lib/types";
@@ -13,14 +13,14 @@ import type { BatchRecord, Decision } from "./chat";
 import { wordDiff } from "./diff";
 import { corpusOf, type Proposal, preview, propose } from "./edits";
 import type { Activity } from "./llm";
-import type { AssistantProps } from "./panel";
+import { restorePlaceholders } from "./privacy";
 
 export const activities: Record<Activity, () => string> = {
   thinking: () => t("ai.thinking"),
   writing: () => t("ai.writing"),
-  proposing: () =>
-    t("ai.preparingTheChanges"),
-  reading: () => t("ai.readingTheOffer"),
+  proposing: () => t("ai.preparingTheChanges"),
+  reading: () => t("ai.reading"),
+  retrying: () => t("ai.retrying"),
 };
 
 /** The assistant's text: paragraphs and simple lists, as plain text. */
@@ -56,7 +56,7 @@ export function Prose({ text }: { text: string }) {
   );
 }
 
-function Diff({ before, after }: { before: string; after: string }) {
+export function Diff({ before, after }: { before: string; after: string }) {
   let at = 0;
   return (
     <p className="mt-1 text-sm leading-relaxed">
@@ -106,22 +106,15 @@ function ProposalRow({
   onAccept: () => void;
   onReject: () => void;
 }) {
-  const { edit } = proposal;
-  const removing =
-    edit.op === "remove_bullet" || edit.op === "remove_paragraph";
   return (
-    <li className={cn("px-3 py-2.5", status !== "pending" && "opacity-70")}>
-      <div className="text-sm font-medium text-ink-2">{proposal.label}</div>
-      {removing && proposal.before ? (
-        <p className="mt-1 text-sm text-red line-through decoration-red/60">
-          {proposal.before}
-        </p>
-      ) : (
-        (proposal.before || proposal.after) && (
-          <Diff before={proposal.before} after={proposal.after} />
-        )
+    <li className="px-3 py-2.5">
+      <div className="text-xs font-medium text-ink-3">{proposal.label}</div>
+      {proposal.before || proposal.after ? (
+        <Diff before={proposal.before} after={proposal.after} />
+      ) : null}
+      {proposal.reason && (
+        <p className="mt-1 text-sm text-ink-2">{proposal.reason}</p>
       )}
-      {edit.reason && <p className="mt-1 text-sm text-ink-3">{edit.reason}</p>}
       {proposal.unknown.length > 0 && (
         <p className="mt-1.5 flex items-start gap-1.5 rounded-md bg-amber-soft px-2 py-1.5 text-sm text-ink">
           <Icon
@@ -177,28 +170,43 @@ function ProposalRow({
 
 export function BatchCard({
   batch,
-  props,
+  pendingIds,
+  decisions,
+  onAccept,
+  onReject,
+  onAcceptAll,
+  documentTitle,
+  openDocHref,
 }: {
   batch: BatchRecord;
-  props: AssistantProps;
+  pendingIds: Set<string>;
+  decisions: Record<string, Decision>;
+  onAccept: (id: string) => void;
+  onReject: (id: string) => void;
+  onAcceptAll?: () => void;
+  documentTitle?: string;
+  openDocHref?: string;
 }) {
-  const pending = new Set(props.proposals.map((p) => p.id));
-  const waiting = batch.proposals.filter((p) => pending.has(p.id)).length;
+  const waiting = batch.proposals.filter((p) => pendingIds.has(p.id)).length;
   if (!batch.proposals.length && !batch.errors.length) return null;
   return (
     <div className="rounded-lg border border-line bg-surface shadow-sm">
       {batch.proposals.length > 0 && (
         <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-          <span className="flex items-center gap-1.5 text-sm font-medium">
-            <Icon name="sparkles" size="sm" className="text-blue" />
-            {tPlural("ai.proposedChanges", batch.proposals.length)}
+          <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+            <Icon name="sparkles" size="sm" className="shrink-0 text-blue" />
+            <span className="truncate">
+              {documentTitle
+                ? `${documentTitle} · ${tPlural("ai.proposedChanges", batch.proposals.length)}`
+                : tPlural("ai.proposedChanges", batch.proposals.length)}
+            </span>
           </span>
-          {waiting > 1 && (
+          {waiting > 1 && onAcceptAll && (
             <Button
               size="sm"
               variant="ghost"
               icon="check"
-              onClick={props.onAcceptAll}
+              onClick={onAcceptAll}
             >
               {t("ai.acceptAll")}
             </Button>
@@ -211,15 +219,22 @@ export function BatchCard({
             key={p.id}
             proposal={p}
             status={
-              pending.has(p.id)
+              pendingIds.has(p.id)
                 ? "pending"
-                : (props.decisions[p.id] ?? batch.decisions[p.id] ?? "expired")
+                : (decisions[p.id] ?? batch.decisions[p.id] ?? "expired")
             }
-            onAccept={() => props.onAccept(p.id)}
-            onReject={() => props.onReject(p.id)}
+            onAccept={() => onAccept(p.id)}
+            onReject={() => onReject(p.id)}
           />
         ))}
       </ul>
+      {openDocHref && (
+        <div className="border-t border-line px-3 py-2">
+          <ButtonLink href={openDocHref} size="sm" variant="ghost" icon="pen">
+            {t("ai.openInEditor")}
+          </ButtonLink>
+        </div>
+      )}
       {batch.errors.length > 0 && (
         <details className="border-t border-line px-3 py-2 text-sm text-ink-3">
           <summary className="cursor-pointer">
@@ -247,6 +262,25 @@ function corpusFor(doc: Doc, application: Application | null) {
   );
 }
 
+/** Restore local-only placeholders inside proposed letter edits before diffing/applying. */
+function restoreEditPlaceholders(
+  rawEdits: unknown[],
+  doc: Doc,
+  application: Application | null,
+) {
+  if (doc.kind !== "letter") return rawEdits;
+  const store = getStore();
+  return rawEdits.map((item) => {
+    if (!item || typeof item !== "object") return item;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.text !== "string" || !obj.text.includes("{{")) return item;
+    return {
+      ...obj,
+      text: restorePlaceholders(obj.text, store, application, doc.lang),
+    };
+  });
+}
+
 /**
  * The assistant's changes (15 at most), checked against the document with
  * the pending proposals applied.
@@ -260,9 +294,10 @@ export function proposeBatch(
 ) {
   const store = getStore();
   const context = { profile: store.profile, settings: store.settings };
+  const cleaned = restoreEditPlaceholders(edits.slice(0, 15), doc, application);
   const { proposals, errors } = propose(
     preview(doc, pending, context),
-    edits.slice(0, 15),
+    cleaned,
     {
       ...context,
       corpus: corpusFor(doc, application),

@@ -1,6 +1,7 @@
 /**
- * Copy/paste mode: the request goes to another AI chat, and its answer comes
- * back here.
+ * Unified copy/paste mode: works both inside the document editor (generating
+ * a structured JSON prompt and importing proposed edits + offer summary) and
+ * on any workspace page (copying the sanitized job-search state + request).
  */
 import { type ReactNode, useState } from "react";
 import { Icon } from "~/components/icons";
@@ -8,24 +9,44 @@ import { copyText, toast } from "~/components/overlays";
 import { Button, Textarea } from "~/components/ui";
 import { t, uiLang } from "~/i18n";
 import { saveOffer } from "~/lib/actions";
-import { getStore, now } from "~/lib/store";
+import { takeAsk } from "~/lib/assistant";
+import { getStore, now, useStore } from "~/lib/store";
 import type { OfferSummary } from "~/lib/types";
+import { usePathname } from "~/router";
 import { BatchCard, Prose, proposeBatch } from "./answer";
+import type { EditorBridge } from "./assistant";
 import type { BatchRecord } from "./chat";
-import { contextBlock, contextParts } from "./context";
+import { contextBlock, contextParts, workspaceParts } from "./context";
 import { Starters } from "./frame";
 import { OfferLists } from "./offer-card";
-import type { AssistantProps } from "./panel";
-import { pasteRequest, readOffer, readPasted, starters } from "./prompt";
+import {
+  pasteRequest,
+  readOffer,
+  readPasted,
+  unifiedStarters,
+} from "./prompt";
 
 export function PasteMode({
-  props,
+  editor,
   onBack,
 }: {
-  props: AssistantProps;
+  editor?: EditorBridge;
   onBack: (() => void) | null;
 }) {
-  const [request, setRequest] = useState("");
+  const store = useStore();
+  const pathname = usePathname();
+  const choices = unifiedStarters(
+    store,
+    pathname,
+    editor
+      ? {
+          doc: editor.doc,
+          application: editor.application,
+          pagination: editor.pagination,
+        }
+      : undefined,
+  );
+  const [request, setRequest] = useState(() => (editor ? "" : (takeAsk() ?? "")));
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<{
@@ -34,38 +55,88 @@ export function PasteMode({
     offer: OfferSummary | null;
   } | null>(null);
   const [copied, setCopied] = useState(false);
-  const { doc, application } = props;
-  const choices = starters(doc, application, props.pagination);
 
   const copy = async () => {
-    const profile = doc.frozen?.profile ?? getStore().profile;
-    const { text: state } = contextBlock(
-      contextParts(doc, profile, application, props.pagination),
-      {},
-    );
-    const text = pasteRequest(
-      doc.kind,
-      uiLang(),
+    const lang = uiLang();
+    const currentStore = getStore();
+    const state = editor
+      ? contextBlock(
+          contextParts(
+            editor.doc,
+            editor.doc.frozen?.profile ?? currentStore.profile,
+            editor.application,
+            editor.pagination,
+            currentStore,
+          ),
+          {},
+        ).text
+      : contextBlock(workspaceParts(currentStore, pathname), {}).text;
+    const text = pasteRequest({
+      lang,
       state,
-      request.trim() || choices[0]?.message || "",
-      Boolean(application?.offerUrl && !application.offer),
-    );
-    if (
-      await copyText(
-        text,
-        t("ai.requestCopied"),
-      )
-    )
-      setCopied(true);
+      request: request.trim() || choices[0]?.message || "",
+      editorKind: editor?.doc.kind,
+      canReadUrl: Boolean(
+        editor?.application?.offerUrl && !editor.application.offer,
+      ),
+    });
+    if (await copyText(text, t("ai.requestCopied"))) setCopied(true);
   };
 
+  if (!editor) {
+    return (
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+        <p className="text-sm text-ink-2">
+          {t("ai.withChatgptClaudeGeminiOr")}
+        </p>
+        <Starters
+          list={choices}
+          onPick={(message) => {
+            setRequest(message);
+            setCopied(false);
+          }}
+          selected={request}
+        />
+        <Textarea
+          value={request}
+          onChange={(e) => {
+            setRequest(e.target.value);
+            setCopied(false);
+          }}
+          maxLength={2000}
+          aria-label={t("ai.yourRequest")}
+          placeholder={choices[0]?.message}
+          className="w-full"
+        />
+        <Button
+          className="self-start"
+          icon={copied ? "check" : "copy"}
+          onClick={copy}
+        >
+          {copied ? t("ai.copied") : t("ai.copyRequest")}
+        </Button>
+        {onBack && (
+          <Button
+            variant="ghost"
+            className="self-start"
+            icon="arrowLeft"
+            onClick={onBack}
+          >
+            {t("ai.backToConversation")}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  const { doc, application } = editor;
   const read = () => {
     setError("");
     const parsed = readPasted(answer);
     if (!parsed.ok) return setError(parsed.error);
     const { proposals, errors } = proposeBatch(
       doc,
-      props.proposals,
+      editor.proposals,
       parsed.value.edits,
       application,
       "paste",
@@ -75,11 +146,9 @@ export function PasteMode({
         ? readOffer(parsed.value.offer, "url")
         : null;
     if (!proposals.length && !parsed.value.message && !offer)
-      return setError(
-        errors[0] ??
-          t("ai.theAnswerProposesNoChange"),
-      );
-    if (proposals.length) props.onProposals([...props.proposals, ...proposals]);
+      return setError(errors[0] ?? t("ai.theAnswerProposesNoChange"));
+    if (proposals.length)
+      editor.onProposals([...editor.proposals, ...proposals]);
     setResult({
       message: parsed.value.message,
       batch: { proposals, errors, decisions: {} },
@@ -99,6 +168,8 @@ export function PasteMode({
       </div>
     </li>
   );
+
+  const pendingIds = new Set(editor.proposals.map((p) => p.id));
 
   return (
     <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
@@ -126,16 +197,11 @@ export function PasteMode({
               icon={copied ? "check" : "copy"}
               onClick={copy}
             >
-              {copied
-                ? t("ai.copied")
-                : t("ai.copyRequest")}
+              {copied ? t("ai.copied") : t("ai.copyRequest")}
             </Button>
           </>,
         )}
-        {step(
-          2,
-          t("ai.pasteItIntoYourAi"),
-        )}
+        {step(2, t("ai.pasteItIntoYourAi"))}
         {step(
           3,
           t("ai.pasteTheAnswerHere"),
@@ -162,7 +228,7 @@ export function PasteMode({
               className="mt-2"
               variant="primary"
               icon="sparkles"
-              disabled={!answer.trim() || props.proposals.length > 0}
+              disabled={!answer.trim() || editor.proposals.length > 0}
               onClick={read}
             >
               {t("ai.readTheAnswer")}
@@ -173,7 +239,14 @@ export function PasteMode({
       {result && (
         <div className="flex flex-col gap-2">
           {result.message && <Prose text={result.message} />}
-          <BatchCard batch={result.batch} props={props} />
+          <BatchCard
+            batch={result.batch}
+            pendingIds={pendingIds}
+            decisions={editor.decisions}
+            onAccept={editor.onAccept}
+            onReject={editor.onReject}
+            onAcceptAll={editor.onAcceptAll}
+          />
           {result.offer && application && (
             <div className="rounded-lg border border-line p-3 text-sm">
               <p className="mb-2 font-medium">
@@ -190,9 +263,7 @@ export function PasteMode({
                     savedAt: now(),
                   });
                   setResult({ ...result, offer: null });
-                  toast(
-                    t("ai.offerSummarySaved"),
-                  );
+                  toast(t("ai.offerSummarySaved"));
                 }}
               >
                 {t("ai.saveTheSummary")}

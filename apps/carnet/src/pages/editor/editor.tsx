@@ -48,7 +48,7 @@ import { ProposalControls, ReviewBar, useProposals } from "./proposals";
 import { type Focus, TextToolbar } from "./text-toolbar";
 import { useDocument } from "./use-document";
 
-const Assistant = lazy(() => import("~/ai/panel"));
+const Assistant = lazy(() => import("~/ai/assistant"));
 
 export interface ReusableParagraph {
   text: string;
@@ -559,16 +559,18 @@ export function Editor({ initial }: { initial: Doc }) {
               }
             >
               <Assistant
-                doc={doc}
-                application={application}
-                pagination={pagination}
-                proposals={proposals}
-                decisions={decisions}
-                onProposals={setProposals}
-                onAccept={acceptOne}
-                onReject={rejectOne}
-                onAcceptAll={acceptAll}
-                onRejectAll={rejectAll}
+                editor={{
+                  doc,
+                  application,
+                  pagination,
+                  proposals,
+                  decisions,
+                  onProposals: setProposals,
+                  onAccept: acceptOne,
+                  onReject: rejectOne,
+                  onAcceptAll: acceptAll,
+                  onRejectAll: rejectAll,
+                }}
                 onClose={() => setAssistantOpen(false)}
               />
             </Suspense>

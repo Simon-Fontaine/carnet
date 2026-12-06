@@ -1,7 +1,7 @@
 /**
- * What the two assistants share, the one beside a document and the one beside
- * every page: the frame (header, connection, copy and paste), the first-use
- * notice, the messages, the composer, and the hook that runs a conversation.
+ * The unified assistant's frame: header, optional thread switcher, first-use
+ * privacy notice, connection prompt, thread renderer, composer, and the
+ * `useChat` hook with cross-tab synchronization.
  */
 import { cn } from "@carnet/core/cn";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
@@ -21,6 +21,7 @@ import {
   Textarea,
 } from "~/components/ui";
 import { t, uiLang, useUiLang } from "~/i18n";
+import { onBroadcast } from "~/lib/db";
 import { newId, now } from "~/lib/store";
 import { navigate } from "~/router";
 import { activities, Prose } from "./answer";
@@ -50,7 +51,7 @@ import {
 
 /** Items a conversation adds to the header's menu. */
 export type MenuItems = (close: () => void) => ReactNode;
-export type Head = (items?: MenuItems) => ReactNode;
+export type Head = (items?: MenuItems, subheader?: ReactNode) => ReactNode;
 
 const estimate = (target: Target) =>
   typicalCost(target.provider, target.model, uiLang());
@@ -60,22 +61,19 @@ export function Notice({ target }: { target: Target }) {
   const price = estimate(target);
   return (
     <div className="rounded-lg border border-line bg-sunken/60 p-3 text-sm">
-      <p className="font-medium text-ink">
-        {t("ai.beforeYouStart")}
-      </p>
+      <p className="font-medium text-ink">{t("ai.beforeYouStart")}</p>
       <ul className="mt-1.5 list-disc space-y-1 pl-4 text-ink-2">
-        <li>
-          {t("ai.yourMessagesAndWhatThe", { name })}
-        </li>
+        <li>{t("ai.yourMessagesAndWhatThe", { name })}</li>
         <li>
           {t("ai.handlesThemUnderItsOwn", { name })}
           {price
-            ? t("ai.perMessageWith", { price, model: modelLabel(target.provider, target.model) })
+            ? t("ai.perMessageWith", {
+                price,
+                model: modelLabel(target.provider, target.model),
+              })
             : "."}
         </li>
-        <li>
-          {t("ai.theAssistantProposesYouDecide")}
-        </li>
+        <li>{t("ai.theAssistantProposesYouDecide")}</li>
       </ul>
       <Button
         size="sm"
@@ -91,9 +89,7 @@ export function Notice({ target }: { target: Target }) {
 function Connect({ onPaste }: { onPaste: () => void }) {
   return (
     <div className="flex flex-col gap-3 p-4">
-      <p className="text-ink-2">
-        {t("ai.connectAnAiToTalk")}
-      </p>
+      <p className="text-ink-2">{t("ai.connectAnAiToTalk")}</p>
       <Button
         variant="primary"
         onClick={() =>
@@ -102,9 +98,7 @@ function Connect({ onPaste }: { onPaste: () => void }) {
       >
         {t("ai.signInWithOpenrouter")}
       </Button>
-      <p className="text-sm text-ink-3">
-        {t("ai.oneAccountForClaudeGpt")}
-      </p>
+      <p className="text-sm text-ink-3">{t("ai.oneAccountForClaudeGpt")}</p>
       <ButtonLink href="/settings#assistant">
         {t("ai.useAnAnthropicOpenaiOr")}
       </ButtonLink>
@@ -143,62 +137,65 @@ export function AssistantFrame({
   // The key is read when a request leaves, never kept in the page's state.
   const target: Target | null = active ? { ...active, key: "" } : null;
 
-  const head: Head = (items) => (
-    <header className="flex items-center gap-2 border-b border-line py-2 pr-2 pl-4">
-      <Icon name="sparkles" className="text-accent" />
-      <div className="min-w-0 flex-1">
-        <h2 className="font-semibold">{t("nav.assistant")}</h2>
-        <p className="truncate text-xs text-ink-3">
-          {pasting
-            ? t("ai.copyAndPasteWithAnother")
-            : active
-              ? `${modelLabel(active.provider, active.model)} · ${providers[active.provider].label}`
-              : t("ai.notConnectedYet")}
-        </p>
-      </div>
-      <Popover
-        align="end"
-        button={(p) => (
-          <IconButton
-            icon="more"
-            label={t("ai.assistantOptions")}
-            {...p}
-          />
-        )}
-      >
-        {(close) => (
-          <>
-            {items?.(close)}
-            <MenuItem
-              icon="copy"
-              onSelect={() => {
-                close();
-                setPasting(!pasting);
-              }}
-            >
-              {pasting
-                ? t("ai.backToConversation")
-                : t("ai.copyAndPasteWithAnother")}
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem
-              icon="settings"
-              onSelect={() => {
-                close();
-                navigate("/settings#assistant");
-              }}
-            >
-              {t("ai.assistantSettings")}
-            </MenuItem>
-          </>
-        )}
-      </Popover>
-      <IconButton
-        icon="x"
-        label={t("ai.closeTheAssistant")}
-        onClick={onClose}
-      />
-    </header>
+  const head: Head = (items, subheader) => (
+    <div className="border-b border-line">
+      <header className="flex items-center gap-2 py-2 pr-2 pl-4">
+        <Icon name="sparkles" className="text-accent" />
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold">{t("nav.assistant")}</h2>
+          <p className="truncate text-xs text-ink-3">
+            {pasting
+              ? t("ai.copyAndPasteWithAnother")
+              : active
+                ? `${modelLabel(active.provider, active.model)} · ${providers[active.provider].label}`
+                : t("ai.notConnectedYet")}
+          </p>
+        </div>
+        <Popover
+          align="end"
+          button={(p) => (
+            <IconButton
+              icon="more"
+              label={t("ai.assistantOptions")}
+              {...p}
+            />
+          )}
+        >
+          {(close) => (
+            <>
+              {items?.(close)}
+              <MenuItem
+                icon="copy"
+                onSelect={() => {
+                  close();
+                  setPasting(!pasting);
+                }}
+              >
+                {pasting
+                  ? t("ai.backToConversation")
+                  : t("ai.copyAndPasteWithAnother")}
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem
+                icon="settings"
+                onSelect={() => {
+                  close();
+                  navigate("/settings#assistant");
+                }}
+              >
+                {t("ai.assistantSettings")}
+              </MenuItem>
+            </>
+          )}
+        </Popover>
+        <IconButton
+          icon="x"
+          label={t("ai.closeTheAssistant")}
+          onClick={onClose}
+        />
+      </header>
+      {subheader && <div className="px-4 pb-2.5">{subheader}</div>}
+    </div>
   );
 
   return (
@@ -228,67 +225,87 @@ export function AssistantFrame({
 /** One turn to send: the person's text, the state and what the tools do. */
 interface Turn {
   text: string;
-  /** The conversation as it goes out (the editor marks the decisions it reports). */
   conversation: Conversation;
   parts: ContextPart[];
   tools: ToolSpec[];
+  readUrls?: boolean;
   handle: (call: ToolCall) => Handled;
   /** What screen readers hear once the answer is in. */
   done: () => string;
 }
 
-/** A conversation: loaded once, sent turn by turn, started again on request. */
+/** A conversation: loaded once, synced across tabs, sent turn by turn. */
 export function useChat(id: string, system: () => string, target: Target) {
+  const lang = useUiLang();
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [status, setStatus] = useState("");
   const controller = useRef<AbortController | null>(null);
-  // The instructions are written when a conversation starts, in the
-  // interface's language of that moment.
   const instructions = useRef(system);
   instructions.current = system;
+  const busyRef = useRef(false);
+  busyRef.current = draft !== null;
 
   useEffect(() => {
     let live = true;
-    loadConversation(id).then((saved) => {
-      if (live)
-        setConversation(saved ?? newConversation(id, instructions.current()));
+    const load = () => {
+      void loadConversation(id, () => instructions.current(), lang).then(
+        (saved) => {
+          if (live)
+            setConversation(
+              saved ?? newConversation(id, instructions.current(), lang),
+            );
+        },
+      );
+    };
+    setConversation(null);
+    load();
+    const stopSync = onBroadcast((msg) => {
+      if (msg.type === "chats" && msg.id === id && !busyRef.current) load();
     });
     return () => {
       live = false;
+      stopSync();
       controller.current?.abort();
     };
-  }, [id]);
+  }, [id, lang]);
 
   const busy = draft !== null;
 
   /** Sends a turn; false when it can't go (busy, or no key). */
-  const send = (turn: Turn) => {
+  const send = (turnReq: Turn) => {
     const key = keyOf(target.provider);
     if (busy || !key) return false;
     const { text: context, sent } = contextBlock(
-      turn.parts,
-      turn.conversation.sent,
+      turnReq.parts,
+      turnReq.conversation.sent,
     );
     const abort = new AbortController();
     controller.current = abort;
     setStatus("");
     setDraft({ text: "", activity: "thinking" });
     void runTurn({
-      conversation: { ...turn.conversation, sent },
-      user: { kind: "user", id: newId(), text: turn.text, context, at: now() },
+      conversation: { ...turnReq.conversation, sent },
+      user: {
+        kind: "user",
+        id: newId(),
+        text: turnReq.text,
+        context,
+        at: now(),
+      },
       target: { ...target, key },
-      tools: turn.tools,
+      tools: turnReq.tools,
+      readUrls: turnReq.readUrls,
       signal: abort.signal,
       onDraft: setDraft,
       onChange: setConversation,
-      handle: turn.handle,
+      handle: turnReq.handle,
     })
       .catch(toastError)
       .finally(() => {
         setDraft(null);
         controller.current = null;
-        setStatus(turn.done());
+        setStatus(turnReq.done());
       });
     return true;
   };
@@ -297,7 +314,7 @@ export function useChat(id: string, system: () => string, target: Target) {
     if (!conversation || busy) return;
     const before = conversation;
     void deleteConversation(before.id);
-    setConversation(newConversation(before.id, instructions.current()));
+    setConversation(newConversation(before.id, instructions.current(), lang));
     undoToast(t("ai.newConversation"), () => {
       setConversation(before);
       void saveConversation(before);
@@ -382,12 +399,15 @@ export function Thread({
       : {};
     const cost =
       usage && provider && model ? costOf(provider, model, usage) : undefined;
+    const cards = item.calls.map((c) => (
+      <Fragment key={c.id}>{call(c)}</Fragment>
+    ));
+    const hasContent = Boolean(item.text || item.failed || cards.some(Boolean));
+    if (!hasContent && !last) return;
     rendered.push(
       <div key={item.id} className="flex flex-col gap-2">
         {item.text && <Prose text={item.text} />}
-        {item.calls.map((c) => (
-          <Fragment key={c.id}>{call(c)}</Fragment>
-        ))}
+        {cards}
         {item.failed && (
           <p className="flex items-start gap-1.5 text-sm text-red">
             <Icon name="warning" size="sm" className="mt-0.5 shrink-0" />
