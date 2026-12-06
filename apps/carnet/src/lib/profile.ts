@@ -1,5 +1,9 @@
 /** Changes to the profile that come from documents ("Reprendre dans le profil"). */
-import type { Profile, ProfileText } from "@carnet/core/profile";
+import {
+  type Profile,
+  type ProfileText,
+  profileLanguages,
+} from "@carnet/core/profile";
 import { withLang } from "@carnet/core/text";
 import type { Lang } from "./types";
 
@@ -9,8 +13,12 @@ export interface Adopt {
   text: string;
 }
 
-const set = (current: ProfileText | undefined, lang: Lang, text: string) =>
-  withLang(current, lang, text) as ProfileText;
+const set = (
+  current: ProfileText | undefined,
+  lang: Lang,
+  text: string,
+  siblings: readonly Lang[],
+) => withLang(current, lang, text, siblings) as ProfileText;
 
 /**
  * Put wordings adapted in a document back into the profile: headline,
@@ -19,32 +27,34 @@ const set = (current: ProfileText | undefined, lang: Lang, text: string) =>
  * not place (a bullet that exists only in the CV, for instance).
  */
 export function adoptInProfile(profile: Profile, items: Adopt[]): string[] {
+  const siblings = profileLanguages(profile);
   const missed: string[] = [];
   for (const item of items) {
     const { key, lang, text } = item;
     if (key === "headline") {
-      profile.headline = set(profile.headline, lang, text);
+      profile.headline = set(profile.headline, lang, text, siblings);
       continue;
     }
     if (key === "summary") {
-      profile.summary = set(profile.summary, lang, text);
+      profile.summary = set(profile.summary, lang, text, siblings);
       continue;
     }
     if (key.startsWith("title:")) {
       const section = profile.sections.find((s) => s.id === key.slice(6));
-      if (section) section.title = set(section.title, lang, text);
+      if (section) section.title = set(section.title, lang, text, siblings);
       else missed.push(key);
       continue;
     }
     const [sid, id, field, bullet] = key.split(":");
     const section = profile.sections.find((s) => s.id === sid);
     if (section?.kind === "text" && id === "text") {
-      section.text = set(section.text, lang, text);
+      section.text = set(section.text, lang, text, siblings);
       continue;
     }
     if (section?.kind === "skills") {
       const group = section.groups.find((g) => g.id === id);
-      if (group && field === "name") group.name = set(group.name, lang, text);
+      if (group && field === "name")
+        group.name = set(group.name, lang, text, siblings);
       else missed.push(key);
       continue;
     }
@@ -59,7 +69,7 @@ export function adoptInProfile(profile: Profile, items: Adopt[]): string[] {
     }
     if (field === "b") {
       const highlight = entry.highlights?.find((h) => h.id === bullet);
-      if (highlight) highlight.text = set(highlight.text, lang, text);
+      if (highlight) highlight.text = set(highlight.text, lang, text, siblings);
       else missed.push(key);
     } else if (
       field === "title" ||
@@ -67,7 +77,7 @@ export function adoptInProfile(profile: Profile, items: Adopt[]): string[] {
       field === "note" ||
       field === "summary"
     )
-      entry[field] = set(entry[field], lang, text);
+      entry[field] = set(entry[field], lang, text, siblings);
     else missed.push(key);
   }
   return missed;

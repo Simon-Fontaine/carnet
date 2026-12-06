@@ -1,27 +1,29 @@
 /**
- * The job offer, read by the AI. The person checks its summary before it is
- * saved with the application, where the assistant uses it.
+ * The job offer, read by the AI. Shared between the Editor's assistant panel
+ * and the Application detail page. Enforces the first-use privacy notice,
+ * tracks estimated cost, and requires the person to confirm before saving.
  */
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "~/components/icons";
-import { toast } from "~/components/overlays";
-import { Button, Spinner, Textarea } from "~/components/ui";
-import { t } from "~/i18n";
+import { attempt, toast, undoToast } from "~/components/overlays";
+import { Button, Card, IconButton, Spinner, Textarea } from "~/components/ui";
+import { t, useUiLang } from "~/i18n";
 import { saveOffer } from "~/lib/actions";
 import { now } from "~/lib/store";
 import type { Application, OfferSummary } from "~/lib/types";
 import { activities } from "./answer";
 import { summarizeOffer, type Target } from "./chat";
-import { keyOf } from "./connection";
+import { keyOf, useConnection } from "./connection";
+import { Notice } from "./frame";
 import type { Activity } from "./llm";
 import { readOffer } from "./prompt";
-import { providers } from "./providers";
+import { costOf, formatCost, providers, type Usage } from "./providers";
 
 export function OfferLists({ offer }: { offer: OfferSummary }) {
   const rows: [string, string[]][] = [
-    [t("Missions", "Missions"), offer.missions],
-    [t("Demandé", "Asked for"), offer.requirements],
-    [t("Mots-clés", "Keywords"), offer.keywords],
+    [t("ai.missions"), offer.missions],
+    [t("ai.askedFor"), offer.requirements],
+    [t("ai.keywords"), offer.keywords],
   ];
   return (
     <dl className="flex flex-col gap-2 text-sm">
@@ -43,8 +45,7 @@ export function OfferLists({ offer }: { offer: OfferSummary }) {
         <div className="text-ink-3">
           {[
             offer.contract,
-            offer.language &&
-              t(`Langue : ${offer.language}`, `Language: ${offer.language}`),
+            offer.language && t("ai.language", { language: offer.language }),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -57,26 +58,35 @@ export function OfferLists({ offer }: { offer: OfferSummary }) {
 export function OfferCard({
   application,
   target,
+  expanded = false,
 }: {
   application: Application;
   target: Target;
+  /** When shown on the Application detail page, display saved summary open by default. */
+  expanded?: boolean;
 }) {
+  const lang = useUiLang();
+  const connection = useConnection();
+  const noticed = connection.prefs.noticeSeen;
   const [step, setStep] = useState<
     "idle" | "paste" | "busy" | "review" | "open"
-  >("idle");
+  >(expanded ? "open" : "idle");
   const [activity, setActivity] = useState<Activity | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [candidate, setCandidate] = useState<OfferSummary | null>(null);
+  const [usage, setUsage] = useState<Usage | undefined>();
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const canRead =
     Boolean(application.offerUrl) && providers[target.provider].readsUrls;
 
   const read = async (source: { url: string } | { text: string }) => {
+    if (!noticed) return;
     const key = keyOf(target.provider);
     if (!key) return;
     setError("");
+    setUsage(undefined);
     setStep("busy");
     const abort = new AbortController();
     controller.current = abort;
@@ -87,28 +97,25 @@ export function OfferCard({
         abort.signal,
         setActivity,
       );
+      setUsage(result.usage);
       const offer = readOffer(result.input, "url" in source ? "url" : "text");
       if (!offer) {
-        setError(
-          result.text.trim() ||
-            t(
-              "L'IA n'a pas pu lire l'offre. Collez son texte.",
-              "The AI couldn't read the offer. Paste its text.",
-            ),
-        );
+        setError(result.text.trim() || t("ai.theAiCouldntReadThe"));
         setStep("paste");
         return;
       }
       setCandidate(offer);
       setStep("review");
     } catch (e) {
-      if (abort.signal.aborted) return setStep("idle");
+      if (abort.signal.aborted) return setStep(expanded ? "open" : "idle");
       setError(e instanceof Error ? e.message : String(e));
       setStep("paste");
     } finally {
       setActivity(null);
     }
   };
+
+  const cost = usage ? costOf(target.provider, target.model, usage) : undefined;
 
   if (
     application.offer &&
@@ -117,44 +124,63 @@ export function OfferCard({
     step !== "busy"
   )
     return (
-      <div className="rounded-lg border border-line px-3 py-2 text-sm">
-        <div className="flex items-center gap-2">
-          <Icon name="check" size="sm" className="text-green" />
-          <span className="flex-1 text-ink-2">
-            {t("Résumé de l'offre enregistré", "Offer summary saved")}
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setStep(step === "open" ? "idle" : "open")}
+      <div
+        className={
+          expanded
+            ? "text-sm"
+            : "rounded-lg border border-line bg-sunken/45 px-3 py-2 text-sm"
+        }
+      >
+        {!expanded && (
+          <div className="flex items-center gap-2">
+            <Icon name="check" size="sm" className="text-green" />
+            <span className="flex-1 text-ink-2">
+              {t("ai.offerSummarySaved")}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setStep(step === "open" ? "idle" : "open")}
+            >
+              {step === "open" ? t("ai.hide") : t("ai.view")}
+            </Button>
+          </div>
+        )}
+        {(expanded || step === "open") && (
+          <div
+            className={
+              expanded
+                ? "flex flex-col gap-3"
+                : "mt-2 flex flex-col gap-2 border-t border-line pt-2"
+            }
           >
-            {step === "open" ? t("Masquer", "Hide") : t("Voir", "View")}
-          </Button>
-        </div>
-        {step === "open" && (
-          <div className="mt-2 flex flex-col gap-2 border-t border-line pt-2">
             <OfferLists offer={application.offer} />
-            <div className="flex gap-2">
-              {canRead && (
+            {!noticed ? (
+              <Notice target={target} />
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {canRead && (
+                  <Button
+                    size="sm"
+                    onClick={() => read({ url: application.offerUrl })}
+                  >
+                    {t("ai.readTheOfferAgain")}
+                  </Button>
+                )}
                 <Button
                   size="sm"
-                  onClick={() => read({ url: application.offerUrl })}
+                  variant="ghost"
+                  onClick={() => setStep("paste")}
                 >
-                  {t("Relire l'offre", "Read the offer again")}
+                  {t("ai.pasteItsText")}
                 </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setStep("paste")}
-              >
-                {t("Coller son texte", "Paste its text")}
-              </Button>
-            </div>
+              </div>
+            )}
           </div>
         )}
       </div>
     );
+
   if (
     !application.offer &&
     application.kind !== "offer" &&
@@ -162,17 +188,25 @@ export function OfferCard({
   )
     return null;
 
+  if (!noticed) return <Notice target={target} />;
+
   return (
-    <div className="rounded-lg border border-line bg-sunken/60 px-3 py-2.5 text-sm">
+    <div
+      className={
+        expanded
+          ? "text-sm"
+          : "rounded-lg border border-line bg-sunken/45 p-3 text-sm"
+      }
+    >
       {step === "review" && candidate ? (
         <>
-          <p className="mb-2 font-medium">
-            {t(
-              "Le résumé de l'offre est-il juste ?",
-              "Is this summary of the offer right?",
-            )}
-          </p>
+          <p className="mb-2 font-medium">{t("ai.isThisSummaryOfThe")}</p>
           <OfferLists offer={candidate} />
+          {cost !== undefined && (
+            <p className="mt-2 text-xs text-ink-3">
+              {providers[target.provider].label} · {formatCost(cost, lang)}
+            </p>
+          )}
           <div className="mt-3 flex gap-2">
             <Button
               size="sm"
@@ -180,19 +214,18 @@ export function OfferCard({
               icon="check"
               onClick={() => {
                 saveOffer(application.id, { ...candidate, savedAt: now() });
-                setStep("idle");
-                toast(
-                  t(
-                    "Résumé de l'offre enregistré avec la candidature",
-                    "Offer summary saved with the application",
-                  ),
-                );
+                setStep(expanded ? "open" : "idle");
+                toast(t("ai.offerSummarySavedWithThe"));
               }}
             >
-              {t("Enregistrer", "Save")}
+              {t("common.save")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setStep("idle")}>
-              {t("Annuler", "Cancel")}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setStep(expanded ? "open" : "idle")}
+            >
+              {t("common.cancel")}
             </Button>
           </div>
         </>
@@ -200,16 +233,14 @@ export function OfferCard({
         <div className="flex items-center gap-2 text-ink-2">
           <Spinner size={13} />
           <span className="flex-1">
-            {activity
-              ? activities[activity]()
-              : t("Lecture de l'offre…", "Reading the offer…")}
+            {activity ? activities[activity]() : t("ai.readingTheOffer")}
           </span>
           <Button
             size="sm"
             variant="ghost"
             onClick={() => controller.current?.abort()}
           >
-            {t("Arrêter", "Stop")}
+            {t("common.stop")}
           </Button>
         </div>
       ) : step === "paste" ? (
@@ -221,17 +252,14 @@ export function OfferCard({
         >
           {error && <p className="mb-2 text-red">{error}</p>}
           <label htmlFor="offer-text" className="font-medium">
-            {t("Texte de l'offre", "Text of the offer")}
+            {t("ai.textOfTheOffer")}
           </label>
           <Textarea
             id="offer-text"
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={30000}
-            placeholder={t(
-              "Collez ici le texte de l'offre…",
-              "Paste the text of the offer here…",
-            )}
+            placeholder={t("ai.pasteTheTextOfThe")}
             className="mt-1 max-h-48 w-full"
           />
           <div className="mt-2 flex gap-2">
@@ -241,27 +269,25 @@ export function OfferCard({
               variant="primary"
               disabled={text.trim().length <= 40}
             >
-              {t("Résumer l'offre", "Summarise the offer")}
+              {t("ai.summariseTheOffer")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setStep("idle")}>
-              {t("Annuler", "Cancel")}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setStep(expanded ? "open" : "idle")}
+            >
+              {t("common.cancel")}
             </Button>
           </div>
         </form>
       ) : (
         <>
-          <p className="text-ink-2">
-            {t(
-              "L'offre n'est pas encore lue. Une fois son résumé vérifié, l'assistant s'en servira.",
-              "The offer hasn't been read yet. Once you've checked its summary, the assistant will use it.",
-            )}
-          </p>
+          <p className="text-ink-2">{t("ai.theOfferHasntBeenRead")}</p>
           {!canRead && application.offerUrl && (
             <p className="mt-1 text-ink-3">
-              {t(
-                `${providers[target.provider].label} ne sait pas ouvrir une adresse précise : collez le texte de l'offre.`,
-                `${providers[target.provider].label} can't open a given address: paste the text of the offer.`,
-              )}
+              {t("ai.cantOpenAGivenAddress", {
+                label: providers[target.provider].label,
+              })}
             </p>
           )}
           <div className="mt-2 flex flex-wrap gap-2">
@@ -271,7 +297,7 @@ export function OfferCard({
                 variant="primary"
                 onClick={() => read({ url: application.offerUrl })}
               >
-                {t("Lire l'offre", "Read the offer")}
+                {t("ai.readTheOffer")}
               </Button>
             )}
             <Button
@@ -279,11 +305,63 @@ export function OfferCard({
               variant={canRead ? "ghost" : "primary"}
               onClick={() => setStep("paste")}
             >
-              {t("Coller son texte", "Paste its text")}
+              {t("ai.pasteItsText")}
             </Button>
           </div>
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Self-contained offer card for `/applications/:id`: displays a saved offer
+ * summary (without duplicating markup) and lets the person read, paste or
+ * refresh the job offer directly on the Application page when AI is connected.
+ */
+export function ApplicationOfferCard({
+  application,
+}: {
+  application: Application;
+}) {
+  const connection = useConnection();
+  const active = connection.active;
+  const target: Target | null = active ? { ...active, key: "" } : null;
+
+  const canShow =
+    Boolean(application.offer) ||
+    (Boolean(target) &&
+      (application.kind === "offer" || Boolean(application.offerUrl)));
+  if (!canShow) return null;
+
+  return (
+    <Card
+      title={t("application.offerSummary")}
+      description={application.offer?.contract || undefined}
+      actions={
+        application.offer ? (
+          <IconButton
+            icon="trash"
+            size="sm"
+            label={t("application.deleteSummary")}
+            onClick={() => {
+              const before = application.offer;
+              attempt(() => {
+                saveOffer(application.id, null);
+                undoToast(t("application.summaryDeleted"), () =>
+                  saveOffer(application.id, before),
+                );
+              });
+            }}
+          />
+        ) : undefined
+      }
+    >
+      {target ? (
+        <OfferCard application={application} target={target} expanded />
+      ) : (
+        application.offer && <OfferLists offer={application.offer} />
+      )}
+    </Card>
   );
 }

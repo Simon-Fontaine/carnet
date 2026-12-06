@@ -31,3 +31,18 @@ export function writePref(
     // Storage blocked: the value lasts for this visit, in memory.
   }
 }
+
+/** Follow changes made to a browser preference in another tab. */
+export function onPrefChange(
+  key: string,
+  listener: (value: string | null) => void,
+) {
+  if (typeof window === "undefined") return () => {};
+  const handler = (event: StorageEvent) => {
+    if (event.storageArea !== localStorage) return;
+    if (event.key === null || event.key === key)
+      listener(event.key === null ? readPref(key) : event.newValue);
+  };
+  window.addEventListener("storage", handler);
+  return () => window.removeEventListener("storage", handler);
+}

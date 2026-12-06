@@ -29,23 +29,20 @@ export function PeriodPicker({
     ...(/^\d{4}-\d{2}-\d{2}$/.test(since)
       ? [
           {
-            label: t(
-              `Depuis l'inscription (${short(since)})`,
-              `Since registering (${short(since)})`,
-            ),
+            label: t("report.sinceRegistering", { since: short(since) }),
             from: since,
             to: now,
           },
         ]
       : []),
-    { label: t("Ce mois-ci", "This month"), from: `${month}01`, to: now },
+    { label: t("report.thisMonth"), from: `${month}01`, to: now },
     {
-      label: t("Le mois dernier", "Last month"),
+      label: t("report.lastMonth"),
       from: `${lastMonthEnd.slice(0, 8)}01`,
       to: lastMonthEnd,
     },
     {
-      label: t("Les 3 derniers mois", "The last 3 months"),
+      label: t("report.theLast3Months"),
       from: addDays(now, -90),
       to: now,
     },
@@ -53,7 +50,7 @@ export function PeriodPicker({
   return (
     <section>
       <h2 className="mb-2 text-sm font-semibold text-ink-2">
-        {t("Période", "Period")}
+        {t("report.period")}
       </h2>
       <div className="flex flex-col gap-1">
         {presets.map((p) => {
@@ -82,7 +79,7 @@ export function PeriodPicker({
             htmlFor={`${ids}-from`}
             className="mb-1 block text-xs font-medium text-ink-3"
           >
-            {t("Du", "From")}
+            {t("report.from")}
           </label>
           <DateField
             id={`${ids}-from`}
@@ -96,7 +93,7 @@ export function PeriodPicker({
             htmlFor={`${ids}-to`}
             className="mb-1 block text-xs font-medium text-ink-3"
           >
-            {t("Au", "To")}
+            {t("report.to")}
           </label>
           <DateField
             id={`${ids}-to`}

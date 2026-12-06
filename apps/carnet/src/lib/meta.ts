@@ -3,7 +3,7 @@
  * the data: when it was last backed up, the sync folder, persistence.
  */
 import { useSyncExternalStore } from "react";
-import { idb } from "./db";
+import { broadcast, idb, onBroadcast } from "./db";
 
 export interface Meta {
   /** Last ZIP export or sync (ISO); empty: never. */
@@ -40,6 +40,7 @@ const defaults: Meta = {
 };
 
 let meta: Meta = { ...defaults };
+let writing: Promise<void> = Promise.resolve();
 const listeners = new Set<() => void>();
 
 export async function loadMeta() {
@@ -48,14 +49,26 @@ export async function loadMeta() {
   for (const listener of listeners) listener();
 }
 
+onBroadcast((message) => {
+  if (message.type === "meta") {
+    writing = writing.then(() => loadMeta()).catch(() => {});
+  }
+});
+
 export function getMeta(): Meta {
   return meta;
 }
 
 export function setMeta(patch: Partial<Meta>) {
   meta = { ...meta, ...patch };
+  const snapshot = meta;
   for (const listener of listeners) listener();
-  void idb.put("meta", "meta", meta).catch(() => {});
+  writing = writing
+    .then(async () => {
+      await idb.put("meta", "meta", snapshot);
+      broadcast({ type: "meta" });
+    })
+    .catch(() => {});
 }
 
 export function useMeta(): Meta {

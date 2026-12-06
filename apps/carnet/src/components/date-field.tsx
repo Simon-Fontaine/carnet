@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { t, uiLang } from "~/i18n";
+import { locale, t, type UiLang, uiLang } from "~/i18n";
 import {
   describe,
   monthName,
@@ -35,7 +35,7 @@ function fieldClass(inline: boolean | undefined, invalid: boolean) {
   return cn(
     "h-8 w-full min-w-0 rounded-md border pr-8 text-ink transition-colors duration-150 focus:outline-none focus:ring-2",
     inline
-      ? "bg-transparent pl-2 hover:bg-hover focus:bg-surface"
+      ? "bg-transparent pl-2 hover:bg-hover focus:bg-surface pointer-coarse:border-line/70 pointer-coarse:bg-sunken/40"
       : "bg-surface pl-2.5 shadow-sm hover:border-line-strong",
     invalid
       ? "border-red focus:ring-red-soft"
@@ -54,7 +54,7 @@ function triggerClass(inline: boolean | undefined, open: boolean) {
       : "text-ink-3 hover:bg-hover hover:text-ink",
     inline &&
       !open &&
-      "opacity-0 group-focus-within/field:opacity-100 group-hover/field:opacity-100",
+      "opacity-0 group-focus-within/field:opacity-100 group-hover/field:opacity-100 pointer-coarse:opacity-100",
   );
 }
 
@@ -92,10 +92,30 @@ function Picker({
 const months = (short = false) =>
   Array.from({ length: 12 }, (_, i) => capitalize(monthName(i + 1, short)));
 
-const WEEKDAYS = {
-  fr: ["Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di"],
-  en: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
-};
+/** Monday–Sunday short weekday headers from Intl, for the active locale. */
+const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+const weekdayCache = new Map<string, { id: string; label: string }[]>();
+function weekdays(): { id: string; label: string }[] {
+  const loc = locale();
+  const cached = weekdayCache.get(loc);
+  if (cached) return cached;
+  const fmt = new Intl.DateTimeFormat(loc, {
+    weekday: "short",
+    timeZone: "UTC",
+  });
+  // 2024-01-01 is a Monday.
+  const list = DAY_KEYS.map((id, i) => ({
+    id,
+    label: capitalize(
+      fmt
+        .format(Date.UTC(2024, 0, 1 + i))
+        .replace(/\.$/, "")
+        .slice(0, 2),
+    ),
+  }));
+  weekdayCache.set(loc, list);
+  return list;
+}
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -154,7 +174,6 @@ export function DateField({
   /** Among inline values (inline-field.tsx): text until focused. */
   inline?: boolean;
 }) {
-  const lang = uiLang();
   const [text, setText] = useState(short(value));
   const [focused, setFocused] = useState(false);
   const picker = usePopover();
@@ -193,7 +212,7 @@ export function DateField({
   // Inline, an empty date reads like the other empty values until focused.
   const effectivePlaceholder =
     placeholder ??
-    (inline && !focused ? t("Ajouter", "Add") : t("jj/mm/aaaa", "dd/mm/yyyy"));
+    (inline && !focused ? t("common.add") : t("dateField.ddMmYyyy"));
 
   const pickDay = (iso: string) => {
     onChange(iso);
@@ -251,10 +270,10 @@ export function DateField({
       <button
         type="button"
         popoverTarget={picker.id}
-        aria-label={t("Choisir dans le calendrier", "Pick from the calendar")}
+        aria-label={t("dateField.pickFromTheCalendar")}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={t("Calendrier", "Calendar")}
+        title={t("dateField.calendar")}
         onClick={() => {
           if (!open) syncView(value || nowIso);
         }}
@@ -266,13 +285,13 @@ export function DateField({
       <Picker
         state={picker}
         anchor={wrapRef}
-        label={t("Calendrier", "Calendar")}
+        label={t("dateField.calendar")}
         className="w-68"
       >
         <div className="mb-2.5 flex items-center justify-between gap-1">
           <button
             type="button"
-            aria-label={t("Mois précédent", "Previous month")}
+            aria-label={t("dateField.previousMonth")}
             onClick={() => shiftMonth(-1)}
             className="flex size-7 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
           >
@@ -280,7 +299,7 @@ export function DateField({
           </button>
           <div className="flex items-center gap-1.5">
             <select
-              aria-label={t("Mois", "Month")}
+              aria-label={t("dateField.month")}
               value={viewMonth}
               onChange={(e) => setViewMonth(Number(e.target.value))}
               className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm font-semibold text-ink hover:bg-hover focus:border-accent focus:outline-none"
@@ -292,7 +311,7 @@ export function DateField({
               ))}
             </select>
             <select
-              aria-label={t("Année", "Year")}
+              aria-label={t("dateField.year")}
               value={viewYear}
               onChange={(e) => setViewYear(Number(e.target.value))}
               className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-1 text-sm font-semibold text-ink tabular-nums hover:bg-hover focus:border-accent focus:outline-none"
@@ -306,7 +325,7 @@ export function DateField({
           </div>
           <button
             type="button"
-            aria-label={t("Mois suivant", "Next month")}
+            aria-label={t("dateField.nextMonth")}
             onClick={() => shiftMonth(1)}
             className="flex size-7 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
           >
@@ -315,9 +334,9 @@ export function DateField({
         </div>
 
         <div className="mb-1 grid grid-cols-7 text-center text-xs font-medium text-ink-3">
-          {WEEKDAYS[lang].map((w) => (
-            <span key={w} className="py-1">
-              {w}
+          {weekdays().map((w) => (
+            <span key={w.id} className="py-1">
+              {w.label}
             </span>
           ))}
         </div>
@@ -355,7 +374,7 @@ export function DateField({
             onClick={() => pickDay(nowIso)}
             className="rounded-xs px-2 py-1 font-medium text-accent transition-colors hover:bg-accent-soft"
           >
-            {t("Aujourd'hui", "Today")}
+            {t("common.today")}
           </button>
           {!required && value && (
             <button
@@ -367,7 +386,7 @@ export function DateField({
               }}
               className="rounded-xs px-2 py-1 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
             >
-              {t("Effacer", "Clear")}
+              {t("common.clear")}
             </button>
           )}
         </div>
@@ -383,20 +402,17 @@ export function DateField({
           {parsed.ok
             ? parsed.value
               ? describe(parsed.value)
-              : t("Aucune date", "No date")
-            : t(
-                `${parsed.error} — essayez 12/11, « hier » ou « novembre »`,
-                `${parsed.error} — try 12/11, "yesterday" or "November"`,
-              )}
+              : t("dateField.noDate")
+            : t("dateField.try1211YesterdayOr", { error: parsed.error })}
         </div>
       )}
     </div>
   );
 }
 
-function formatMonthDisplay(value: string | undefined, lang: "fr" | "en") {
+function formatMonthDisplay(value: string | undefined, _lang: UiLang) {
   if (!value) return "";
-  if (value === "present") return lang === "fr" ? "Aujourd'hui" : "Present";
+  if (value === "present") return t("dateField.present");
   const m = /^(\d{4})-(\d{2})$/.exec(value);
   if (m) {
     const month = Number(m[2]);
@@ -474,7 +490,7 @@ export function MonthPicker({
               (disabled || present) && "text-ink-3",
             )}
           >
-            {display || placeholder || t("Choisir…", "Pick…")}
+            {display || placeholder || t("dateField.pick")}
           </span>
           {(!value || present || disabled) && (
             <Icon name="calendar" size="sm" className="shrink-0 text-ink-3" />
@@ -485,8 +501,8 @@ export function MonthPicker({
           <div className="absolute top-1 right-1 flex items-center gap-0.5">
             <button
               type="button"
-              aria-label={t("Effacer la date", "Clear date")}
-              title={t("Effacer", "Clear")}
+              aria-label={t("dateField.clearDate")}
+              title={t("common.clear")}
               onClick={() => choose(undefined)}
               className="flex size-6 items-center justify-center rounded-xs text-ink-3 transition-colors hover:bg-hover hover:text-ink"
             >
@@ -509,20 +525,20 @@ export function MonthPicker({
       <Picker
         state={picker}
         anchor={wrapRef}
-        label={t("Choisir un mois ou une année", "Pick a month or year")}
+        label={t("dateField.pickAMonthOrYear")}
         className="w-64"
       >
         <div className="mb-2.5 flex items-center justify-between gap-1">
           <button
             type="button"
-            aria-label={t("Année précédente", "Previous year")}
+            aria-label={t("dateField.previousYear")}
             onClick={() => setViewYear((y) => y - 1)}
             className="flex size-7 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
           >
             <Icon name="chevronLeft" size="sm" />
           </button>
           <select
-            aria-label={t("Année", "Year")}
+            aria-label={t("dateField.year")}
             value={viewYear}
             onChange={(e) => setViewYear(Number(e.target.value))}
             className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-2 text-sm font-semibold text-ink tabular-nums hover:bg-hover focus:border-accent focus:outline-none"
@@ -535,7 +551,7 @@ export function MonthPicker({
           </select>
           <button
             type="button"
-            aria-label={t("Année suivante", "Next year")}
+            aria-label={t("dateField.nextYear")}
             onClick={() => setViewYear((y) => y + 1)}
             className="flex size-7 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
           >
@@ -577,7 +593,7 @@ export function MonthPicker({
                 : "text-ink-2 hover:bg-hover hover:text-ink",
             )}
           >
-            {t(`Année seule (${viewYear})`, `Year only (${viewYear})`)}
+            {t("dateField.yearOnly", { viewYear })}
           </button>
           {value && (
             <button
@@ -585,7 +601,7 @@ export function MonthPicker({
               onClick={() => choose(undefined)}
               className="rounded-xs px-2 py-1 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
             >
-              {t("Effacer", "Clear")}
+              {t("common.clear")}
             </button>
           )}
         </div>
@@ -635,7 +651,7 @@ export function TimeField({
       <input
         id={id}
         value={text}
-        placeholder={inline && !focused ? t("Ajouter", "Add") : "hh:mm"}
+        placeholder={inline && !focused ? t("common.add") : "hh:mm"}
         autoComplete="off"
         aria-invalid={invalid || undefined}
         onFocus={() => setFocused(true)}
@@ -657,10 +673,10 @@ export function TimeField({
       />
       <button
         type="button"
-        aria-label={t("Choisir une heure", "Pick a time")}
+        aria-label={t("dateField.pickATime")}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={t("Heure", "Time")}
+        title={t("dateField.time")}
         popoverTarget={picker.id}
         className={triggerClass(inline, open)}
       >
@@ -670,7 +686,7 @@ export function TimeField({
       <Picker
         state={picker}
         anchor={wrapRef}
-        label={t("Choisir une heure", "Pick a time")}
+        label={t("dateField.pickATime")}
         className="w-46"
       >
         <div className="scrollbar-thin grid max-h-52 grid-cols-2 gap-1 overflow-y-auto pr-0.5">
@@ -709,7 +725,7 @@ export function TimeField({
               }}
               className="rounded-xs px-2 py-0.5 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
             >
-              {t("Effacer", "Clear")}
+              {t("common.clear")}
             </button>
           </div>
         )}
@@ -717,7 +733,7 @@ export function TimeField({
 
       {invalid && !focused && (
         <div className="absolute top-full left-0 z-20 mt-1 rounded-md bg-red px-2 py-0.5 text-xs whitespace-nowrap text-accent-ink shadow-sm">
-          {t("Format : 14:30 ou 14h30", "Format: 14:30")}
+          {t("dateField.format1430")}
         </div>
       )}
     </div>

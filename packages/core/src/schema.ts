@@ -8,30 +8,31 @@
  * Documented in packages/core/README.md.
  */
 import { z } from "zod";
+import { LANG_CODE_RE } from "./text.ts";
 
 export const PROFILE_FORMAT = "carnet-profile";
 export const PROFILE_VERSION = 1;
 
-const text = z
-  .union([
-    z.string().max(4000),
-    z.strictObject({
-      fr: z.string().max(4000).optional(),
-      en: z.string().max(4000).optional(),
-    }),
-  ])
-  .describe(
-    'The same text in every language ("Java"), or one per language ({ "fr": "Projets", "en": "Projects" }).',
-  );
-
 /** The formats values must match; profile.ts names them in its messages. */
 export const patterns = {
   id: /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/,
+  lang: LANG_CODE_RE,
   /** Web pages only: never `javascript:` or `data:`. */
   url: /^https?:\/\/[^\s]+$/i,
   date: /^\d{4}(-(0[1-9]|1[0-2]))?$/,
   photo: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/,
 };
+
+const langCode = z
+  .string()
+  .regex(patterns.lang)
+  .describe('BCP-47 language code, e.g. "fr", "en", "nl", "de".');
+
+const text = z
+  .union([z.string().max(4000), z.record(langCode, z.string().max(4000))])
+  .describe(
+    'The same text in every language ("Java"), or one per language ({ "fr": "Projets", "en": "Projects", "nl": "Projecten" }).',
+  );
 
 const id = z
   .string()
@@ -55,10 +56,7 @@ const period = z.strictObject({
 
 const shortText = z.union([
   z.string().max(80),
-  z.strictObject({
-    fr: z.string().max(80).optional(),
-    en: z.string().max(80).optional(),
-  }),
+  z.record(langCode, z.string().max(80)),
 ]);
 
 const place = z.strictObject({
@@ -135,6 +133,11 @@ export const profileSchema = z.strictObject({
     .max(40)
     .optional()
     .describe("When the profile last changed (ISO 8601)."),
+  languages: z
+    .array(langCode)
+    .max(12)
+    .optional()
+    .describe("Languages actively maintained in this profile."),
   name: z.string().min(1).max(100),
   headline: text,
   summary: text.optional(),

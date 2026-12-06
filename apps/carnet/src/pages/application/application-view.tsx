@@ -1,5 +1,14 @@
 import { cn } from "@carnet/core/cn";
-import { type ReactNode, useRef, useState, useTransition } from "react";
+import { profileLanguages } from "@carnet/core/profile";
+import { langName } from "@carnet/core/text";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { DateField } from "~/components/date-field";
 import { AddFileButton, FileList } from "~/components/file-list";
 import { Icon } from "~/components/icons";
@@ -8,8 +17,10 @@ import {
   InlineField,
   InlineSelect,
 } from "~/components/inline-field";
+import { contentLangOptions, displayLang } from "~/components/lang-select";
 import {
   attempt,
+  ConfirmDialog,
   MenuItem,
   MenuLabel,
   MenuSeparator,
@@ -18,6 +29,7 @@ import {
   toastError,
   undoToast,
 } from "~/components/overlays";
+import { PostponeMenu } from "~/components/postpone-menu";
 import { Page } from "~/components/shell";
 import {
   Badge,
@@ -27,27 +39,20 @@ import {
   IconButton,
   Input,
 } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, uiLang } from "~/i18n";
 import {
   createCv,
   createLetter,
   deleteApplication,
   restoreApplication,
-  saveOffer,
   setNextStep,
   setStatus,
   updateApplication,
   uploadFile,
 } from "~/lib/actions";
-import {
-  addDays,
-  compact,
-  describe,
-  onDate,
-  relative,
-  today,
-} from "~/lib/dates";
+import { addDays, compact, onDate, relative, today } from "~/lib/dates";
 import { openFile } from "~/lib/files";
+import { useStore } from "~/lib/store";
 import type {
   Application,
   FileRecord,
@@ -55,12 +60,15 @@ import type {
   NextStep,
   ShownStatus,
 } from "~/lib/types";
-import { statuses } from "~/lib/types";
+import { openStatuses, statuses } from "~/lib/types";
 import { channelLabel, channels, kindInfo, statusInfo } from "~/lib/vocab";
-import { movedToLabel } from "~/pages/today-actions";
 import { Link, navigate } from "~/router";
 import { SendDialog } from "./send-dialog";
 import { Timeline } from "./timeline";
+
+const ApplicationOfferCard = lazy(() =>
+  import("~/ai/offer-card").then((m) => ({ default: m.ApplicationOfferCard })),
+);
 
 export interface DocCard {
   id: string;
@@ -94,8 +102,10 @@ export interface Shown {
 
 export type Templates = { id: string; title: string; lang: string }[];
 
-const langName = (lang: string) =>
-  lang === "fr" ? t("En français", "In French") : t("En anglais", "In English");
+const inLangName = (lang: string) => {
+  const name = langName(lang, uiLang());
+  return t("application.in", { name });
+};
 
 function StatusMenu({
   application,
@@ -124,21 +134,27 @@ function StatusMenu({
     >
       {(close) => (
         <>
-          <MenuLabel>{t("Statut", "Status")}</MenuLabel>
+          <MenuLabel>{t("report.doc.col.status")}</MenuLabel>
           {statuses.map((status) => (
             <MenuItem
               key={status}
-              hint={statusInfo[status].hint}
+              hint={
+                status === "sent" && shown.status === "no_response"
+                  ? t("application.shownAsNoResponseAfter", {
+                      limit: shown.limit,
+                    })
+                  : statusInfo[status].hint
+              }
               onSelect={() => {
                 close();
+                if (status === application.status) return;
                 const before = application.status;
                 attempt(() => {
                   setStatus(application.id, status);
                   undoToast(
-                    t(
-                      `Statut : ${statusInfo[status].label}`,
-                      `Status: ${statusInfo[status].label}`,
-                    ),
+                    t("application.status", {
+                      label: statusInfo[status].label,
+                    }),
                     () => setStatus(application.id, before),
                   );
                 });
@@ -183,12 +199,12 @@ function NextStepCard({ application }: { application: Application }) {
 
   return (
     <Card
-      title={t("Prochaine étape", "Next step")}
+      title={t("application.nextStep")}
       actions={
         next && !editing ? (
           <IconButton
             icon="pen"
-            label={t("Modifier", "Edit")}
+            label={t("common.edit")}
             size="sm"
             onClick={() => setEditing(true)}
           />
@@ -199,36 +215,30 @@ function NextStepCard({ application }: { application: Application }) {
         <div className="flex flex-col gap-2">
           <Input
             autoFocus
-            aria-label={t("Quoi ?", "What?")}
+            aria-label={t("application.what")}
             value={draft.note}
-            placeholder={t(
-              "Relancer, préparer l'entretien…",
-              "Follow up, prepare the interview…",
-            )}
+            placeholder={t("application.followUpPrepareTheInterview")}
             onChange={(e) => setDraft({ ...draft, note: e.target.value })}
             onKeyDown={(e) => e.key === "Enter" && save()}
           />
           <DateField
             value={draft.date}
             prefer="future"
-            placeholder={t(
-              "Quand ? « lundi », « 15/12 », « janvier »",
-              'When? "Monday", "15/12", "January"',
-            )}
+            placeholder={t("application.whenMonday1512January")}
             onChange={(date) => setDraft({ ...draft, date })}
           />
           <div className="mt-1 flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
             <Button size="sm" variant="primary" onClick={save}>
-              {t("Enregistrer", "Save")}
+              {t("common.save")}
             </Button>
           </div>
         </div>
       ) : next ? (
         <div>
-          <p className="font-medium">{next.note || t("À faire", "To do")}</p>
+          <p className="font-medium">{next.note || t("common.todo")}</p>
           {next.date && (
             <p className="mt-0.5 text-sm text-ink-2 first-letter:uppercase">
               {onDate(next.date, true)}
@@ -241,53 +251,15 @@ function NextStepCard({ application }: { application: Application }) {
               onClick={() =>
                 attempt(() => {
                   setNextStep(application.id, null);
-                  undoToast(t("Étape faite", "Step done"), () =>
+                  undoToast(t("application.stepDone"), () =>
                     setNextStep(application.id, next),
                   );
                 })
               }
             >
-              {t("Fait", "Done")}
+              {t("application.done")}
             </Button>
-            <Popover
-              button={(props) => (
-                <Button size="sm" variant="ghost" {...props}>
-                  {t("Reporter", "Postpone")}
-                </Button>
-              )}
-            >
-              {(close) => {
-                const now = new Date();
-                const nextMonth = `${now.getFullYear() + (now.getMonth() === 11 ? 1 : 0)}-${String(((now.getMonth() + 1) % 12) + 1).padStart(2, "0")}`;
-                return (
-                  <>
-                    {[
-                      [t("Dans 3 jours", "In 3 days"), addDays(today(), 3)],
-                      [t("Dans une semaine", "In a week"), addDays(today(), 7)],
-                      [
-                        t("Dans deux semaines", "In two weeks"),
-                        addDays(today(), 14),
-                      ],
-                      [t("Le mois prochain", "Next month"), nextMonth],
-                    ].map(([label, date]) => (
-                      <MenuItem
-                        key={label}
-                        hint={describe(date, false)}
-                        onSelect={() => {
-                          close();
-                          attempt(() => {
-                            setNextStep(application.id, { ...next, date });
-                            toast(movedToLabel(date));
-                          });
-                        }}
-                      >
-                        {label}
-                      </MenuItem>
-                    ))}
-                  </>
-                );
-              }}
-            </Popover>
+            <PostponeMenu applicationId={application.id} next={next} />
           </div>
         </div>
       ) : (
@@ -300,7 +272,7 @@ function NextStepCard({ application }: { application: Application }) {
           className="flex w-full items-center gap-2 text-left text-ink-2 hover:text-ink"
         >
           <Icon name="plus" size="sm" />
-          {t("Prévoir quelque chose", "Plan something")}
+          {t("application.planSomething")}
         </button>
       )}
     </Card>
@@ -324,7 +296,7 @@ function AttachSentPdfButton({ fileId }: { fileId: string }) {
           start(async () => {
             try {
               await uploadFile({ file: chosen, fillId: fileId });
-              toast(t("PDF envoyé ajouté", "Sent PDF attached"));
+              toast(t("application.sentPdfAttached"));
             } catch (error) {
               toastError(error);
             }
@@ -339,7 +311,7 @@ function AttachSentPdfButton({ fileId }: { fileId: string }) {
         className="relative z-10"
         onClick={() => input.current?.click()}
       >
-        {t("Joindre le PDF", "Attach PDF")}
+        {t("application.attachPdf")}
       </Button>
     </>
   );
@@ -372,7 +344,7 @@ function DocumentsCard({
 
   return (
     <Card
-      title={t("Documents", "Documents")}
+      title={t("nav.documents")}
       actions={
         <AddFileButton
           applicationId={application.id}
@@ -399,35 +371,41 @@ function DocumentsCard({
                   {doc.sentAt ? (
                     <>
                       <Icon name="lock" size="sm" className="text-ink-3" />
-                      {t(
-                        `Envoyé le ${compact(doc.sentAt)}`,
-                        `Sent on ${compact(doc.sentAt)}`,
-                      )}
+                      {t("application.sentOn", { sentAt: compact(doc.sentAt) })}
                     </>
                   ) : (
-                    t(
-                      `Brouillon · modifié ${relative(doc.updatedAt.slice(0, 10))}`,
-                      `Draft · edited ${relative(doc.updatedAt.slice(0, 10))}`,
-                    )
+                    t("application.draftEdited", {
+                      relative: relative(doc.updatedAt.slice(0, 10)),
+                    })
                   )}
                   <span className="text-ink-3">· {doc.lang.toUpperCase()}</span>
                 </div>
               </div>
-              {doc.pdf ? (
-                <button
-                  type="button"
-                  title={doc.pdf.name}
-                  onClick={() => doc.pdf && openFile(doc.pdf).catch(toastError)}
-                  className="relative z-10 flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
-                >
-                  <Icon name="external" size="sm" />
-                  {t("PDF envoyé", "Sent PDF")}
-                </button>
-              ) : doc.waitingPdf ? (
-                <AttachSentPdfButton fileId={doc.waitingPdf.id} />
-              ) : null}
+              <div className="relative z-10 flex items-center gap-1.5">
+                {doc.pdf ? (
+                  <button
+                    type="button"
+                    title={doc.pdf.name}
+                    onClick={() =>
+                      doc.pdf && void openFile(doc.pdf).catch(toastError)
+                    }
+                    className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+                  >
+                    <Icon name="external" size="sm" />
+                    {t("application.sentPdf")}
+                  </button>
+                ) : doc.waitingPdf ? (
+                  <AttachSentPdfButton fileId={doc.waitingPdf.id} />
+                ) : null}
+                <IconButton
+                  icon="print"
+                  size="sm"
+                  label={t("common.printPdf")}
+                  onClick={() => navigate(`/print/${doc.id}?from=application`)}
+                />
+              </div>
               <span className="hidden items-center gap-1 text-sm font-medium text-ink-2 group-hover:text-accent sm:flex">
-                {doc.sentAt ? t("Voir", "View") : t("Ouvrir", "Open")}
+                {doc.sentAt ? t("application.view") : t("application.open")}
                 <Icon name="arrowRight" size="sm" />
               </span>
             </li>
@@ -435,138 +413,137 @@ function DocumentsCard({
         </ul>
       )}
 
-      {(!hasCv || !hasLetter) && (
-        <div className="mb-4 flex flex-wrap gap-2">
-          {!hasCv && (
-            <Popover
-              button={(props) => (
-                <Button icon="plus" {...props}>
-                  {t("Créer le CV", "Create the CV")}
-                </Button>
-              )}
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Popover
+          button={(props) => (
+            <Button
+              icon="plus"
+              variant={hasCv ? "ghost" : "secondary"}
+              size={hasCv ? "sm" : "md"}
+              {...props}
             >
-              {(close) => (
+              {hasCv
+                ? t("application.anotherCv")
+                : t("application.createTheCv")}
+            </Button>
+          )}
+        >
+          {(close) => (
+            <div className="max-h-80 overflow-y-auto">
+              {cvTemplates.length > 0 && (
+                <MenuLabel>{t("application.startingFrom")}</MenuLabel>
+              )}
+              {cvTemplates.map((template) => (
+                <MenuItem
+                  key={template.id}
+                  hint={
+                    template.lang === application.lang
+                      ? undefined
+                      : inLangName(template.lang)
+                  }
+                  onSelect={() => {
+                    close();
+                    open(() =>
+                      createCv({
+                        fromId: template.id,
+                        applicationId: application.id,
+                        lang: application.lang,
+                      }),
+                    );
+                  }}
+                >
+                  {template.title}
+                </MenuItem>
+              ))}
+              {cvTemplates.length > 0 && <MenuSeparator />}
+              <MenuItem
+                hint={t("application.yourWholeProfileToSort")}
+                onSelect={() => {
+                  close();
+                  open(() =>
+                    createCv({
+                      applicationId: application.id,
+                      lang: application.lang,
+                    }),
+                  );
+                }}
+              >
+                {t("application.fullCv")}
+              </MenuItem>
+            </div>
+          )}
+        </Popover>
+        <Popover
+          button={(props) => (
+            <Button
+              icon="plus"
+              variant={hasLetter ? "ghost" : "secondary"}
+              size={hasLetter ? "sm" : "md"}
+              {...props}
+            >
+              {hasLetter
+                ? t("application.anotherLetter")
+                : t("application.writeTheLetter")}
+            </Button>
+          )}
+        >
+          {(close) => (
+            <div className="max-h-80 overflow-y-auto">
+              <MenuItem
+                hint={t("application.recipientSubjectAndGreetingFilled")}
+                onSelect={() => {
+                  close();
+                  open(() =>
+                    createLetter({
+                      applicationId: application.id,
+                      lang: application.lang,
+                    }),
+                  );
+                }}
+              >
+                {t("application.newLetter")}
+              </MenuItem>
+              {letters.length > 0 && (
                 <>
-                  {cvTemplates.length > 0 && (
-                    <MenuLabel>{t("À partir de", "Starting from")}</MenuLabel>
-                  )}
-                  {cvTemplates.map((template) => (
+                  <MenuSeparator />
+                  <MenuLabel>{t("application.startFromALetter")}</MenuLabel>
+                  {letters.map((letter) => (
                     <MenuItem
-                      key={template.id}
+                      key={letter.id}
                       hint={
-                        template.lang === application.lang
+                        letter.lang === application.lang
                           ? undefined
-                          : langName(template.lang)
+                          : inLangName(letter.lang)
                       }
                       onSelect={() => {
                         close();
                         open(() =>
-                          createCv({
-                            fromId: template.id,
+                          createLetter({
+                            fromId: letter.id,
                             applicationId: application.id,
                             lang: application.lang,
                           }),
                         );
                       }}
                     >
-                      {template.title}
+                      {letter.title}
                     </MenuItem>
                   ))}
-                  {cvTemplates.length > 0 && <MenuSeparator />}
-                  <MenuItem
-                    hint={t(
-                      "Tout votre profil, à trier ensuite",
-                      "Your whole profile, to sort afterwards",
-                    )}
-                    onSelect={() => {
-                      close();
-                      open(() =>
-                        createCv({
-                          applicationId: application.id,
-                          lang: application.lang,
-                        }),
-                      );
-                    }}
-                  >
-                    {t("CV complet", "Full CV")}
-                  </MenuItem>
                 </>
               )}
-            </Popover>
+            </div>
           )}
-          {!hasLetter && (
-            <Popover
-              button={(props) => (
-                <Button icon="plus" {...props}>
-                  {t("Écrire la lettre", "Write the letter")}
-                </Button>
-              )}
-            >
-              {(close) => (
-                <div className="max-h-80 overflow-y-auto">
-                  <MenuItem
-                    hint={t(
-                      "Destinataire, objet et formule déjà remplis",
-                      "Recipient, subject and greeting filled in",
-                    )}
-                    onSelect={() => {
-                      close();
-                      open(() =>
-                        createLetter({
-                          applicationId: application.id,
-                          lang: application.lang,
-                        }),
-                      );
-                    }}
-                  >
-                    {t("Nouvelle lettre", "New letter")}
-                  </MenuItem>
-                  {letters.length > 0 && (
-                    <>
-                      <MenuSeparator />
-                      <MenuLabel>
-                        {t("Repartir d'une lettre", "Start from a letter")}
-                      </MenuLabel>
-                      {letters.map((letter) => (
-                        <MenuItem
-                          key={letter.id}
-                          hint={
-                            letter.lang === application.lang
-                              ? undefined
-                              : langName(letter.lang)
-                          }
-                          onSelect={() => {
-                            close();
-                            open(() =>
-                              createLetter({
-                                fromId: letter.id,
-                                applicationId: application.id,
-                                lang: application.lang,
-                              }),
-                            );
-                          }}
-                        >
-                          {letter.title}
-                        </MenuItem>
-                      ))}
-                    </>
-                  )}
-                </div>
-              )}
-            </Popover>
-          )}
-        </div>
-      )}
+        </Popover>
+      </div>
 
       {sentFiles.length > 0 && (
         <div>
           <div className="mb-1 text-sm font-medium text-ink-3">
             {application.appliedOn
-              ? t(
-                  `Envoyé le ${compact(application.appliedOn)}`,
-                  `Sent on ${compact(application.appliedOn)}`,
-                )
-              : t("Envoyé", "Sent")}
+              ? t("application.sentOn2", {
+                  appliedOn: compact(application.appliedOn),
+                })
+              : t("report.doc.col.sent")}
           </div>
           <FileList files={sentFiles} waitingByLabel={waitingByLabel} />
         </div>
@@ -574,7 +551,7 @@ function DocumentsCard({
       {proofs.length > 0 && (
         <div className="mt-3">
           <div className="mb-1 text-sm font-medium text-ink-3">
-            {t("Preuves", "Proofs")}
+            {t("application.proofs")}
           </div>
           <FileList files={proofs} waitingByLabel={waitingByLabel} />
         </div>
@@ -583,55 +560,56 @@ function DocumentsCard({
         sentFiles.length === 0 &&
         proofs.length === 0 &&
         application.appliedOn && (
-          <p className="text-ink-3">
-            {t(
-              "Aucun fichier gardé pour cette candidature.",
-              "No file kept for this application.",
-            )}
-          </p>
+          <p className="text-ink-3">{t("application.noFileKeptForThis")}</p>
         )}
     </Card>
   );
 }
 
 function DetailsCard({ application }: { application: Application }) {
+  const store = useStore();
+  const ui = uiLang();
+  const langOptions = contentLangOptions([
+    application.lang,
+    ...profileLanguages(store.profile),
+  ]);
   const save = (field: keyof Application) => (value: string) =>
     updateApplication(application.id, { [field]: value });
   return (
     <Card
-      title={t("Détails", "Details")}
+      title={t("application.details")}
       bodyClassName="flex flex-col gap-3 px-5 pt-3 pb-5"
     >
       <InlineField
-        label={t("Entreprise", "Company")}
+        label={t("report.doc.col.company")}
         value={application.company}
         onSave={save("company")}
       />
       <InlineField
-        label={t("Poste", "Position")}
+        label={t("report.doc.col.position")}
         value={application.position}
         onSave={save("position")}
-        placeholder={t("Intitulé exact de l'offre", "The offer's exact title")}
+        placeholder={t("application.theOffersExactTitle")}
       />
       <div className="grid grid-cols-2 gap-x-6">
         <InlineField
-          label={t("Lieu", "Place")}
+          label={t("common.place")}
           value={application.location}
           onSave={save("location")}
-          placeholder={t("Ville", "City")}
+          placeholder={t("common.city")}
         />
         <InlineSelect
-          label={t("Langue", "Language")}
+          label={t("common.language")}
           value={application.lang}
-          options={[
-            { value: "fr", label: t("Français", "French") },
-            { value: "en", label: t("Anglais", "English") },
-          ]}
+          options={langOptions.map((code) => ({
+            value: code,
+            label: displayLang(code, ui),
+          }))}
           onSave={(lang) => updateApplication(application.id, { lang })}
         />
       </div>
       <InlineSelect
-        label={t("Type", "Type")}
+        label={t("report.doc.col.kind")}
         value={application.kind}
         options={(Object.keys(kindInfo) as Application["kind"][]).map((k) => ({
           value: k,
@@ -640,10 +618,10 @@ function DetailsCard({ application }: { application: Application }) {
         onSave={(kind) => updateApplication(application.id, { kind })}
       />
       <InlineSelect
-        label={t("Canal", "Channel")}
+        label={t("report.doc.col.channel")}
         value={application.channel}
         options={[
-          { value: "", label: t("Non précisé", "Not specified") },
+          { value: "", label: t("application.notSpecified") },
           ...(application.channel && !channels.includes(application.channel)
             ? [{ value: application.channel, label: application.channel }]
             : []),
@@ -652,19 +630,19 @@ function DetailsCard({ application }: { application: Application }) {
         onSave={(channel) => updateApplication(application.id, { channel })}
       />
       <InlineField
-        label={t("Contact", "Contact")}
+        label={t("report.doc.col.contact")}
         value={application.contact}
         onSave={save("contact")}
-        placeholder={t("ex. Mme Dupont (RH)", "e.g. Ms Smith (HR)")}
+        placeholder={t("application.eGMsSmithHr")}
       />
       <InlineField
-        label={t("Référence", "Reference")}
+        label={t("report.doc.col.reference")}
         value={application.reference}
         onSave={save("reference")}
-        placeholder={t("Numéro de l'offre", "The offer's number")}
+        placeholder={t("application.theOffersNumber")}
       />
       <InlineField
-        label={t("Lien de l'offre", "Link to the offer")}
+        label={t("application.linkToTheOffer")}
         type="url"
         value={application.offerUrl}
         onSave={save("offerUrl")}
@@ -677,7 +655,7 @@ function DetailsCard({ application }: { application: Application }) {
       />
       {application.appliedOn && (
         <InlineDate
-          label={t("Envoyée le", "Sent on")}
+          label={t("common.sentOn")}
           value={application.appliedOn}
           onSave={save("appliedOn")}
         />
@@ -708,9 +686,19 @@ export function ApplicationView({
 }) {
   const [sending, setSending] = useState(false);
   const [composer, setComposer] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const preparing = application.status === "preparing";
   const info = statusInfo[shown.status];
   const safeOffer = /^https?:\/\//i.test(application.offerUrl);
+  const removeApplication = () =>
+    attempt(() => {
+      const snapshot = deleteApplication(application.id);
+      navigate("/applications");
+      undoToast(
+        t("application.applicationDeleted", { company: application.company }),
+        () => restoreApplication(snapshot),
+      );
+    });
 
   const documents = (
     <DocumentsCard
@@ -724,11 +712,8 @@ export function ApplicationView({
   );
   const timeline = (
     <Card
-      title={t("Suivi", "Timeline")}
-      description={t(
-        "Repris dans le relevé de recherche.",
-        "Included in the job search record.",
-      )}
+      title={t("application.timeline")}
+      description={t("application.includedInTheJobSearch")}
     >
       <Timeline
         application={application}
@@ -745,7 +730,7 @@ export function ApplicationView({
         className="mb-3 inline-flex items-center gap-1 text-sm text-ink-2 transition-colors hover:text-ink"
       >
         <Icon name="arrowLeft" size="sm" />
-        {t("Candidatures", "Applications")}
+        {t("nav.applications")}
       </Link>
       <header className="mb-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
@@ -770,7 +755,7 @@ export function ApplicationView({
                 rel="noreferrer"
                 className="ml-3 inline-flex items-center gap-1 text-sm text-accent hover:underline"
               >
-                {t("Voir l'annonce", "View the ad")}
+                {t("application.viewTheAd")}
                 <Icon name="external" size="xs" />
               </a>
             )}
@@ -780,10 +765,7 @@ export function ApplicationView({
               label=""
               multiline
               value={application.description}
-              placeholder={t(
-                "Décrire le poste en une ou deux phrases",
-                "Describe the job in a sentence or two",
-              )}
+              placeholder={t("application.describeTheJobInA")}
               onSave={(description) =>
                 updateApplication(application.id, { description })
               }
@@ -798,7 +780,7 @@ export function ApplicationView({
               icon="send"
               onClick={() => setSending(true)}
             >
-              {t("Marquer comme envoyée", "Mark as sent")}
+              {t("application.markAsSent")}
             </Button>
           ) : (
             <Button
@@ -806,7 +788,7 @@ export function ApplicationView({
               icon="plus"
               onClick={() => setComposer(true)}
             >
-              {t("Ajouter au suivi", "Add to timeline")}
+              {t("application.addToTimeline")}
             </Button>
           )}
           <Popover
@@ -814,7 +796,7 @@ export function ApplicationView({
             button={(props) => (
               <IconButton
                 icon="more"
-                label={t("Plus d'actions", "More actions")}
+                label={t("common.moreActions")}
                 {...props}
               />
             )}
@@ -833,25 +815,19 @@ export function ApplicationView({
                       );
                     }}
                   >
-                    {t("Ouvrir l'offre", "Open the offer")}
+                    {t("application.openTheOffer")}
                   </MenuItem>
                 )}
                 {!preparing && (
                   <MenuItem
                     icon="send"
-                    hint={t(
-                      "Figer d'autres documents envoyés",
-                      "Freeze other documents you sent",
-                    )}
+                    hint={t("application.freezeOtherDocumentsYouSent")}
                     onSelect={() => {
                       close();
                       setSending(true);
                     }}
                   >
-                    {t(
-                      "Joindre des documents envoyés",
-                      "Add documents you sent",
-                    )}
+                    {t("application.addDocumentsYouSent")}
                   </MenuItem>
                 )}
                 <MenuSeparator />
@@ -860,20 +836,12 @@ export function ApplicationView({
                   danger
                   onSelect={() => {
                     close();
-                    attempt(() => {
-                      const snapshot = deleteApplication(application.id);
-                      navigate("/applications");
-                      undoToast(
-                        t(
-                          `Candidature ${application.company} supprimée`,
-                          `Application ${application.company} deleted`,
-                        ),
-                        () => restoreApplication(snapshot),
-                      );
-                    });
+                    if (docs.length > 0 || files.length > 0)
+                      setConfirmDelete(true);
+                    else removeApplication();
                   }}
                 >
-                  {t("Supprimer la candidature", "Delete the application")}
+                  {t("application.deleteTheApplication")}
                 </MenuItem>
               </>
             )}
@@ -884,18 +852,12 @@ export function ApplicationView({
       {shown.status === "no_response" ? (
         <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-4 py-2.5 text-ink-2">
           <Badge tone={info.tone}>{info.label}</Badge>
-          {t(
-            `Aucune réponse depuis ${shown.days} jours. Une réponse de l'employeur la remettra en cours.`,
-            `No answer for ${shown.days} days. An answer from the employer will reopen it.`,
-          )}
+          {t("application.noAnswerForDaysAn", { days: shown.days })}
         </div>
-      ) : info.tone === "red" || info.tone === "grey" ? (
+      ) : !openStatuses.includes(shown.status) ? (
         <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-4 py-2.5 text-ink-2">
           <Badge tone={info.tone}>{info.label}</Badge>
-          {t(
-            "Cette candidature est clôturée. Elle reste dans le relevé de recherche.",
-            "This application is closed. It stays in the job search record.",
-          )}
+          {t("application.thisApplicationIsClosedIt")}
         </div>
       ) : null}
 
@@ -919,83 +881,35 @@ export function ApplicationView({
             application={application}
           />
           <DetailsCard application={application} />
-          {application.offer && (
-            <Card
-              title={t("Résumé de l'offre", "Offer summary")}
-              description={
-                application.offer.contract
-                  ? application.offer.contract
-                  : undefined
-              }
-              actions={
-                <IconButton
-                  icon="trash"
-                  size="sm"
-                  label={t("Supprimer le résumé", "Delete summary")}
-                  onClick={() => {
-                    const before = application.offer;
-                    saveOffer(application.id, null);
-                    undoToast(t("Résumé supprimé", "Summary deleted"), () =>
-                      saveOffer(application.id, before),
-                    );
-                  }}
-                />
-              }
-            >
-              <div className="flex flex-col gap-3 text-sm">
-                {application.offer.missions.length > 0 && (
-                  <div>
-                    <div className="mb-1 font-medium text-ink-2">
-                      {t("Missions", "Missions")}
-                    </div>
-                    <ul className="list-disc space-y-0.5 pl-4 text-ink-2">
-                      {application.offer.missions.map((m) => (
-                        <li key={m}>{m}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {application.offer.requirements.length > 0 && (
-                  <div>
-                    <div className="mb-1 font-medium text-ink-2">
-                      {t("Attendus", "Requirements")}
-                    </div>
-                    <ul className="list-disc space-y-0.5 pl-4 text-ink-2">
-                      {application.offer.requirements.map((r) => (
-                        <li key={r}>{r}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {application.offer.keywords.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {application.offer.keywords.map((k) => (
-                      <Badge key={k} tone="grey">
-                        {k}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Card>
-          )}
+          <Suspense fallback={null}>
+            <ApplicationOfferCard application={application} />
+          </Suspense>
           <Card
-            title={t("Notes", "Notes")}
-            description={t(
-              "Pour moi seulement, jamais imprimé.",
-              "For me only, never printed.",
-            )}
+            title={t("common.notes")}
+            description={t("application.forMeOnlyNeverPrinted")}
           >
             <InlineField
               label=""
               multiline
               value={application.notes}
-              placeholder={t("Ajouter une note", "Add a note")}
+              placeholder={t("application.addANote")}
               onSave={(notes) => updateApplication(application.id, { notes })}
             />
           </Card>
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={t("application.deleteThisApplication")}
+        message={t("application.theApplicationToAlongWith", {
+          company: application.company,
+        })}
+        confirmLabel={t("common.delete")}
+        danger
+        onConfirm={removeApplication}
+      />
 
       <SendDialog
         key={sending ? "open" : "closed"}

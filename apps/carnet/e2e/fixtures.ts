@@ -44,6 +44,12 @@ export const test = base.extend<{ calls: Call[]; tour: boolean }>({
       page.on("console", (message) => {
         const text = message.text();
         if (
+          message.type() === "error" &&
+          text.includes("status of 429") &&
+          calls.some((c) => c.simulated429)
+        )
+          return;
+        if (
           message.type() === "error" ||
           /Content Security Policy|Refused to/.test(text)
         )

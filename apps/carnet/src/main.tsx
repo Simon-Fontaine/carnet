@@ -12,6 +12,7 @@ import "@fontsource/source-sans-3/latin-ext-700.css";
 import "./styles.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
+import { loadLocale, t, uiLang } from "./i18n";
 import { collectGarbage } from "./lib/files";
 import { askPersistence, getMeta, loadMeta } from "./lib/meta";
 import { flushed, getStore, loadStore } from "./lib/store";
@@ -20,19 +21,12 @@ import { resumeSync } from "./lib/sync";
 const root = createRoot(document.getElementById("root") as HTMLElement);
 
 function Unavailable() {
-  const en = document.documentElement.lang === "en";
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-3 px-6">
       <h1 className="font-display text-2xl font-semibold">
-        {en
-          ? "Carnet can't store anything here"
-          : "Carnet ne peut rien enregistrer ici"}
+        {t("main.storageTitle")}
       </h1>
-      <p className="text-ink-2">
-        {en
-          ? "This browser refuses to keep data for this site (a private window, or storage blocked in its settings). Open Carnet in a normal window, or allow this site to store data."
-          : "Ce navigateur refuse de conserver des données pour ce site (fenêtre de navigation privée, ou stockage bloqué dans ses réglages). Ouvrez Carnet dans une fenêtre normale, ou autorisez ce site à enregistrer des données."}
-      </p>
+      <p className="text-ink-2">{t("main.storageBody")}</p>
     </main>
   );
 }
@@ -72,10 +66,12 @@ function registerWorker() {
 }
 
 async function start() {
+  const localeReady = loadLocale(uiLang()).catch(() => {});
   try {
-    await Promise.all([loadStore(), loadMeta()]);
+    await Promise.all([localeReady, loadStore(), loadMeta()]);
   } catch (error) {
     console.error("[carnet] storage unavailable", error);
+    await localeReady;
     root.render(<Unavailable />);
     return;
   }

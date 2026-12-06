@@ -50,7 +50,12 @@ export type Item =
     }
   | { kind: "results"; id: string; results: ToolResult[]; at: string };
 
-export type Activity = "thinking" | "writing" | "proposing" | "reading";
+export type Activity =
+  | "thinking"
+  | "writing"
+  | "proposing"
+  | "reading"
+  | "retrying";
 
 export interface TurnRequest {
   provider: ProviderId;
@@ -82,69 +87,97 @@ export class AiError extends Error {
   constructor(
     message: string,
     readonly status = 0,
-    /** The request may be sent again as it is (a dropped connection, unreadable JSON). */
+    /** The request may be sent again as it is (429, 5xx, dropped connection). */
     readonly retry = false,
     /** The provider rejected replayed reasoning: send the history as plain text. */
     readonly replay = false,
+    /** Suggested retry delay from `Retry-After`, in milliseconds. */
+    readonly retryAfterMs?: number,
   ) {
     super(message);
   }
 }
 
-export function httpError(status: number, detail: string): AiError {
+/** A broken or truncated stream: the turn may be sent again. */
+export const unreadable = () =>
+  new AiError(t("ai.theAisAnswerCouldntBe"), 0, true);
+
+/** Parse a Retry-After header (seconds or HTTP date) into milliseconds, capped at 30 s. */
+export function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const ms = Number(trimmed) * 1000;
+    return Math.min(30_000, Math.max(500, ms));
+  }
+  const ts = Date.parse(trimmed);
+  if (!Number.isNaN(ts)) {
+    const delta = ts - Date.now();
+    if (delta > 0) return Math.min(30_000, Math.max(500, delta));
+  }
+  return undefined;
+}
+
+/** Exponential backoff with jitter (or the provider's Retry-After), capped at 30 s. */
+export function retryDelayMs(attempt: number, error: AiError): number {
+  if (error.retryAfterMs !== undefined) return error.retryAfterMs;
+  const base = Math.min(30_000, 1000 * 2 ** attempt);
+  const jitter = Math.floor(Math.random() * 400);
+  return base + jitter;
+}
+
+/** Abortable delay for rate-limit / server-error backoff. */
+export function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted)
+    return Promise.reject(signal.reason ?? new Error("abort"));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason ?? new Error("abort"));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+export function httpError(
+  status: number,
+  detail: string,
+  retryAfterMs?: number,
+): AiError {
   const said = detail ? ` (${detail.slice(0, 200)})` : "";
   if (status === 401 || status === 403)
-    return new AiError(
-      t(
-        `Clé refusée par le fournisseur${said}. Vérifiez-la ou reconnectez-vous dans Réglages.`,
-        `Key refused by the provider${said}. Check it or connect again in Settings.`,
-      ),
-      status,
-    );
+    return new AiError(t("ai.keyRefusedByTheProvider", { said }), status);
   if (status === 402)
-    return new AiError(
-      t(
-        `Crédit épuisé chez le fournisseur${said}.`,
-        `No credit left with the provider${said}.`,
-      ),
-      status,
-    );
+    return new AiError(t("ai.noCreditLeftWithThe", { said }), status);
   if (status === 429)
     return new AiError(
-      t(
-        `Trop de demandes pour l'instant${said}. Réessayez dans une minute.`,
-        `Too many requests right now${said}. Try again in a minute.`,
-      ),
+      t("ai.tooManyRequestsRightNow", { said }),
       status,
+      true,
+      false,
+      retryAfterMs,
     );
   if (status >= 500)
     return new AiError(
-      t(
-        `Le service de l'IA ne répond pas${said}. Réessayez plus tard.`,
-        `The AI service isn't responding${said}. Try again later.`,
-      ),
+      t("ai.theAiServiceIsntResponding", { said }),
       status,
       true,
+      false,
+      retryAfterMs,
     );
   const replay =
     status === 400 && /signature|thinking|reasoning|thought/i.test(detail);
-  return new AiError(
-    t(`Demande refusée${said}.`, `Request refused${said}.`),
-    status,
-    false,
-    replay,
-  );
+  return new AiError(t("ai.requestRefused", { said }), status, false, replay);
 }
 
 export const offline = () =>
-  new AiError(
-    t(
-      "Pas de connexion à Internet : l'assistant en a besoin.",
-      "No Internet connection: the assistant needs one.",
-    ),
-  );
+  new AiError(t("ai.noInternetConnectionTheAssistant"));
 
-/** POST JSON and fail with a readable error. */
+/** POST JSON and fail with a readable error (preserving Retry-After on 429/5xx). */
 export async function post(
   url: string,
   headers: Record<string, string>,
@@ -164,6 +197,7 @@ export async function post(
     throw offline();
   }
   if (!response.ok) {
+    const retryAfterMs = parseRetryAfter(response.headers.get("retry-after"));
     const raw = await response.text().catch(() => "");
     let detail = raw;
     try {
@@ -176,7 +210,7 @@ export async function post(
     } catch {
       // Not JSON: keep the text.
     }
-    throw httpError(response.status, String(detail));
+    throw httpError(response.status, String(detail), retryAfterMs);
   }
   return response;
 }
@@ -242,12 +276,73 @@ export const plainAssistant = (item: Extract<Item, { kind: "assistant" }>) =>
     .join("\n\n") || "…";
 
 export const plainResults = (item: Extract<Item, { kind: "results" }>) =>
-  item.results.map((r) => `[${r.name} → ${r.content}]`).join("\n\n");
+  item.results
+    .map((r) => `[${r.name} → ${r.isError ? "Error: " : ""}${r.content}]`)
+    .join("\n\n");
+
+const STATE_RE = /<carnet_state>\n[\s\S]*?\n<\/carnet_state>/;
+
+function parseStateSections(context: string): [string, string][] {
+  const inner = context
+    .replace(/^<carnet_state>\n/, "")
+    .replace(/\n<\/carnet_state>$/, "");
+  const parts = inner.split(/\n\n(?=\[[^\]]+\]\n)/);
+  const out: [string, string][] = [];
+  for (const part of parts) {
+    const match = /^\[([^\]]+)\]\n([\s\S]*)$/.exec(part);
+    if (match) out.push([match[1], part]);
+  }
+  return out;
+}
+
+/**
+ * Prune superseded `<carnet_state>` sections from older turns when a
+ * conversation grows long, keeping prompt caches warm on short chats while
+ * preventing context bloat over extended sessions.
+ */
+export function pruneContextHistory(items: Item[]): Item[] {
+  const userIndexes: number[] = [];
+  let totalContext = 0;
+  items.forEach((item, index) => {
+    if (item.kind === "user") {
+      userIndexes.push(index);
+      totalContext += item.context.length;
+    }
+  });
+  if (userIndexes.length <= 6 && totalContext <= 24_000) return items;
+
+  const seen = new Set<string>();
+  const keepRecentFrom = userIndexes[Math.max(0, userIndexes.length - 2)];
+  const pruned = [...items];
+
+  for (let i = userIndexes.length - 1; i >= 0; i--) {
+    const idx = userIndexes[i];
+    const item = pruned[idx];
+    if (item.kind !== "user" || !item.context || !STATE_RE.test(item.context))
+      continue;
+    const sections = parseStateSections(item.context);
+    if (!sections.length) continue;
+    const kept: string[] = [];
+    for (const [heading, block] of sections) {
+      if (idx >= keepRecentFrom || !seen.has(heading)) {
+        kept.push(block);
+      }
+      seen.add(heading);
+    }
+    if (kept.length !== sections.length) {
+      const nextContext = kept.length
+        ? `<carnet_state>\nSent by Carnet, not written by the person. Earlier unchanged sections omitted.\n\n${kept.join("\n\n")}\n</carnet_state>`
+        : "";
+      pruned[idx] = { ...item, context: nextContext };
+    }
+  }
+  return pruned;
+}
 
 /** Send one turn to the provider. */
 export async function turn(request: TurnRequest): Promise<TurnResult> {
-  const items = request.items.filter(
-    (item) => !(item.kind === "assistant" && item.failed),
+  const items = pruneContextHistory(
+    request.items.filter((item) => !(item.kind === "assistant" && item.failed)),
   );
   const next = { ...request, items };
   switch (request.provider) {

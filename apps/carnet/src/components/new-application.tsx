@@ -1,11 +1,14 @@
+import { profileLanguages } from "@carnet/core/profile";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { t, uiLang } from "~/i18n";
 import { createApplication } from "~/lib/actions";
 import { today } from "~/lib/dates";
+import { useStore } from "~/lib/store";
 import type { ApplicationKind, Lang } from "~/lib/types";
 import { navigate } from "~/router";
 import { DateField } from "./date-field";
 import { Icon } from "./icons";
+import { LangPicker } from "./lang-select";
 import { attempt, Dialog, toast } from "./overlays";
 import {
   Button,
@@ -17,18 +20,37 @@ import {
   Textarea,
 } from "./ui";
 
+export interface NewApplicationPrefill {
+  company?: string;
+  position?: string;
+  location?: string;
+  contact?: string;
+  description?: string;
+  kind?: ApplicationKind;
+}
+
 // One dialog, in the shell, that any page can open.
 let opened = false;
+let pendingPrefill: NewApplicationPrefill | null = null;
 const listeners = new Set<() => void>();
 function setOpened(next: boolean) {
   opened = next;
   for (const listener of listeners) listener();
 }
 
-export const openNewApplication = () => setOpened(true);
+export const openNewApplication = () => {
+  pendingPrefill = null;
+  setOpened(true);
+};
+
+export const openNewApplicationWith = (prefill: NewApplicationPrefill) => {
+  pendingPrefill = prefill;
+  setOpened(true);
+};
 
 /** Four fields to start; the rest can wait. */
 export function NewApplicationDialog({ companies }: { companies: string[] }) {
+  const store = useStore();
   const open = useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
@@ -67,7 +89,19 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
   };
 
   useEffect(() => {
-    if (open) setLang(uiLang());
+    if (!open) return;
+    setLang(uiLang());
+    const p = pendingPrefill;
+    if (p) {
+      pendingPrefill = null;
+      if (p.company) setCompany(p.company);
+      if (p.position) setPosition(p.position);
+      if (p.kind) setKind(p.kind);
+      if (p.location) setLocation(p.location);
+      if (p.contact) setContact(p.contact);
+      if (p.description) setDescription(p.description);
+      if (p.location || p.contact || p.description) setMore(true);
+    }
   }, [open]);
 
   const close = () => {
@@ -77,6 +111,7 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
 
   const submit = () =>
     attempt(() => {
+      const applied = sent ? appliedOn.trim() || today() : "";
       const id = createApplication({
         company,
         position,
@@ -87,16 +122,13 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
         channel,
         lang,
         description,
-        appliedOn: sent ? appliedOn : "",
+        appliedOn: applied,
       });
       close();
       toast(
-        sent
-          ? t("Candidature enregistrée", "Application saved")
-          : t(
-              "Candidature créée, en préparation",
-              "Application created, being prepared",
-            ),
+        applied
+          ? t("newApplication.applicationSaved")
+          : t("newApplication.applicationCreatedBeingPrepared"),
       );
       navigate(`/applications/${id}`);
     });
@@ -106,18 +138,15 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
       sheet
       open={open}
       onClose={close}
-      title={t("Nouvelle candidature", "New application")}
-      description={t(
-        "L'essentiel suffit : le reste se complète ensuite.",
-        "The essentials are enough: the rest can be filled in later.",
-      )}
+      title={t("common.newApplication")}
+      description={t("newApplication.theEssentialsAreEnoughThe")}
       footer={
         <>
           <Button variant="ghost" onClick={close}>
-            {t("Annuler", "Cancel")}
+            {t("common.cancel")}
           </Button>
           <Button variant="primary" disabled={!company.trim()} onClick={submit}>
-            {sent ? t("Enregistrer", "Save") : t("Créer", "Create")}
+            {sent ? t("common.save") : t("newApplication.create")}
           </Button>
         </>
       }
@@ -130,12 +159,12 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
         }}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={t("Entreprise", "Company")}>
+          <Field label={t("report.doc.col.company")}>
             <Input
               autoFocus
               value={company}
               list="known-companies"
-              placeholder={t("Nom usuel", "Usual name")}
+              placeholder={t("newApplication.usualName")}
               onChange={(e) => setCompany(e.target.value)}
             />
             <datalist id="known-companies">
@@ -144,15 +173,15 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
               ))}
             </datalist>
           </Field>
-          <Field label={t("Poste", "Position")} optional>
+          <Field label={t("report.doc.col.position")} optional>
             <Input
               value={position}
-              placeholder={t("Intitulé de l'offre", "Job title")}
+              placeholder={t("newApplication.jobTitle")}
               onChange={(e) => setPosition(e.target.value)}
             />
           </Field>
         </div>
-        <Field label={t("Lien de l'offre", "Link to the offer")} optional>
+        <Field label={t("newApplication.linkToTheOffer")} optional>
           <Input
             value={offerUrl}
             type="text"
@@ -163,50 +192,42 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
         </Field>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Segmented
-            label={t("Type de candidature", "Application type")}
+            label={t("newApplication.applicationType")}
             value={kind}
             onChange={setKind}
             options={[
-              { value: "offer", label: t("Offre", "Offer") },
-              { value: "spontaneous", label: t("Spontanée", "Speculative") },
-              { value: "agency", label: t("Agence", "Agency") },
+              { value: "offer", label: t("vocab.kind.offer.short") },
+              {
+                value: "spontaneous",
+                label: t("vocab.kind.spontaneous.short"),
+              },
+              { value: "agency", label: t("newApplication.agency") },
             ]}
           />
-          <Segmented
-            label={t("Langue de la candidature", "Application language")}
+          <LangPicker
+            compact
+            label={t("newApplication.applicationLanguage")}
             value={lang}
+            options={profileLanguages(store.profile)}
             onChange={setLang}
-            size="sm"
-            options={[
-              {
-                value: "fr",
-                label: "FR",
-                title: t("Candidature en français", "Application in French"),
-              },
-              {
-                value: "en",
-                label: "EN",
-                title: t("Candidature en anglais", "Application in English"),
-              },
-            ]}
           />
         </div>
         <div className="rounded-lg bg-sunken px-3 py-2.5">
           <Checkbox
             checked={sent}
             onChange={setSent}
-            label={t("Je l'ai déjà envoyée", "I already sent it")}
+            label={t("newApplication.iAlreadySentIt")}
           />
           {sent && (
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label={t("Envoyée le", "Sent on")}>
+              <Field label={t("common.sentOn")}>
                 <DateField
                   value={appliedOn}
                   onChange={setAppliedOn}
                   prefer="past"
                 />
               </Field>
-              <Field label={t("Par", "Through")}>
+              <Field label={t("common.through")}>
                 <ChannelSelect value={channel} onChange={setChannel} />
               </Field>
             </div>
@@ -218,37 +239,34 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
           className="flex items-center gap-1 self-start text-sm text-ink-2 hover:text-ink"
         >
           <Icon name={more ? "chevronDown" : "chevronRight"} size="sm" />
-          {t("Plus de détails", "More details")}
+          {t("newApplication.moreDetails")}
         </button>
         {more && (
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label={t("Lieu", "Location")}>
+              <Field label={t("report.doc.col.location")}>
                 <Input
                   value={location}
-                  placeholder={t("Ville", "City")}
+                  placeholder={t("common.city")}
                   onChange={(e) => setLocation(e.target.value)}
                 />
               </Field>
-              <Field label={t("Contact", "Contact")}>
+              <Field label={t("report.doc.col.contact")}>
                 <Input
                   value={contact}
-                  placeholder={t("ex. Mme Dupont (RH)", "e.g. Ms Smith (HR)")}
+                  placeholder={t("newApplication.eGMsSmithHr")}
                   onChange={(e) => setContact(e.target.value)}
                 />
               </Field>
             </div>
             {!sent && (
-              <Field label={t("Canal prévu", "Planned channel")}>
+              <Field label={t("newApplication.plannedChannel")}>
                 <ChannelSelect value={channel} onChange={setChannel} />
               </Field>
             )}
             <Field
-              label={t("Description", "Description")}
-              hint={t(
-                "Le poste en une ou deux phrases : ce que l'on y fait.",
-                "The job in one or two sentences: what it involves.",
-              )}
+              label={t("common.description")}
+              hint={t("newApplication.theJobInOneOr")}
             >
               <Textarea
                 value={description}

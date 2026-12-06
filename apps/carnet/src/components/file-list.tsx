@@ -7,7 +7,7 @@
 
 import { cn } from "@carnet/core/cn";
 import { useRef, useState, useTransition } from "react";
-import { t } from "~/i18n";
+import { locale, t, tPlural } from "~/i18n";
 import { deleteFile, renameFile, restoreFile, uploadFile } from "~/lib/actions";
 import { downloadFile, openFile } from "~/lib/files";
 import type { FileRecord } from "~/lib/types";
@@ -25,15 +25,20 @@ import { Button, IconButton, Input } from "./ui";
 
 export function formatSize(bytes: number) {
   if (!bytes) return "";
-  return bytes < 1024 * 1024
-    ? t(
-        `${Math.max(1, Math.round(bytes / 1024))} Ko`,
-        `${Math.max(1, Math.round(bytes / 1024))} KB`,
-      )
-    : t(
-        `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`,
-        `${(bytes / 1024 / 1024).toFixed(1)} MB`,
-      );
+  const loc = locale();
+  if (bytes < 1024 * 1024) {
+    const kb = Math.max(1, Math.round(bytes / 1024));
+    const num = new Intl.NumberFormat(loc, { maximumFractionDigits: 0 }).format(
+      kb,
+    );
+    return t("fileList.kb", { num });
+  }
+  const mb = bytes / 1024 / 1024;
+  const num = new Intl.NumberFormat(loc, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(mb);
+  return t("fileList.mb", { num });
 }
 
 function upload(
@@ -70,19 +75,16 @@ function RenameDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={t("Renommer", "Rename")}
-      description={t(
-        "Le fichier s'appellera Prénom_Nom_<nom>.",
-        "The file will be named First_Last_<name>.",
-      )}
+      title={t("common.rename")}
+      description={t("fileList.theFileWillBeNamed")}
       width="sm"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            {t("Annuler", "Cancel")}
+            {t("common.cancel")}
           </Button>
-          <Button variant="primary" onClick={save}>
-            {t("Enregistrer", "Save")}
+          <Button variant="primary" disabled={!label.trim()} onClick={save}>
+            {t("common.save")}
           </Button>
         </>
       }
@@ -92,8 +94,8 @@ function RenameDialog({
         value={label}
         className="w-full"
         onChange={(e) => setLabel(e.target.value)}
-        aria-label={t("Nom", "Name")}
-        onKeyDown={(e) => e.key === "Enter" && save()}
+        aria-label={t("fileList.name")}
+        onKeyDown={(e) => e.key === "Enter" && label.trim() && save()}
       />
     </Dialog>
   );
@@ -122,16 +124,10 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
         <div className="truncate text-sm text-ink-3">
           {toAdd
             ? waiting > 1
-              ? t(
-                  `PDF à ajouter, une fois pour ${waiting} candidatures`,
-                  `PDF to add, once for ${waiting} applications`,
-                )
+              ? tPlural("fileList.pdfToAddForApps", waiting)
               : file.documentId
-                ? t(
-                    "Le PDF envoyé, à ajouter si vous l'avez",
-                    "The PDF you sent, to add if you have it",
-                  )
-                : t("PDF à ajouter", "PDF to add")
+                ? t("fileList.thePdfYouSentTo")
+                : t("fileList.pdfToAdd")
             : [file.name, formatSize(file.size)].filter(Boolean).join(" · ")}
         </div>
       </div>
@@ -147,11 +143,8 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
               if (!chosen) return;
               upload(chosen, { fillId: file.id }, start, (count) =>
                 count > 1
-                  ? t(
-                      `Ajouté aux ${count} candidatures`,
-                      `Added to ${count} applications`,
-                    )
-                  : t("Fichier ajouté", "File added"),
+                  ? tPlural("fileList.addedToApps", count)
+                  : t("fileList.fileAdded"),
               );
             }}
           />
@@ -161,26 +154,15 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
             busy={pending}
             onClick={() => input.current?.click()}
           >
-            {t("Ajouter le PDF", "Add the PDF")}
+            {t("fileList.addThePdf")}
           </Button>
         </>
       ) : (
         <IconButton
           icon="external"
           size="sm"
-          label={t(`Ouvrir ${file.name}`, `Open ${file.name}`)}
-          onClick={() =>
-            openFile(file).catch(() =>
-              toastError(
-                new Error(
-                  t(
-                    "Ce fichier n'est plus dans ce navigateur. Restaurez une sauvegarde qui le contient.",
-                    "This file is no longer in this browser. Restore a backup that has it.",
-                  ),
-                ),
-              ),
-            )
-          }
+          label={t("fileList.open", { name: file.name })}
+          onClick={() => void openFile(file).catch(toastError)}
         />
       )}
       <Popover
@@ -188,7 +170,7 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
         button={(props) => (
           <IconButton
             icon="more"
-            label={t("Plus d'actions", "More actions")}
+            label={t("common.moreActions")}
             size="sm"
             {...props}
           />
@@ -201,19 +183,10 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
                 icon="download"
                 onSelect={() => {
                   close();
-                  downloadFile(file).catch(() =>
-                    toastError(
-                      new Error(
-                        t(
-                          "Ce fichier n'est plus dans ce navigateur. Restaurez une sauvegarde qui le contient.",
-                          "This file is no longer in this browser. Restore a backup that has it.",
-                        ),
-                      ),
-                    ),
-                  );
+                  void downloadFile(file).catch(toastError);
                 }}
               >
-                {t("Télécharger", "Download")}
+                {t("fileList.download")}
               </MenuItem>
             )}
             {!file.documentId && (
@@ -224,7 +197,7 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
                   setRenaming(true);
                 }}
               >
-                {t("Renommer", "Rename")}
+                {t("common.rename")}
               </MenuItem>
             )}
             <MenuItem
@@ -234,13 +207,13 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
                 close();
                 attempt(() => {
                   const removed = deleteFile(file.id);
-                  undoToast(t("Fichier retiré", "File removed"), () =>
+                  undoToast(t("fileList.fileRemoved"), () =>
                     restoreFile(removed),
                   );
                 });
               }}
             >
-              {t("Retirer", "Remove")}
+              {t("common.remove")}
             </MenuItem>
           </>
         )}
@@ -284,7 +257,7 @@ export function AddFileButton({
   applicationId,
   activityId,
   date,
-  label = t("Ajouter un fichier", "Add a file"),
+  label = t("fileList.addAFile"),
 }: {
   applicationId?: string;
   activityId?: string;
@@ -319,8 +292,8 @@ export function AddFileButton({
             start,
             () =>
               role.current === "sent"
-                ? t("Pièce ajoutée", "Attachment added")
-                : t("Preuve ajoutée", "Proof added"),
+                ? t("fileList.attachmentAdded")
+                : t("fileList.proofAdded"),
           );
         }}
       />
@@ -342,29 +315,23 @@ export function AddFileButton({
             <>
               <MenuItem
                 icon="send"
-                hint={t(
-                  "CV, lettre, évaluation de stage…",
-                  "CV, letter, internship evaluation…",
-                )}
+                hint={t("fileList.cvLetterInternshipEvaluation")}
                 onSelect={() => {
                   close();
                   choose("sent");
                 }}
               >
-                {t("Une pièce envoyée", "Something you sent")}
+                {t("fileList.somethingYouSent")}
               </MenuItem>
               <MenuItem
                 icon="done"
-                hint={t(
-                  "Accusé de réception, e-mail, capture d'écran",
-                  "Acknowledgement, e-mail, screenshot",
-                )}
+                hint={t("fileList.acknowledgementEMailScreenshot")}
                 onSelect={() => {
                   close();
                   choose("evidence");
                 }}
               >
-                {t("Une preuve", "A proof")}
+                {t("fileList.aProof")}
               </MenuItem>
             </>
           )}

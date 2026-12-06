@@ -20,7 +20,7 @@ export function PublicFrame({
         href="#content"
         className="sr-only z-50 rounded-md bg-surface px-3 py-2 shadow-md focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
-        {t("Aller au contenu", "Skip to content")}
+        {t("publicFrame.skipToContent")}
       </a>
       <header className="mx-auto flex w-full max-w-300 items-center gap-3 px-4 py-4 sm:px-6 lg:px-10">
         <Logo withName />
@@ -36,10 +36,10 @@ export function PublicFrame({
       </main>
       <footer className="mx-auto flex w-full max-w-300 flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-4 py-6 text-sm text-ink-3 sm:px-6 lg:px-10">
         <Link href="/about" className={footerLink}>
-          {t("À propos", "About")}
+          {t("publicFrame.about")}
         </Link>
         <Link href="/privacy" className={footerLink}>
-          {t("Confidentialité", "Privacy")}
+          {t("nav.privacy")}
         </Link>
         <ConsentLink className={footerLink} />
         <a
@@ -48,7 +48,7 @@ export function PublicFrame({
           rel="noreferrer"
           className={footerLink}
         >
-          {t("Code source (AGPL-3.0)", "Source code (AGPL-3.0)")}
+          {t("publicFrame.sourceCodeAgpl30")}
         </a>
         <Credit className="sm:ml-auto" />
       </footer>

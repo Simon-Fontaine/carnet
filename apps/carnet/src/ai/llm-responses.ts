@@ -7,6 +7,7 @@ import { t } from "~/i18n";
 import {
   AiError,
   events,
+  httpError,
   type Item,
   parseArguments,
   plainAssistant,
@@ -16,6 +17,7 @@ import {
   type ToolCall,
   type TurnRequest,
   type TurnResult,
+  unreadable,
   userText,
 } from "./llm";
 
@@ -40,11 +42,26 @@ function input(items: Item[], request: TurnRequest): Json[] {
         list.push({
           type: "function_call_output",
           call_id: r.callId,
-          output: r.content,
+          output:
+            r.isError && !/^error:/i.test(r.content)
+              ? `Error: ${r.content}`
+              : r.content,
         });
     else list.push({ role: "user", content: plainResults(item) });
   }
   return list;
+}
+
+function sseError(code: unknown, message: string): AiError {
+  const text = message || t("common.unknownError");
+  const status = typeof code === "number" ? code : Number(code);
+  if (Number.isInteger(status) && status >= 400) return httpError(status, text);
+  if (/rate_limit|429/i.test(String(code ?? ""))) return httpError(429, text);
+  if (/insufficient_quota|billing|402/i.test(String(code ?? "")))
+    return httpError(402, text);
+  if (/invalid_api_key|auth|401|403/i.test(String(code ?? "")))
+    return httpError(401, text);
+  return new AiError(t("ai.failed", { error: text }), 500, true);
 }
 
 export async function responsesTurn(request: TurnRequest): Promise<TurnResult> {
@@ -83,67 +100,67 @@ export async function responsesTurn(request: TurnRequest): Promise<TurnResult> {
   const output: Json[] = [];
   let text = "";
   let final: Json | null = null;
-  for await (const { data } of events(response)) {
-    if (data === "[DONE]") break;
-    let event: Json;
-    try {
-      event = JSON.parse(data);
-    } catch {
-      continue;
-    }
-    switch (event.type) {
-      case "response.output_text.delta":
-        text += String(event.delta ?? "");
-        request.onText(String(event.delta ?? ""));
-        break;
-      case "response.output_item.added": {
-        const type = (event.item as Json | undefined)?.type;
-        request.onActivity(
-          type === "reasoning"
-            ? "thinking"
-            : type === "message"
-              ? "writing"
-              : type === "function_call"
-                ? "proposing"
-                : "reading",
-        );
-        break;
+  try {
+    for await (const { data } of events(response)) {
+      if (data === "[DONE]") break;
+      let event: Json;
+      try {
+        event = JSON.parse(data);
+      } catch {
+        continue;
       }
-      case "response.output_item.done":
-        output.push(event.item as Json);
-        break;
-      case "response.completed":
-      case "response.incomplete":
-        final = event.response as Json;
-        break;
-      case "response.failed": {
-        const error = (
-          event.response as { error?: { message?: string } } | undefined
-        )?.error;
-        throw new AiError(
-          t(
-            `L'IA a échoué : ${error?.message ?? "erreur inconnue"}`,
-            `The AI failed: ${error?.message ?? "unknown error"}`,
-          ),
-          0,
-          true,
-        );
-      }
-      case "error": {
-        const message = String(
-          event.message ?? (event.error as Json | undefined)?.message ?? "",
-        );
-        throw new AiError(
-          t(`L'IA a échoué : ${message}`, `The AI failed: ${message}`),
-          0,
-          true,
-        );
+      switch (event.type) {
+        case "response.output_text.delta":
+          text += String(event.delta ?? "");
+          request.onText(String(event.delta ?? ""));
+          break;
+        case "response.output_item.added": {
+          const type = (event.item as Json | undefined)?.type;
+          request.onActivity(
+            type === "reasoning"
+              ? "thinking"
+              : type === "message"
+                ? "writing"
+                : type === "function_call"
+                  ? "proposing"
+                  : "reading",
+          );
+          break;
+        }
+        case "response.output_item.done":
+          output.push(event.item as Json);
+          break;
+        case "response.completed":
+        case "response.incomplete":
+          final = event.response as Json;
+          break;
+        case "response.failed": {
+          const error = (
+            event.response as
+              | { error?: { code?: unknown; message?: string } }
+              | undefined
+          )?.error;
+          throw sseError(error?.code, error?.message ?? "");
+        }
+        case "error": {
+          const err = event.error as
+            | { code?: unknown; status?: unknown; message?: string }
+            | undefined;
+          throw sseError(
+            event.code ?? err?.status ?? err?.code,
+            String(event.message ?? err?.message ?? ""),
+          );
+        }
       }
     }
+  } catch (error) {
+    if (request.signal.aborted || error instanceof AiError) throw error;
+    throw unreadable();
   }
+  if (!final) throw unreadable();
 
   const items =
-    Array.isArray(final?.output) && (final.output as Json[]).length
+    Array.isArray(final.output) && (final.output as Json[]).length
       ? (final.output as Json[])
       : output;
   const calls: ToolCall[] = items
@@ -159,17 +176,17 @@ export async function responsesTurn(request: TurnRequest): Promise<TurnResult> {
         for (const part of item.content as Json[])
           if (part.type === "output_text") text += String(part.text ?? "");
 
-  const usage = (final?.usage ?? {}) as {
+  const usage = (final.usage ?? {}) as {
     input_tokens?: number;
     output_tokens?: number;
     input_tokens_details?: { cached_tokens?: number };
     cost?: number;
   };
   const cached = usage.input_tokens_details?.cached_tokens ?? 0;
-  const reason = (final?.incomplete_details as { reason?: string } | undefined)
+  const reason = (final.incomplete_details as { reason?: string } | undefined)
     ?.reason;
   const stop: Stop =
-    final?.status === "incomplete"
+    final.status === "incomplete"
       ? reason === "content_filter"
         ? "refusal"
         : "length"

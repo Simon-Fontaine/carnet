@@ -253,7 +253,7 @@ export function ChannelSelect({
       onChange={(e) => onChange(e.target.value)}
       className={className}
     >
-      <option value="">{t("Choisir…", "Choose…")}</option>
+      <option value="">{t("ui.choose")}</option>
       {options.map((c) => (
         <option key={c} value={c}>
           {channelLabel(c)}
@@ -265,12 +265,7 @@ export function ChannelSelect({
 
 /** After the label of a field a form can do without; never in its placeholder. */
 export function OptionalMark() {
-  return (
-    <span className="font-normal text-ink-3">
-      {" "}
-      {t("(facultatif)", "(optional)")}
-    </span>
-  );
+  return <span className="font-normal text-ink-3"> {t("ui.optional")}</span>;
 }
 
 /** A label above its control; the hint or the error below it. */
@@ -401,6 +396,7 @@ export function Segmented<T extends string>({
   options,
   onChange,
   size = "md",
+  fullWidth = false,
   className,
   label,
 }: {
@@ -408,6 +404,8 @@ export function Segmented<T extends string>({
   options: SegmentedOption<T>[];
   onChange: (value: T) => void;
   size?: Size;
+  /** Share the full width evenly across every option. */
+  fullWidth?: boolean;
   className?: string;
   /** What the choice is about, for screen readers. */
   label?: string;
@@ -418,7 +416,8 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        "inline-flex rounded-md border border-line bg-sunken p-0.5",
+        "rounded-md border border-line bg-sunken p-0.5",
+        fullWidth ? "grid w-full auto-cols-fr grid-flow-col" : "inline-flex",
         className,
       )}
     >
@@ -441,6 +440,7 @@ export function Segmented<T extends string>({
               "flex items-center justify-center rounded-xs font-medium transition-colors duration-150",
               size === "sm" ? "h-6 text-sm" : "h-7 text-base",
               option.icon ? (size === "sm" ? "w-6" : "w-7") : "px-2.5",
+              fullWidth && "min-w-0 truncate",
               checked
                 ? "bg-surface text-ink shadow-sm"
                 : "text-ink-2 hover:text-ink",

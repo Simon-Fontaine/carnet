@@ -40,27 +40,22 @@ export function ContentDrawer({
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div>
-          <h2 className="font-semibold">{t("Contenu", "Content")}</h2>
-          <p className="text-xs text-ink-3">
-            {t("Cocher, glisser pour réordonner", "Tick, drag to reorder")}
-          </p>
+          <h2 className="font-semibold">{t("editor.content")}</h2>
+          <p className="text-xs text-ink-3">{t("editor.tickDragToReorder")}</p>
         </div>
         <div className="flex items-center gap-1">
           {!readOnly && (
             <IconButton
               icon="plus"
               size="sm"
-              label={t(
-                "Ajouter une section ou un élément",
-                "Add section or entry",
-              )}
+              label={t("editor.addSectionOrEntry")}
               onClick={onAddContent}
             />
           )}
           <IconButton
             icon="x"
             size="sm"
-            label={t("Fermer", "Close")}
+            label={t("common.close")}
             onClick={onClose}
           />
         </div>
@@ -74,25 +69,25 @@ export function ContentDrawer({
               checked={doc.showPhone}
               disabled={readOnly}
               onChange={(showPhone) => updateCv((d) => ({ ...d, showPhone }))}
-              label={t("Téléphone", "Phone")}
+              label={t("common.phone")}
             />
             {profile.photo && (
               <Checkbox
                 checked={doc.showPhoto}
                 disabled={readOnly}
                 onChange={(showPhoto) => updateCv((d) => ({ ...d, showPhoto }))}
-                label={t("Photo", "Photo")}
+                label={t("editor.photo")}
               />
             )}
           </div>
           {!doc.sentAt && (
             <div className="flex flex-col gap-1.5">
               <span className="font-medium text-ink-2">
-                {t("Couleur", "Colour")}
+                {t("editor.colour")}
               </span>
               <AccentPicker
                 compact
-                label={t("Couleur du document", "Document colour")}
+                label={t("editor.documentColour")}
                 disabled={readOnly}
                 value={doc.accent}
                 favourites={favourites}

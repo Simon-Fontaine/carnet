@@ -79,8 +79,5 @@ export function followUpAsk(application: Application) {
   const name = application.position
     ? `${application.company} (${application.position})`
     : application.company;
-  return t(
-    `Rédige-moi un e-mail de relance pour ${name}.`,
-    `Draft a follow-up e-mail for ${name}.`,
-  );
+  return t("assistant.draftAFollowUpE", { name });
 }

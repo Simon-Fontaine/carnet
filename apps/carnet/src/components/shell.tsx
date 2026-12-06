@@ -4,8 +4,9 @@
  * update) sit above every page; the assistant opens beside or over it.
  */
 import { cn } from "@carnet/core/cn";
+import { nativeLangName, uiLangs } from "@carnet/core/text";
 import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
-import { setUiLang, t, useUiLang } from "~/i18n";
+import { locale, setUiLang, t, useUiLang } from "~/i18n";
 import {
   closeAssistant,
   takeFocus,
@@ -20,11 +21,11 @@ import { Link, usePathname } from "~/router";
 import { Icon, type IconName } from "./icons";
 import { NewApplicationDialog, openNewApplication } from "./new-application";
 import { Notices } from "./notices";
-import { MenuSeparator, Popover } from "./overlays";
+import { MenuItem, MenuSeparator, Popover } from "./overlays";
 import { Tour } from "./tour";
 import { buttonClass, IconButton, Segmented, Spinner } from "./ui";
 
-const AssistantDrawer = lazy(() => import("~/ai/drawer"));
+const Assistant = lazy(() => import("~/ai/assistant"));
 
 type Count = "today" | "open";
 interface NavItem {
@@ -37,33 +38,33 @@ interface NavItem {
 const nav: NavItem[] = [
   {
     href: "/",
-    label: () => t("Aujourd'hui", "Today"),
+    label: () => t("common.today"),
     icon: "today",
     count: "today",
   },
   {
     href: "/applications",
-    label: () => t("Candidatures", "Applications"),
+    label: () => t("nav.applications"),
     icon: "applications",
     count: "open",
   },
   {
     href: "/activities",
-    label: () => t("Démarches", "Activities"),
+    label: () => t("nav.activities"),
     icon: "activities",
   },
   {
     href: "/documents",
-    label: () => t("Documents", "Documents"),
+    label: () => t("nav.documents"),
     icon: "documents",
   },
-  { href: "/profile", label: () => t("Profil", "Profile"), icon: "profile" },
-  { href: "/report", label: () => t("Relevé", "Record"), icon: "report" },
+  { href: "/profile", label: () => t("nav.profile"), icon: "profile" },
+  { href: "/report", label: () => t("nav.record"), icon: "report" },
 ];
 
 const settingsItem: NavItem = {
   href: "/settings",
-  label: () => t("Réglages", "Settings"),
+  label: () => t("nav.settings"),
   icon: "settings",
 };
 
@@ -157,7 +158,7 @@ function NavLink({
 /** The assistant's switch, among the pages of the sidebar. */
 function AssistantButton() {
   const { open } = useAssistant();
-  const label = t("Assistant", "Assistant");
+  const label = t("nav.assistant");
   return (
     <button
       type="button"
@@ -200,7 +201,7 @@ function AssistantPanel() {
     <aside
       ref={panel}
       tabIndex={-1}
-      aria-label={t("Assistant", "Assistant")}
+      aria-label={t("nav.assistant")}
       onKeyDown={(e) => {
         // Escape closes a menu inside first.
         if (
@@ -218,7 +219,7 @@ function AssistantPanel() {
           </div>
         }
       >
-        <AssistantDrawer onClose={closeAssistant} />
+        <Assistant onClose={closeAssistant} />
       </Suspense>
     </aside>
   );
@@ -227,16 +228,16 @@ function AssistantPanel() {
 export function ThemeSwitch() {
   return (
     <Segmented
-      label={t("Thème", "Theme")}
+      label={t("shell.theme")}
       value={useTheme()}
       onChange={setTheme}
       options={[
-        { value: "light", icon: "sun", label: t("Clair", "Light") },
-        { value: "dark", icon: "moon", label: t("Sombre", "Dark") },
+        { value: "light", icon: "sun", label: t("shell.light") },
+        { value: "dark", icon: "moon", label: t("shell.dark") },
         {
           value: "system",
           icon: "system",
-          label: t("Comme le système", "Like the system"),
+          label: t("shell.likeTheSystem"),
         },
       ]}
     />
@@ -244,16 +245,65 @@ export function ThemeSwitch() {
 }
 
 export function LanguageSwitch() {
+  const current = useUiLang();
+  if (uiLangs.length <= 2) {
+    return (
+      <Segmented
+        label={t("shell.interfaceLanguage")}
+        value={current}
+        onChange={setUiLang}
+        options={uiLangs.map((code) => ({
+          value: code,
+          label: code.toUpperCase(),
+          title: nativeLangName(code),
+          lang: code,
+        }))}
+      />
+    );
+  }
   return (
-    <Segmented
-      label={t("Langue de l'interface", "Interface language")}
-      value={useUiLang()}
-      onChange={setUiLang}
-      options={[
-        { value: "fr", label: "FR", title: "Français", lang: "fr" },
-        { value: "en", label: "EN", title: "English", lang: "en" },
-      ]}
-    />
+    <Popover
+      align="end"
+      button={(props) => (
+        <button
+          type="button"
+          {...props}
+          aria-label={t("shell.interfaceLanguage")}
+          className="flex h-7 items-center gap-1 rounded-md border border-line bg-surface px-2 text-xs font-medium text-ink transition-colors hover:border-line-strong"
+        >
+          <span>{current.toUpperCase()}</span>
+          <Icon name="chevronDown" size="xs" className="text-ink-3" />
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          {uiLangs.map((code) => (
+            <MenuItem
+              key={code}
+              onSelect={() => {
+                close();
+                setUiLang(code);
+              }}
+            >
+              <span className="flex items-center gap-2" lang={code}>
+                <span className="w-6 text-xs font-semibold text-ink-3 uppercase">
+                  {code}
+                </span>
+                <span>{nativeLangName(code)}</span>
+                {code === current && (
+                  <Icon
+                    name="check"
+                    size="sm"
+                    className="ml-auto text-accent"
+                  />
+                )}
+              </span>
+            </MenuItem>
+          ))}
+        </>
+      )}
+    </Popover>
   );
 }
 
@@ -272,7 +322,7 @@ function DisplayItems({ close }: { close: () => void }) {
         className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base hover:bg-hover"
       >
         <Icon name="lock" size="sm" className="text-ink-3" />
-        {t("Confidentialité", "Privacy")}
+        {t("nav.privacy")}
       </Link>
       <a
         href="https://github.com/Simon-Fontaine/carnet"
@@ -282,7 +332,7 @@ function DisplayItems({ close }: { close: () => void }) {
         className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base hover:bg-hover"
       >
         <Icon name="external" size="sm" className="text-ink-3" />
-        {t("Code source (AGPL-3.0)", "Source code (AGPL-3.0)")}
+        {t("shell.sourceCodeAgpl30")}
       </a>
       <div className="px-2.5 pt-1 pb-1.5">
         <Credit />
@@ -303,7 +353,7 @@ export function Credit({ className }: { className?: string }) {
         className,
       )}
     >
-      {t("Créé par Simon Fontaine", "Made by Simon Fontaine")}
+      {t("shell.madeBySimonFontaine")}
     </a>
   );
 }
@@ -344,7 +394,7 @@ function TabBar({
   const moreActive = more.some((item) => isActive(pathname, item.href));
   return (
     <nav
-      aria-label={t("Navigation", "Navigation")}
+      aria-label={t("shell.navigation")}
       inert={inert}
       className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
     >
@@ -384,7 +434,7 @@ function TabBar({
             )}
           >
             <Icon name="more" />
-            {t("Plus", "More")}
+            {t("shell.more")}
           </button>
         )}
       >
@@ -395,19 +445,33 @@ function TabBar({
 }
 
 function MoreMenu({ items, close }: { items: NavItem[]; close: () => void }) {
+  const pathname = usePathname();
   return (
     <div className="flex flex-col">
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          onClick={close}
-          className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base hover:bg-hover"
-        >
-          <Icon name={item.icon} size="sm" className="text-ink-3" />
-          {item.label()}
-        </Link>
-      ))}
+      {items.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            onClick={close}
+            className={cn(
+              "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base transition-colors",
+              active
+                ? "bg-accent-soft font-medium text-accent"
+                : "hover:bg-hover",
+            )}
+          >
+            <Icon
+              name={item.icon}
+              size="sm"
+              className={active ? "text-accent" : "text-ink-3"}
+            />
+            {item.label()}
+          </Link>
+        );
+      })}
       <MenuSeparator />
       <DisplayItems close={close} />
     </div>
@@ -424,8 +488,9 @@ export function Shell({ children }: { children: ReactNode }) {
     today: attentionCount(store),
     open: store.applications.filter((a) => isOpen(a, store.settings)).length,
   };
+  const collator = new Intl.Collator(locale());
   const companies = [...new Set(store.applications.map((a) => a.company))].sort(
-    (a, b) => a.localeCompare(b),
+    (a, b) => collator.compare(a, b),
   );
 
   return (
@@ -434,7 +499,7 @@ export function Shell({ children }: { children: ReactNode }) {
         href="#main"
         className="sr-only z-50 rounded-md bg-surface px-3 py-2 shadow-md focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
-        {t("Aller au contenu", "Skip to content")}
+        {t("shell.skipToContent")}
       </a>
       <aside className="sticky top-0 hidden h-dvh w-16 shrink-0 flex-col border-r border-line bg-sunken px-2.5 py-4 md:flex lg:w-60 lg:px-3 print:hidden">
         <div className="mb-5">
@@ -443,19 +508,17 @@ export function Shell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={openNewApplication}
-          title={t("Nouvelle candidature", "New application")}
+          title={t("common.newApplication")}
           className={buttonClass("primary", "md", "mb-5 h-9")}
         >
           <Icon name="plus" />
-          <span className="hidden lg:inline">
-            {t("Nouvelle candidature", "New application")}
-          </span>
+          <span className="hidden lg:inline">{t("common.newApplication")}</span>
           <span className="sr-only lg:hidden">
-            {t("Nouvelle candidature", "New application")}
+            {t("common.newApplication")}
           </span>
         </button>
         <nav
-          aria-label={t("Navigation", "Navigation")}
+          aria-label={t("shell.navigation")}
           className="flex flex-col gap-0.5"
         >
           {nav.map((item) => (
@@ -481,14 +544,8 @@ export function Shell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   {...props}
-                  title={t(
-                    "Affichage et confidentialité",
-                    "Display and privacy",
-                  )}
-                  aria-label={t(
-                    "Affichage et confidentialité",
-                    "Display and privacy",
-                  )}
+                  title={t("shell.displayAndPrivacy")}
+                  aria-label={t("shell.displayAndPrivacy")}
                   className="flex h-9 w-full items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
                 >
                   <Icon name="more" />
@@ -512,21 +569,18 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="flex flex-col gap-1.5 px-1 text-xs whitespace-nowrap">
               <Link
                 href="/privacy"
-                title={t("Confidentialité", "Privacy")}
+                title={t("nav.privacy")}
                 className="flex items-center gap-1.5 text-ink-2 underline-offset-2 hover:text-ink hover:underline"
               >
                 <Icon name="lock" size="sm" className="shrink-0 text-ink-3" />
-                {t(
-                  "Vos données restent chez vous",
-                  "Your data stays on your device",
-                )}
+                {t("shell.yourDataStaysOnYour")}
               </Link>
               <p className="flex items-center gap-1.5 text-ink-3">
                 <a
                   href="https://github.com/Simon-Fontaine/carnet"
                   target="_blank"
                   rel="noreferrer"
-                  title={t("Code source", "Source code")}
+                  title={t("privacy.source.heading")}
                   className="underline-offset-2 hover:text-ink-2 hover:underline"
                 >
                   AGPL-3.0
@@ -544,7 +598,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2">
             <IconButton
               icon="sparkles"
-              label={t("Assistant", "Assistant")}
+              label={t("nav.assistant")}
               aria-pressed={assistant.open}
               data-tour="assistant"
               onClick={toggleAssistant}
@@ -556,7 +610,7 @@ export function Shell({ children }: { children: ReactNode }) {
               className={buttonClass("primary", "md", "h-9")}
             >
               <Icon name="plus" />
-              {t("Candidature", "Application")}
+              {t("common.application")}
             </button>
           </div>
         </header>

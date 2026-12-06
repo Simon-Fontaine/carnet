@@ -21,6 +21,7 @@ import {
   ImportError,
   type Incoming,
   readFolder,
+  undoIncoming,
 } from "./backup";
 import { today } from "./dates";
 import { idb } from "./db";
@@ -134,18 +135,10 @@ const readme = [
 
 function describe(error: unknown): string {
   const name = (error as DOMException)?.name;
-  if (name === "NotFoundError")
-    return t(
-      "Le dossier est introuvable : a-t-il été déplacé ou supprimé ?",
-      "The folder can't be found: was it moved or deleted?",
-    );
-  if (name === "QuotaExceededError")
-    return t("Le disque est plein.", "The disk is full.");
+  if (name === "NotFoundError") return t("sync.theFolderCantBeFound");
+  if (name === "QuotaExceededError") return t("sync.theDiskIsFull");
   if (name === "NoModificationAllowedError" || name === "InvalidStateError")
-    return t(
-      "Un fichier du dossier est bloqué par un autre programme.",
-      "A file in the folder is locked by another program.",
-    );
+    return t("sync.aFileInTheFolder");
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -307,10 +300,7 @@ export async function pickFolder(): Promise<Picked | null> {
       reason:
         error instanceof ImportError
           ? error.issues.join(" ")
-          : t(
-              "Le contenu de ce dossier est illisible.",
-              "This folder's content can't be read.",
-            ),
+          : t("sync.thisFoldersContentCantBe"),
     };
   }
 }
@@ -333,7 +323,10 @@ export async function connectFolder(
     syncStamp: picked.stamp,
   });
   if (keep === "folder" && picked.existing)
-    return applyIncoming(picked.existing);
+    return applyIncoming(picked.existing, {
+      updatedAt: picked.stamp || undefined,
+      sync: false,
+    });
   await syncNow();
   return null;
 }
@@ -371,20 +364,23 @@ export async function reconnect(): Promise<boolean> {
 
 /** The folder changed elsewhere: take its version (returns the replaced state). */
 export async function takeFolderVersion(): Promise<Store> {
-  if (!folder) throw new Error("No sync folder.");
+  if (!folder) throw new Error(t("sync.noSyncFolder"));
   if ((await permission(folder, true)) !== "granted")
-    throw new Error(t("Accès refusé.", "Access denied."));
+    throw new Error(t("sync.accessDenied"));
   const text = await readText(folder, "carnet.json");
-  if (text === null)
-    throw new ImportError([
-      t(
-        "Le dossier ne contient plus de carnet.json.",
-        "The folder no longer holds a carnet.json.",
-      ),
-    ]);
+  if (text === null) throw new ImportError([t("sync.theFolderNoLongerHolds")]);
   const incoming = await readContent(folder, text);
-  setMeta({ syncStamp: stampOf(text), syncState: "on", syncError: "" });
-  return applyIncoming(incoming);
+  const stamp = stampOf(text);
+  setMeta({ syncStamp: stamp, syncState: "on", syncError: "" });
+  return applyIncoming(incoming, { updatedAt: stamp, sync: false });
+}
+
+/** Undo restoring from the folder without silently overwriting the folder. */
+export async function undoFolderRestore(before: Store) {
+  clearTimeout(timer);
+  timer = undefined;
+  setMeta({ syncState: "conflict" });
+  await undoIncoming(before, { sync: false });
 }
 
 /** The folder changed elsewhere: write this browser's version over it. */

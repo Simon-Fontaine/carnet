@@ -7,7 +7,7 @@
  *   Prenom_Nom_Evaluation_de_stage.pdf
  *   Prenom_Nom_Releve_recherche_emploi_2026-08-04_2026-12-02.pdf
  */
-import type { Lang } from "./text.ts";
+import { type Lang, primaryLang } from "./text.ts";
 
 /** "Évaluation de stage" → "Evaluation_de_stage": no accents, "_" for spaces. */
 export function ascii(text: string) {
@@ -36,6 +36,16 @@ const SMALL_WORDS = new Set([
   "the",
   "and",
   "for",
+  "van",
+  "het",
+  "een",
+  "voor",
+  "der",
+  "die",
+  "das",
+  "und",
+  "fur",
+  "von",
 ]);
 
 /**
@@ -68,8 +78,15 @@ export function cvFileName(name: string, lang: Lang) {
   return `${person(name)}_CV_${lang.toUpperCase()}.pdf`;
 }
 
+const letterKindByLang: Record<string, string> = {
+  fr: "Lettre_de_motivation",
+  en: "Cover_Letter",
+  nl: "Motivatiebrief",
+  de: "Anschreiben",
+};
+
 export function letterFileName(name: string, lang: Lang, organisation = "") {
-  const kind = lang === "fr" ? "Lettre_de_motivation" : "Cover_Letter";
+  const kind = letterKindByLang[primaryLang(lang)] ?? "Cover_Letter";
   const org = organisation ? `_${shortOrganisation(organisation)}` : "";
   return `${person(name)}_${kind}${org}.pdf`;
 }

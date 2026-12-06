@@ -23,8 +23,7 @@ const isObject = (value: unknown): value is Raw =>
 
 /** A profile from a file, checked; an incomplete one (no name yet) is accepted. */
 function checkProfile(value: unknown): Profile | string[] {
-  if (!isObject(value))
-    return [t("Le profil manque.", "The profile is missing.")];
+  if (!isObject(value)) return [t("readData.theProfileIsMissing")];
   const named = { ...value, name: value.name || "?" };
   const result = parseProfile(named, uiLang());
   if (!result.ok) return result.issues;
@@ -39,22 +38,12 @@ export function readData(raw: unknown): ReadResult {
   if (!isObject(raw) || raw.format !== DATA_FORMAT)
     return {
       ok: false,
-      issues: [
-        t(
-          "Ce fichier n'est pas un carnet.json.",
-          "This file is not a carnet.json.",
-        ),
-      ],
+      issues: [t("readData.thisFileIsNotA")],
     };
   if (typeof raw.version === "number" && raw.version > DATA_VERSION)
     return {
       ok: false,
-      issues: [
-        t(
-          "Ce fichier vient d'une version plus récente de Carnet. Rechargez la page pour mettre Carnet à jour.",
-          "This file comes from a newer version of Carnet. Reload the page to update Carnet.",
-        ),
-      ],
+      issues: [t("readData.thisFileComesFromA")],
     };
 
   const lang = uiLang();
@@ -70,12 +59,7 @@ export function readData(raw: unknown): ReadResult {
     if (!doc.frozen) return doc;
     const frozenProfile = checkProfile(doc.frozen.profile);
     if (Array.isArray(frozenProfile)) {
-      notes.push(
-        t(
-          `« ${doc.title} » s'affichera avec le profil actuel (sa copie d'envoi était illisible).`,
-          `"${doc.title}" will show with the current profile (its sent copy was unreadable).`,
-        ),
-      );
+      notes.push(t("readData.willShowWithTheCurrent", { title: doc.title }));
       return { ...doc, frozen: null };
     }
     return { ...doc, frozen: { ...doc.frozen, profile: frozenProfile } };

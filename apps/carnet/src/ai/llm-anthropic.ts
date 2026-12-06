@@ -2,7 +2,6 @@
  * Claude, straight from the browser with the person's own key: Anthropic's
  * Messages API, streamed. Loaded only when Anthropic is the chosen provider.
  */
-import { t } from "~/i18n";
 import {
   AiError,
   events,
@@ -16,6 +15,7 @@ import {
   type ToolCall,
   type TurnRequest,
   type TurnResult,
+  unreadable,
   userText,
 } from "./llm";
 import { anthropicHeaders } from "./providers";
@@ -24,30 +24,46 @@ type Json = Record<string, unknown>;
 /** A content block, as Claude streams it and takes it back. */
 type Block = Json & { type: string };
 
+function pushUser(list: Json[], content: string | Json[]) {
+  const prev = list[list.length - 1];
+  if (prev?.role !== "user") {
+    list.push({ role: "user", content });
+    return;
+  }
+  // Anthropic requires alternating user/assistant roles: merge adjacent user turns cleanly.
+  const toBlocks = (value: unknown): Json[] =>
+    Array.isArray(value)
+      ? (value as Json[])
+      : [{ type: "text", text: String(value ?? "") }];
+  prev.content = [...toBlocks(prev.content), ...toBlocks(content)];
+}
+
 function messages(items: Item[], replay: boolean): Json[] {
   const list: Json[] = [];
   // tool_result blocks may only answer tool_use blocks sent just before.
   let native = false;
   for (const item of items) {
-    if (item.kind === "user")
-      list.push({ role: "user", content: userText(item) });
-    else if (item.kind === "assistant") {
+    if (item.kind === "user") {
+      pushUser(list, userText(item));
+    } else if (item.kind === "assistant") {
       native = replay && item.native?.provider === "anthropic";
       list.push({
         role: "assistant",
         content: native ? (item.native?.data as Block[]) : plainAssistant(item),
       });
-    } else if (native)
-      list.push({
-        role: "user",
-        content: item.results.map((r) => ({
+    } else if (native) {
+      pushUser(
+        list,
+        item.results.map((r) => ({
           type: "tool_result",
           tool_use_id: r.callId,
           content: r.content,
           is_error: r.isError || undefined,
         })),
-      });
-    else list.push({ role: "user", content: plainResults(item) });
+      );
+    } else {
+      pushUser(list, plainResults(item));
+    }
   }
   return list;
 }
@@ -81,24 +97,13 @@ const statuses: Record<string, number> = {
   overloaded_error: 529,
 };
 
-/** A broken or garbled stream: the turn may be sent again. */
-const unreadable = () =>
-  new AiError(
-    t(
-      "La réponse de l'IA était illisible.",
-      "The AI's answer couldn't be read.",
-    ),
-    0,
-    true,
-  );
-
 export async function anthropicTurn(request: TurnRequest): Promise<TurnResult> {
   const tools: Json[] = [
     ...request.tools.map((tool) => ({
       name: tool.name,
       description: tool.description,
       input_schema: tool.schema,
-      // Inputs arrive as they are written; they are checked before use (edits.ts).
+      // Inputs arrive as they are written; they are checked before use.
       eager_input_streaming: true,
     })),
     ...(request.readUrls ? [webFetch] : []),
@@ -140,7 +145,8 @@ export async function anthropicTurn(request: TurnRequest): Promise<TurnResult> {
           break;
         case "content_block_start": {
           const next = { ...(event.content_block as Block) };
-          content.push(next);
+          if (Number.isInteger(index) && index >= 0) content[index] = next;
+          else content.push(next);
           if (next.type === "thinking" || next.type === "redacted_thinking")
             request.onActivity("thinking");
           else if (next.type === "text") request.onActivity("writing");
@@ -160,7 +166,8 @@ export async function anthropicTurn(request: TurnRequest): Promise<TurnResult> {
           else if (delta.type === "thinking_delta")
             block.thinking = String(block.thinking ?? "") + delta.thinking;
           else if (delta.type === "signature_delta")
-            block.signature = delta.signature;
+            block.signature =
+              String(block.signature ?? "") + String(delta.signature ?? "");
           else if (delta.type === "citations_delta")
             block.citations = [
               ...((block.citations as unknown[] | null) ?? []),
@@ -195,11 +202,13 @@ export async function anthropicTurn(request: TurnRequest): Promise<TurnResult> {
 
   const calls: ToolCall[] = [];
   let text = "";
+  const compact: Block[] = [];
   content.forEach((block, index) => {
+    if (!block) return;
     const raw = inputs.get(index);
     const input = raw === undefined ? block.input : parseArguments(raw);
     // Sent back as it came. An input that isn't a JSON object goes back
-    // empty: the model reads it in the tool's answer instead (panel.tsx).
+    // empty: the model reads the error in the tool's answer instead.
     if (raw !== undefined)
       block.input =
         input && typeof input === "object" && !Array.isArray(input)
@@ -208,11 +217,12 @@ export async function anthropicTurn(request: TurnRequest): Promise<TurnResult> {
     if (block.type === "text") text += String(block.text ?? "");
     else if (block.type === "tool_use")
       calls.push({ id: String(block.id), name: String(block.name), input });
+    compact.push(block);
   });
   return {
     text,
     calls,
-    native: content,
+    native: compact,
     stop: stops[stop] ?? "end",
     usage: {
       input: usage.input_tokens ?? 0,

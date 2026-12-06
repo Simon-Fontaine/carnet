@@ -13,7 +13,9 @@ apps/carnet        carnet.simonfontaine.com: Vite, React 19, offline PWA
   src/pages/       one file, or one folder with page.tsx, per page
   src/components/  what several pages use (ui.tsx, overlays.tsx, shell.tsx…)
   src/lib/         data, store, actions, storage, backup, sync, dates, pages
-  src/ai/          the assistants: providers, prompts, edits, panel, drawer
+  src/locales/     typed UI catalogs (en.json, fr.json), lazy-loaded chunks
+  src/ai/          the unified assistant: privacy firewall, tools, providers,
+                   prompts, edits, review cards, offer reader, CV import
   e2e/             Playwright checks, AI mocks, the screenshot script
   sw.js            the service worker, completed by vite.config.ts
   vercel.json      CSP and headers, also served by `vite preview`
@@ -65,9 +67,13 @@ docs/              APP.md (decisions), GIT.md (branches, commits, releases)
   the store at once, saving follows in the background, and it throws on wrong
   input. Only actions that read a file or replace everything are async. No
   component writes to IndexedDB.
-- **Strings sit where they are used**, as `t("Candidatures", "Applications")`:
-  no keys, no i18n library. Write both languages and check both. A document
-  has its own language, independent of the interface's.
+- **Strings live in typed locale catalogs** (`apps/carnet/src/locales/en.json`
+  and `fr.json`), accessed via `t("key")`, `tPlural("key", count)` (using
+  `Intl.PluralRules`), and `<RichText id="key" tags={...} />` (CSP-safe, never
+  `dangerouslySetInnerHTML`). `src/locales/index.ts` verifies key and shape
+  parity at compile time. Write both languages and check both. A document and
+  profile have their own content languages (`Record<Lang, string>`, FR/EN/NL/DE
+  built in plus any BCP-47 tag), independent of the interface's.
 - **Errors** carry a message the visitor can read, in both languages; the UI
   shows them with `toastError`.
 - **Comments say why**, in a sentence or two; the code says what. A file
@@ -98,9 +104,10 @@ docs/              APP.md (decisions), GIT.md (branches, commits, releases)
   text column inside it. The editor takes the full width.
 - **Type.** Figtree for the interface, Bricolage Grotesque for display
   headings, Source Sans 3 for documents. In French, a no-break space
-  (U+00A0) goes before `: ; ! ?` and `»`, and after `«`. `t()` and `typeset()`
-  put it there: write ordinary spaces in their French strings. Anywhere else
-  (JSON, the link preview, a constant outside `t()`), type U+00A0 yourself.
+  (U+00A0) goes before `: ; ! ?` and `»`, and after `«`. `t()`, `tPlural()`
+  and `typeset()` put it there automatically: write ordinary spaces in
+  `fr.json`. Anywhere else (JSON outside locales, the link preview, a
+  constant outside `t()`), type U+00A0 yourself.
   French quotes are « », English quotes "". Apostrophes stay straight.
   Dates and numbers go through the helpers (`src/lib/dates.ts`,
   `@carnet/core/format`), never hand-built.

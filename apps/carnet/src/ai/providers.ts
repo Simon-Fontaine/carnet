@@ -4,7 +4,7 @@
  * them (December 2026); they only feed the cost estimate shown with each
  * message.
  */
-import type { Pair } from "~/i18n";
+import type { StringKey, UiLang } from "~/i18n";
 
 export type ProviderId = "openrouter" | "anthropic" | "openai" | "gemini";
 export const providerIds: ProviderId[] = [
@@ -19,7 +19,7 @@ export interface ModelInfo {
   label: string;
   input: number;
   output: number;
-  note?: Pair;
+  note?: StringKey;
 }
 
 export interface ProviderInfo {
@@ -37,11 +37,8 @@ export interface ProviderInfo {
   origin: string;
 }
 
-const cheap: Pair = { fr: "par défaut, économique", en: "default, affordable" };
-const better: Pair = {
-  fr: "plus précis, plus cher",
-  en: "more precise, costlier",
-};
+const cheap: StringKey = "ai.model.cheap";
+const better: StringKey = "ai.model.better";
 
 export const providers: Record<ProviderId, ProviderInfo> = {
   openrouter: {
@@ -221,22 +218,34 @@ export function costOf(
   return (input * info.input + usage.output * info.output) / 1e6;
 }
 
+const usdFormats = new Map<string, Intl.NumberFormat>();
+function formatUsd(amount: number, lang: UiLang) {
+  const loc = lang === "fr" ? "fr-BE" : "en-GB";
+  let fmt = usdFormats.get(loc);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(loc, {
+      style: "currency",
+      currency: "USD",
+      currencyDisplay: "narrowSymbol",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    usdFormats.set(loc, fmt);
+  }
+  return fmt.format(amount);
+}
+
 /** "< 0,01 $", "≈ 0,03 $". */
-export function formatCost(dollars: number, lang: "fr" | "en") {
-  if (dollars < 0.01) return lang === "fr" ? "< 0,01 $" : "< $0.01";
-  const value = dollars.toFixed(2);
-  return lang === "fr" ? `≈ ${value.replace(".", ",")} $` : `≈ $${value}`;
+export function formatCost(dollars: number, lang: UiLang) {
+  if (dollars < 0.01) return `< ${formatUsd(0.01, lang)}`;
+  return `≈ ${formatUsd(dollars, lang)}`;
 }
 
 /**
  * What a typical message costs, formatted: the state and the history (12k
  * tokens in), an answer (1.5k out). Null for a model without a known price.
  */
-export function typicalCost(
-  provider: ProviderId,
-  model: string,
-  lang: "fr" | "en",
-) {
+export function typicalCost(provider: ProviderId, model: string, lang: UiLang) {
   const cost = costOf(provider, model, { input: 12000, output: 1500 });
   return cost === undefined ? null : formatCost(cost, lang);
 }

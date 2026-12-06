@@ -14,17 +14,20 @@ export default function PrintReport() {
   const store = useStore();
   const { from, to } = readPeriod(useSearchParams(), store);
   const report = buildReport(store, from, to);
-  const text = reportText[report.lang];
+  const text = reportText(report.lang);
   const footer = `${report.name} · ${text.period(short(from), short(to), short(report.madeOn))}`;
 
-  useEffect(() => setPageFooter(footer, "Page "), [footer]);
+  useEffect(
+    () => setPageFooter(footer, text.pagePrefix),
+    [footer, text.pagePrefix],
+  );
 
   return (
     <PrintFrame
       title={text.title}
       fileName={reportFile(report, "pdf")}
       back={`/report?from=${from}&to=${to}`}
-      backLabel={t("Relevé", "Record")}
+      backLabel={t("nav.record")}
       report
     >
       <div className="w-[277mm] bg-paper p-[12mm] shadow-paper print:w-auto print:p-0 print:shadow-none">

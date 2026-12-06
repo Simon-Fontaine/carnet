@@ -96,6 +96,18 @@ const Clock: Glyph = [
   { d: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", stroke: true },
   { d: "M12 7v5l3 2", stroke: true },
 ];
+const Stop: Glyph = [
+  {
+    d: "M7 9a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9Z",
+  },
+];
+const NewChat: Glyph = [
+  {
+    d: "M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6",
+    stroke: true,
+  },
+  { d: "M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5Z", stroke: true },
+];
 
 const glyphs = {
   logo: Bookmark,
@@ -130,6 +142,8 @@ const glyphs = {
   more: Dots,
   grip: Menu,
   x: Cross,
+  stop: Stop,
+  newChat: NewChat,
   chat: TextBubble,
   globe: Globe,
   school: GraduationHat,

@@ -1,33 +1,33 @@
 /**
- * What the two assistants share, the one beside a document and the one beside
- * every page: the frame (header, connection, copy and paste), the first-use
- * notice, the messages, the composer, and the hook that runs a conversation.
+ * The unified assistant's frame: calm header with direct New/Close controls,
+ * optional full-width thread switcher, first-use privacy notice, connection
+ * onboarding, structured thread renderer (editorial prose, read-tool step
+ * accordions, live retry countdown), unified composer with inline model
+ * switcher, and the `useChat` hook with cross-tab synchronization.
  */
 import { cn } from "@carnet/core/cn";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "~/components/icons";
 import {
+  copyText,
   MenuItem,
+  MenuLabel,
   MenuSeparator,
   Popover,
   toastError,
   undoToast,
 } from "~/components/overlays";
-import {
-  Button,
-  ButtonLink,
-  IconButton,
-  Spinner,
-  Textarea,
-} from "~/components/ui";
-import { t, uiLang, useUiLang } from "~/i18n";
-import { newId, now } from "~/lib/store";
+import { Button, ButtonLink, IconButton, Spinner } from "~/components/ui";
+import { t, tPlural, uiLang, useUiLang } from "~/i18n";
+import { onBroadcast } from "~/lib/db";
+import { newId, now, useStore } from "~/lib/store";
 import { navigate } from "~/router";
 import { activities, Prose } from "./answer";
 import {
   type Conversation,
   type Draft,
   deleteConversation,
+  describeReadCall,
   type Handled,
   loadConversation,
   newConversation,
@@ -38,19 +38,33 @@ import {
 } from "./chat";
 import { keyOf, setPrefs, startOpenRouter, useConnection } from "./connection";
 import { type ContextPart, contextBlock } from "./context";
-import type { Activity, ToolCall } from "./llm";
+import type { Activity, Item, ToolCall, ToolResult } from "./llm";
 import type { Starter, ToolSpec } from "./prompt";
 import {
   costOf,
   formatCost,
   modelLabel,
+  providerIds,
   providers,
   typicalCost,
 } from "./providers";
+import { isReadTool } from "./tools";
 
-/** Items a conversation adds to the header's menu. */
+/** Items a conversation adds to the header's overflow menu. */
 export type MenuItems = (close: () => void) => ReactNode;
-export type Head = (items?: MenuItems) => ReactNode;
+
+export interface HeadOptions {
+  /** Direct "New conversation" button in the top bar. */
+  onNew?: () => void;
+  /** Whether the "New conversation" button is active (non-empty & idle). */
+  canNew?: boolean;
+  /** Optional extra items in the overflow options menu. */
+  items?: MenuItems;
+  /** Optional subheader below the top bar (e.g. Editor thread switcher). */
+  subheader?: ReactNode;
+}
+
+export type Head = (options?: HeadOptions) => ReactNode;
 
 const estimate = (target: Target) =>
   typicalCost(target.provider, target.model, uiLang());
@@ -59,42 +73,31 @@ export function Notice({ target }: { target: Target }) {
   const name = providers[target.provider].label;
   const price = estimate(target);
   return (
-    <div className="rounded-lg border border-line bg-sunken/60 p-3 text-sm">
-      <p className="font-medium text-ink">
-        {t("Avant de commencer", "Before you start")}
-      </p>
-      <ul className="mt-1.5 list-disc space-y-1 pl-4 text-ink-2">
+    <div className="rounded-lg border border-line bg-sunken/50 p-4 text-sm">
+      <div className="flex items-center gap-2 font-medium text-ink">
+        <Icon name="lock" size="sm" className="shrink-0 text-accent" />
+        <span>{t("ai.beforeYouStart")}</span>
+      </div>
+      <ul className="mt-2.5 list-disc space-y-1.5 pl-4 leading-relaxed text-ink-2">
+        <li>{t("ai.yourMessagesAndWhatThe", { name })}</li>
         <li>
-          {t(
-            `Vos messages et ce dont l'assistant a besoin (candidatures, documents, profil, sans votre nom, vos coordonnées ni votre photo) partent directement de votre navigateur vers ${name}, sans passer par Carnet.`,
-            `Your messages and what the assistant needs (applications, documents, profile, without your name, contact details or photo) go straight from your browser to ${name}, never through Carnet.`,
-          )}
-        </li>
-        <li>
-          {t(
-            `${name} les traite selon ses propres conditions, et c'est votre compte qui paie`,
-            `${name} handles them under its own terms, and your account pays`,
-          )}
+          {t("ai.handlesThemUnderItsOwn", { name })}
           {price
-            ? t(
-                ` : ${price} par message avec ${modelLabel(target.provider, target.model)}.`,
-                `: ${price} per message with ${modelLabel(target.provider, target.model)}.`,
-              )
+            ? t("ai.perMessageWith", {
+                price,
+                model: modelLabel(target.provider, target.model),
+              })
             : "."}
         </li>
-        <li>
-          {t(
-            "L'assistant propose, vous décidez. Relisez toujours ce qu'il écrit.",
-            "The assistant proposes, you decide. Always read what it writes.",
-          )}
-        </li>
+        <li>{t("ai.theAssistantProposesYouDecide")}</li>
       </ul>
       <Button
         size="sm"
-        className="mt-3"
+        variant="primary"
+        className="mt-3.5"
         onClick={() => setPrefs({ noticeSeen: true })}
       >
-        {t("J'ai compris", "Got it")}
+        {t("ai.gotIt")}
       </Button>
     </div>
   );
@@ -102,36 +105,40 @@ export function Notice({ target }: { target: Target }) {
 
 function Connect({ onPaste }: { onPaste: () => void }) {
   return (
-    <div className="flex flex-col gap-3 p-4">
-      <p className="text-ink-2">
-        {t(
-          "Connectez une IA pour discuter avec l'assistant. Vos données vont directement de votre navigateur au service choisi, sans passer par Carnet.",
-          "Connect an AI to talk with the assistant. Your data goes straight from your browser to the service you choose, never through Carnet.",
-        )}
-      </p>
-      <Button
-        variant="primary"
-        onClick={() =>
-          void startOpenRouter("saved", location.pathname).catch(toastError)
-        }
-      >
-        {t("Se connecter avec OpenRouter", "Sign in with OpenRouter")}
-      </Button>
-      <p className="text-sm text-ink-3">
-        {t(
-          "Un seul compte pour Claude, GPT, Gemini ou Mistral, payé à l'usage. Ou bien :",
-          "One account for Claude, GPT, Gemini or Mistral, paid as you go. Or:",
-        )}
-      </p>
-      <ButtonLink href="/settings#assistant">
-        {t(
-          "Utiliser une clé Anthropic, OpenAI ou Gemini",
-          "Use an Anthropic, OpenAI or Gemini key",
-        )}
-      </ButtonLink>
-      <Button variant="ghost" icon="copy" onClick={onPaste}>
-        {t("Sans connexion : copier-coller", "No connection: copy and paste")}
-      </Button>
+    <div className="flex flex-1 flex-col justify-center gap-4 px-5 py-6">
+      <div className="flex flex-col items-start gap-2.5">
+        <span className="flex size-10 items-center justify-center rounded-lg bg-accent-soft text-accent">
+          <Icon name="sparkles" size="lg" />
+        </span>
+        <p className="text-sm leading-relaxed text-ink-2">
+          {t("ai.connectAnAiToTalk")}
+        </p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Button
+          variant="primary"
+          className="w-full"
+          onClick={() =>
+            void startOpenRouter("saved", location.pathname).catch(toastError)
+          }
+        >
+          {t("ai.signInWithOpenrouter")}
+        </Button>
+        <p className="text-xs leading-relaxed text-ink-3">
+          {t("ai.oneAccountForClaudeGpt")}
+        </p>
+        <ButtonLink href="/settings#assistant" className="w-full">
+          {t("ai.useAnAnthropicOpenaiOr")}
+        </ButtonLink>
+        <Button
+          variant="ghost"
+          icon="copy"
+          className="w-full"
+          onClick={onPaste}
+        >
+          {t("ai.noConnectionCopyAndPaste")}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -154,7 +161,7 @@ export function AssistantFrame({
   paste,
 }: {
   onClose: () => void;
-  chat: (target: Target, head: Head) => ReactNode;
+  chat: (target: Target, head: Head, onPaste: () => void) => ReactNode;
   paste: (onBack: (() => void) | null) => ReactNode;
 }) {
   useUiLang();
@@ -164,68 +171,80 @@ export function AssistantFrame({
   // The key is read when a request leaves, never kept in the page's state.
   const target: Target | null = active ? { ...active, key: "" } : null;
 
-  const head: Head = (items) => (
-    <header className="flex items-center gap-2 border-b border-line py-2 pr-2 pl-4">
-      <Icon name="sparkles" className="text-accent" />
-      <div className="min-w-0 flex-1">
-        <h2 className="font-semibold">{t("Assistant", "Assistant")}</h2>
-        <p className="truncate text-xs text-ink-3">
-          {pasting
-            ? t(
-                "Copier-coller avec une autre IA",
-                "Copy and paste with another AI",
-              )
-            : active
-              ? `${modelLabel(active.provider, active.model)} · ${providers[active.provider].label}`
-              : t("Pas encore connecté", "Not connected yet")}
-        </p>
-      </div>
-      <Popover
-        align="end"
-        button={(p) => (
+  const head: Head = (options) => (
+    <div className="border-b border-line bg-surface">
+      <header className="flex h-12 items-center gap-2 pr-2 pl-4">
+        <Icon name="sparkles" size="sm" className="shrink-0 text-accent" />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-semibold tracking-tight text-ink">
+            {t("nav.assistant")}
+          </h2>
+          {pasting && (
+            <p className="truncate text-xs text-ink-3">
+              {t("ai.copyAndPasteWithAnother")}
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {options?.onNew && (
+            <IconButton
+              icon="newChat"
+              size="sm"
+              label={t("ai.newConversation")}
+              disabled={!options.canNew}
+              onClick={options.onNew}
+            />
+          )}
+          <Popover
+            align="end"
+            button={(p) => (
+              <IconButton
+                icon="more"
+                size="sm"
+                label={t("ai.assistantOptions")}
+                {...p}
+              />
+            )}
+          >
+            {(close) => (
+              <>
+                {options?.items?.(close)}
+                <MenuItem
+                  icon="copy"
+                  onSelect={() => {
+                    close();
+                    setPasting(!pasting);
+                  }}
+                >
+                  {pasting
+                    ? t("ai.backToConversation")
+                    : t("ai.copyAndPasteWithAnother")}
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem
+                  icon="settings"
+                  onSelect={() => {
+                    close();
+                    navigate("/settings#assistant");
+                  }}
+                >
+                  {t("ai.assistantSettings")}
+                </MenuItem>
+              </>
+            )}
+          </Popover>
           <IconButton
-            icon="more"
-            label={t("Options de l'assistant", "Assistant options")}
-            {...p}
+            icon="x"
+            size="sm"
+            label={t("ai.closeTheAssistant")}
+            onClick={onClose}
           />
-        )}
-      >
-        {(close) => (
-          <>
-            {items?.(close)}
-            <MenuItem
-              icon="copy"
-              onSelect={() => {
-                close();
-                setPasting(!pasting);
-              }}
-            >
-              {pasting
-                ? t("Revenir à la conversation", "Back to the conversation")
-                : t(
-                    "Copier-coller avec une autre IA",
-                    "Copy and paste with another AI",
-                  )}
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem
-              icon="settings"
-              onSelect={() => {
-                close();
-                navigate("/settings#assistant");
-              }}
-            >
-              {t("Réglages de l'assistant", "Assistant settings")}
-            </MenuItem>
-          </>
-        )}
-      </Popover>
-      <IconButton
-        icon="x"
-        label={t("Fermer l'assistant", "Close the assistant")}
-        onClick={onClose}
-      />
-    </header>
+        </div>
+      </header>
+      {options?.subheader && (
+        <div className="px-3 pb-2.5">{options.subheader}</div>
+      )}
+    </div>
   );
 
   return (
@@ -241,7 +260,7 @@ export function AssistantFrame({
           <Loading />
         </>
       ) : target ? (
-        chat(target, head)
+        chat(target, head, () => setPasting(true))
       ) : (
         <>
           {head()}
@@ -255,67 +274,87 @@ export function AssistantFrame({
 /** One turn to send: the person's text, the state and what the tools do. */
 interface Turn {
   text: string;
-  /** The conversation as it goes out (the editor marks the decisions it reports). */
   conversation: Conversation;
   parts: ContextPart[];
   tools: ToolSpec[];
+  readUrls?: boolean;
   handle: (call: ToolCall) => Handled;
   /** What screen readers hear once the answer is in. */
   done: () => string;
 }
 
-/** A conversation: loaded once, sent turn by turn, started again on request. */
+/** A conversation: loaded once, synced across tabs, sent turn by turn. */
 export function useChat(id: string, system: () => string, target: Target) {
+  const lang = useUiLang();
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [status, setStatus] = useState("");
   const controller = useRef<AbortController | null>(null);
-  // The instructions are written when a conversation starts, in the
-  // interface's language of that moment.
   const instructions = useRef(system);
   instructions.current = system;
+  const busyRef = useRef(false);
+  busyRef.current = draft !== null;
 
   useEffect(() => {
     let live = true;
-    loadConversation(id).then((saved) => {
-      if (live)
-        setConversation(saved ?? newConversation(id, instructions.current()));
+    const load = () => {
+      void loadConversation(id, () => instructions.current(), lang).then(
+        (saved) => {
+          if (live)
+            setConversation(
+              saved ?? newConversation(id, instructions.current(), lang),
+            );
+        },
+      );
+    };
+    setConversation(null);
+    load();
+    const stopSync = onBroadcast((msg) => {
+      if (msg.type === "chats" && msg.id === id && !busyRef.current) load();
     });
     return () => {
       live = false;
+      stopSync();
       controller.current?.abort();
     };
-  }, [id]);
+  }, [id, lang]);
 
   const busy = draft !== null;
 
   /** Sends a turn; false when it can't go (busy, or no key). */
-  const send = (turn: Turn) => {
+  const send = (turnReq: Turn) => {
     const key = keyOf(target.provider);
     if (busy || !key) return false;
     const { text: context, sent } = contextBlock(
-      turn.parts,
-      turn.conversation.sent,
+      turnReq.parts,
+      turnReq.conversation.sent,
     );
     const abort = new AbortController();
     controller.current = abort;
     setStatus("");
     setDraft({ text: "", activity: "thinking" });
     void runTurn({
-      conversation: { ...turn.conversation, sent },
-      user: { kind: "user", id: newId(), text: turn.text, context, at: now() },
+      conversation: { ...turnReq.conversation, sent },
+      user: {
+        kind: "user",
+        id: newId(),
+        text: turnReq.text,
+        context,
+        at: now(),
+      },
       target: { ...target, key },
-      tools: turn.tools,
+      tools: turnReq.tools,
+      readUrls: turnReq.readUrls,
       signal: abort.signal,
       onDraft: setDraft,
       onChange: setConversation,
-      handle: turn.handle,
+      handle: turnReq.handle,
     })
       .catch(toastError)
       .finally(() => {
         setDraft(null);
         controller.current = null;
-        setStatus(turn.done());
+        setStatus(turnReq.done());
       });
     return true;
   };
@@ -324,26 +363,12 @@ export function useChat(id: string, system: () => string, target: Target) {
     if (!conversation || busy) return;
     const before = conversation;
     void deleteConversation(before.id);
-    setConversation(newConversation(before.id, instructions.current()));
-    undoToast(t("Nouvelle conversation", "New conversation"), () => {
+    setConversation(newConversation(before.id, instructions.current(), lang));
+    undoToast(t("ai.newConversation"), () => {
       setConversation(before);
       void saveConversation(before);
     });
   };
-
-  /** "Nouvelle conversation", in the header's menu. */
-  const menu: MenuItems = (close) => (
-    <MenuItem
-      icon="chat"
-      disabled={busy || !conversation?.items.length}
-      onSelect={() => {
-        close();
-        restart();
-      }}
-    >
-      {t("Nouvelle conversation", "New conversation")}
-    </MenuItem>
-  );
 
   return {
     conversation,
@@ -353,11 +378,206 @@ export function useChat(id: string, system: () => string, target: Target) {
     status,
     send,
     stop: () => controller.current?.abort(),
-    menu,
+    restart,
+    canRestart: !busy && Boolean(conversation?.items.length),
   };
 }
 
-/** The messages, each turn's cost under its last answer, and the answer coming in. */
+interface ReadStep {
+  call: ToolCall;
+  result?: ToolResult;
+}
+
+/** Compact collapsible pill for Tier A read-tool calls performed in a turn. */
+function ReadSteps({ steps }: { steps: ReadStep[] }) {
+  const store = useStore();
+  if (!steps.length) return null;
+  const summary =
+    steps.length === 1
+      ? describeReadCall(steps[0].call, store, "done")
+      : tPlural("ai.step.count", steps.length);
+  return (
+    <details className="group/steps self-start">
+      <summary className="inline-flex list-none items-center gap-1.5 rounded-md border border-line/80 bg-sunken/60 px-2 py-1 text-xs text-ink-2 transition-colors hover:border-line-strong hover:text-ink [&::-webkit-details-marker]:hidden">
+        <Icon name="search" size="xs" className="shrink-0 text-ink-3" />
+        <span className="truncate">{summary}</span>
+        <Icon
+          name="chevronRight"
+          size="xs"
+          className="shrink-0 text-ink-3 transition-transform duration-150 group-open/steps:rotate-90"
+        />
+      </summary>
+      <ul className="mt-1.5 flex flex-col gap-1 rounded-md border border-line/70 bg-sunken/40 px-2.5 py-2 text-xs text-ink-2">
+        {steps.map(({ call, result }) => (
+          <li key={call.id} className="flex items-center gap-1.5">
+            <Icon
+              name={result?.isError ? "warning" : "check"}
+              size="xs"
+              className={cn(
+                "shrink-0",
+                result?.isError ? "text-amber" : "text-green",
+              )}
+            />
+            <span className="truncate">
+              {describeReadCall(call, store, "done")}
+            </span>
+            {result?.isError && (
+              <span className="text-ink-3">({t("ai.step.failed")})</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Subtle non-shifting copy button in the assistant message footer. */
+function CopyAnswerButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (timer.current !== null) window.clearTimeout(timer.current);
+    };
+  }, []);
+  const copy = async () => {
+    if (!(await copyText(text, t("ai.answerCopied")))) return;
+    setCopied(true);
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(false), 1600);
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      aria-label={t("ai.copyAnswer")}
+      title={t("ai.copyAnswer")}
+      className={cn(
+        "inline-flex size-6 items-center justify-center rounded-xs text-ink-3 transition-opacity duration-150 hover:bg-hover hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100",
+        copied
+          ? "text-green opacity-100"
+          : "opacity-0 group-hover/msg:opacity-100",
+      )}
+    >
+      <Icon name={copied ? "check" : "copy"} size="xs" />
+    </button>
+  );
+}
+
+/** Live countdown pill while waiting on a 429 / 5xx retry, or calm status pill otherwise. */
+function LiveStatusPill({
+  draft,
+  labels,
+}: {
+  draft: Draft;
+  labels?: Partial<Record<Activity, () => string>>;
+}) {
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    draft.retryAt
+      ? Math.max(0, Math.ceil((draft.retryAt - Date.now()) / 1000))
+      : 0,
+  );
+  useEffect(() => {
+    if (!draft.retryAt) {
+      setSecondsLeft(0);
+      return;
+    }
+    const update = () => {
+      const next = Math.max(
+        0,
+        Math.ceil(((draft.retryAt ?? 0) - Date.now()) / 1000),
+      );
+      setSecondsLeft(next);
+    };
+    update();
+    const id = window.setInterval(update, 500);
+    return () => window.clearInterval(id);
+  }, [draft.retryAt]);
+
+  const activity = draft.activity ?? "thinking";
+  const retrying = activity === "retrying";
+  const label = retrying
+    ? secondsLeft > 0
+      ? t("ai.retryingIn", { seconds: secondsLeft })
+      : t("ai.retrying")
+    : draft.detail || (labels?.[activity] ?? activities[activity])();
+
+  return (
+    <div
+      className={cn(
+        "inline-flex items-center gap-2 self-start rounded-full border px-2.5 py-1 text-xs",
+        retrying
+          ? "border-amber/30 bg-amber-soft text-amber"
+          : "border-line bg-sunken/70 text-ink-2",
+      )}
+    >
+      <Spinner size={12} />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+interface AssistantGroup {
+  id: string;
+  readSteps: ReadStep[];
+  parts: { id: string; text: string; calls: ToolCall[]; failed?: string }[];
+  turnStart: number;
+}
+
+/** Group sequential assistant + tool-result items between user prompts into calm turns. */
+function groupTurnItems(items: Item[]) {
+  const blocks: (
+    | { kind: "user"; item: Extract<Item, { kind: "user" }> }
+    | { kind: "assistant"; group: AssistantGroup }
+  )[] = [];
+  let current: AssistantGroup | null = null;
+  let turnStart = 0;
+
+  items.forEach((item, index) => {
+    if (item.kind === "user") {
+      current = null;
+      turnStart = index + 1;
+      blocks.push({ kind: "user", item });
+      return;
+    }
+    if (item.kind === "assistant") {
+      if (!current) {
+        current = {
+          id: item.id,
+          readSteps: [],
+          parts: [],
+          turnStart,
+        };
+        blocks.push({ kind: "assistant", group: current });
+      }
+      const nextResults = items[index + 1];
+      const resultMap = new Map<string, ToolResult>();
+      if (nextResults?.kind === "results") {
+        for (const r of nextResults.results) resultMap.set(r.callId, r);
+      }
+      const visibleCalls: ToolCall[] = [];
+      for (const c of item.calls) {
+        if (isReadTool(c.name)) {
+          current.readSteps.push({ call: c, result: resultMap.get(c.id) });
+        } else {
+          visibleCalls.push(c);
+        }
+      }
+      if (item.text || item.failed || visibleCalls.length) {
+        current.parts.push({
+          id: item.id,
+          text: item.text,
+          calls: visibleCalls,
+          failed: item.failed,
+        });
+      }
+    }
+  });
+
+  return blocks;
+}
+
+/** The messages, grouped per turn with collapsible read steps, editorial prose, and live status. */
 export function Thread({
   conversation,
   draft,
@@ -369,9 +589,9 @@ export function Thread({
   conversation: Conversation;
   draft: Draft | null;
   status: string;
-  /** Above the messages: the notice, the starters… */
+  /** Above the messages: notice, offer card, empty state… */
   before?: ReactNode;
-  /** How a tool call shows in the conversation. */
+  /** How a Tier B tool call shows in the conversation. */
   call: (call: ToolCall) => ReactNode;
   /** What the assistant is doing, when it differs from the usual words. */
   labels?: Partial<Record<Activity, () => string>>;
@@ -382,72 +602,87 @@ export function Thread({
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on new content
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [count, draft?.text]);
+  }, [count, draft?.text, draft?.activity]);
 
-  const rendered: ReactNode[] = [];
-  let turnStart = 0;
-  conversation.items.forEach((item, index) => {
-    if (item.kind === "user") {
-      turnStart = index + 1;
-      rendered.push(
-        <div
-          key={item.id}
-          className="ml-8 self-end rounded-lg rounded-br-sm bg-accent-soft px-3 py-2 whitespace-pre-line text-ink"
-        >
-          {item.text}
-        </div>,
-      );
-      return;
-    }
-    if (item.kind !== "assistant") return;
-    const next = conversation.items
-      .slice(index + 1)
-      .find((i) => i.kind !== "results");
-    const last = !next || next.kind === "user";
-    const { usage, provider, model } = last
-      ? turnUsage(conversation.items, turnStart)
-      : {};
-    const cost =
-      usage && provider && model ? costOf(provider, model, usage) : undefined;
-    rendered.push(
-      <div key={item.id} className="flex flex-col gap-2">
-        {item.text && <Prose text={item.text} />}
-        {item.calls.map((c) => (
-          <Fragment key={c.id}>{call(c)}</Fragment>
-        ))}
-        {item.failed && (
-          <p className="flex items-start gap-1.5 text-sm text-red">
-            <Icon name="warning" size="sm" className="mt-0.5 shrink-0" />
-            {item.failed}
-          </p>
-        )}
-        {last && provider && model && (
-          <p className="text-xs text-ink-3">
-            {modelLabel(provider, model)}
-            {cost !== undefined && ` · ${formatCost(cost, lang)}`}
-          </p>
-        )}
-      </div>,
-    );
-  });
+  const blocks = groupTurnItems(conversation.items);
 
-  const activity = draft?.activity ?? "thinking";
   return (
     <>
       <div
         ref={list}
         aria-busy={draft !== null}
-        className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 text-base"
+        className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4 text-base"
       >
         {before}
-        {rendered}
+        {blocks.map((block, blockIndex) => {
+          if (block.kind === "user") {
+            return (
+              <div
+                key={block.item.id}
+                className="ml-auto max-w-[85%] rounded-lg rounded-br-xs border border-accent-line/35 bg-accent-soft/75 px-3.5 py-2 leading-relaxed whitespace-pre-line text-ink"
+              >
+                {block.item.text}
+              </div>
+            );
+          }
+
+          const { group } = block;
+          const isStreamingThis =
+            draft !== null && blockIndex === blocks.length - 1;
+          const { usage, provider, model } = isStreamingThis
+            ? {}
+            : turnUsage(conversation.items, group.turnStart);
+          const cost =
+            usage && provider && model
+              ? costOf(provider, model, usage)
+              : undefined;
+          const copyableText = group.parts
+            .map((p) => p.text.trim())
+            .filter(Boolean)
+            .join("\n\n");
+
+          return (
+            <div key={group.id} className="group/msg flex flex-col gap-2.5">
+              {group.readSteps.length > 0 && (
+                <ReadSteps steps={group.readSteps} />
+              )}
+              {group.parts.map((part) => {
+                const cards = part.calls.map((c) => (
+                  <Fragment key={c.id}>{call(c)}</Fragment>
+                ));
+                return (
+                  <Fragment key={part.id}>
+                    {part.text && <Prose text={part.text} />}
+                    {cards}
+                    {part.failed && (
+                      <p className="flex items-start gap-2 rounded-md border border-red/25 bg-red-soft/60 px-3 py-2 text-sm text-red">
+                        <Icon
+                          name="warning"
+                          size="sm"
+                          className="mt-0.5 shrink-0"
+                        />
+                        <span>{part.failed}</span>
+                      </p>
+                    )}
+                  </Fragment>
+                );
+              })}
+              {!isStreamingThis && provider && model && (
+                <div className="flex min-h-6 items-center justify-between gap-2">
+                  <p className="text-xs text-ink-3">
+                    {modelLabel(provider, model)}
+                    {cost !== undefined && ` · ${formatCost(cost, lang)}`}
+                  </p>
+                  {copyableText && <CopyAnswerButton text={copyableText} />}
+                </div>
+              )}
+            </div>
+          );
+        })}
         {draft && (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5">
             {draft.text && <Prose text={draft.text} />}
-            <p className="flex items-center gap-2 text-sm text-ink-3">
-              <Spinner size={13} />
-              {(labels?.[activity] ?? activities[activity])()}
-            </p>
+            <LiveStatusPill draft={draft} labels={labels} />
           </div>
         )}
       </div>
@@ -458,18 +693,41 @@ export function Thread({
   );
 }
 
-/** Ready-made requests; `selected` marks the one chosen (copy and paste). */
+/** Ready-made requests: tactile cards in the empty state, compact pills in paste mode. */
 export function Starters({
   list,
   onPick,
   selected,
+  variant = "chips",
 }: {
   list: Starter[];
   onPick: (message: string) => void;
   selected?: string;
+  variant?: "cards" | "chips";
 }) {
+  if (variant === "cards") {
+    return (
+      <div className="flex flex-col gap-1.5">
+        {list.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => onPick(s.message)}
+            className="group flex w-full items-center justify-between gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 text-left text-sm text-ink shadow-sm transition-colors duration-150 hover:border-line-strong hover:bg-hover"
+          >
+            <span className="min-w-0 leading-snug">{s.label}</span>
+            <Icon
+              name="arrowRight"
+              size="xs"
+              className="shrink-0 text-ink-3 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+            />
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       {list.map((s) => (
         <button
           key={s.id}
@@ -492,7 +750,117 @@ export function Starters({
   );
 }
 
-/** The field to write in, Send or Stop, and what a message costs. */
+/** Compact inline model switcher inside the composer toolbar. */
+function ModelSwitcher({ target, busy }: { target: Target; busy: boolean }) {
+  const lang = useUiLang();
+  const connection = useConnection();
+  const connected = providerIds.filter((pid) =>
+    Boolean(connection.places[pid]),
+  );
+  const price = estimate(target);
+
+  return (
+    <Popover
+      side="top"
+      align="start"
+      className="scrollbar-thin max-h-72 w-64 overflow-y-auto"
+      button={(p) => (
+        <button
+          type="button"
+          disabled={busy}
+          aria-label={t("ai.chooseModel")}
+          title={
+            price
+              ? `${providers[target.provider].label}${t("ai.perMessage", { price })}`
+              : providers[target.provider].label
+          }
+          className="inline-flex h-7 max-w-48 items-center gap-1 rounded-sm px-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink disabled:opacity-50"
+          {...p}
+        >
+          <span className="truncate">
+            {modelLabel(target.provider, target.model)}
+          </span>
+          <Icon name="chevronDown" size="xs" className="shrink-0 text-ink-3" />
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          {connected.map((pid, idx) => (
+            <Fragment key={pid}>
+              {idx > 0 && <MenuSeparator />}
+              <MenuLabel>{providers[pid].label}</MenuLabel>
+              {providers[pid].models.map((m) => {
+                const active = pid === target.provider && m.id === target.model;
+                const cost = typicalCost(pid, m.id, lang);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setPrefs({
+                        provider: pid,
+                        models: { ...connection.prefs.models, [pid]: m.id },
+                      });
+                      close();
+                    }}
+                    className={cn(
+                      "flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm transition-colors hover:bg-hover pointer-coarse:py-2",
+                      active && "bg-accent-soft/60",
+                    )}
+                  >
+                    <span className="flex h-[1lh] w-3.5 shrink-0 items-center justify-center">
+                      {active && (
+                        <Icon name="check" size="xs" className="text-accent" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          "block truncate text-ink",
+                          active && "font-medium",
+                        )}
+                      >
+                        {m.label}
+                      </span>
+                      {m.note && (
+                        <span className="block text-xs text-ink-3">
+                          {t(m.note)}
+                        </span>
+                      )}
+                    </span>
+                    {cost && (
+                      <span className="shrink-0 text-xs text-ink-3 tabular-nums">
+                        {cost}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </Fragment>
+          ))}
+          <MenuSeparator />
+          <MenuItem
+            icon="settings"
+            onSelect={() => {
+              close();
+              navigate("/settings#assistant");
+            }}
+          >
+            {t("ai.manageModels")}
+          </MenuItem>
+        </>
+      )}
+    </Popover>
+  );
+}
+
+/**
+ * Unified composer box: borderless auto-resizing textarea on top, compact
+ * toolbar underneath with inline Model Switcher, optional Paste Mode trigger,
+ * and an always-visible solid Send / Stop button.
+ */
 export function Composer({
   target,
   send,
@@ -501,6 +869,7 @@ export function Composer({
   disabled,
   hint,
   placeholder,
+  onPaste,
 }: {
   target: Target;
   /** False when the message couldn't go: it stays in the field. */
@@ -510,23 +879,32 @@ export function Composer({
   disabled: boolean;
   hint?: ReactNode;
   placeholder: string;
+  onPaste?: () => void;
 }) {
   const [input, setInput] = useState("");
   const submit = () => {
     if (send(input)) setInput("");
   };
-  const price = estimate(target);
+  const canSend = Boolean(input.trim()) && !disabled;
+
   return (
     <form
-      className="border-t border-line p-3"
+      className="border-t border-line bg-surface px-3 pt-2.5 pb-3"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      {hint && <p className="mb-2 text-sm text-ink-3">{hint}</p>}
-      <div className="flex items-end gap-2">
-        <Textarea
+      {hint && <p className="mb-2 text-xs text-ink-2">{hint}</p>}
+      <div
+        className={cn(
+          "rounded-lg border transition-colors duration-150",
+          disabled
+            ? "border-line bg-sunken/70"
+            : "border-line bg-surface shadow-sm hover:border-line-strong focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft",
+        )}
+      >
+        <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
@@ -539,29 +917,56 @@ export function Composer({
               submit();
             }
           }}
+          rows={1}
           maxLength={4000}
           disabled={disabled}
-          aria-label={t("Message à l'assistant", "Message to the assistant")}
+          aria-label={t("ai.messageToTheAssistant")}
           placeholder={placeholder}
-          className="max-h-40 min-h-10 flex-1"
+          className="block max-h-40 min-h-10 w-full resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-base leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:outline-none focus-visible:outline-none disabled:text-ink-2 field-sizing-content"
         />
-        {busy ? (
-          <IconButton icon="x" label={t("Arrêter", "Stop")} onClick={stop} />
-        ) : (
-          <IconButton
-            icon="arrowUp"
-            type="submit"
-            label={t("Envoyer", "Send")}
-            disabled={!input.trim() || disabled}
-            className="bg-accent text-accent-ink hover:bg-accent-hover hover:text-accent-ink"
-          />
-        )}
+        <div className="flex items-center justify-between gap-2 px-1.5 pt-0.5 pb-1.5">
+          <div className="flex min-w-0 items-center gap-0.5">
+            <ModelSwitcher target={target} busy={busy} />
+            {onPaste && (
+              <IconButton
+                icon="copy"
+                size="sm"
+                label={t("ai.pasteMode")}
+                onClick={onPaste}
+                className="rounded-sm"
+              />
+            )}
+          </div>
+          <div className="flex shrink-0 items-center">
+            {busy ? (
+              <button
+                type="button"
+                onClick={stop}
+                aria-label={t("common.stop")}
+                title={t("common.stop")}
+                className="inline-flex size-7 items-center justify-center rounded-full bg-ink text-bg shadow-sm transition-colors duration-150 hover:bg-ink/85 pointer-coarse:size-8"
+              >
+                <Icon name="stop" size="xs" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!canSend}
+                aria-label={t("ai.send")}
+                title={t("ai.send")}
+                className={cn(
+                  "inline-flex size-7 items-center justify-center rounded-full transition-colors duration-150 pointer-coarse:size-8",
+                  canSend
+                    ? "bg-accent text-accent-ink shadow-sm hover:bg-accent-hover"
+                    : "border border-line bg-sunken text-ink-3",
+                )}
+              >
+                <Icon name="arrowUp" size="sm" />
+              </button>
+            )}
+          </div>
+        </div>
       </div>
-      <p className="mt-1.5 text-xs text-ink-3">
-        {modelLabel(target.provider, target.model)} ·{" "}
-        {providers[target.provider].label}
-        {price && t(` · ${price} par message`, ` · ${price} per message`)}
-      </p>
     </form>
   );
 }

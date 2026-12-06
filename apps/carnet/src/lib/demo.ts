@@ -13,7 +13,9 @@ import {
 import { uiLang } from "~/i18n";
 import { addDays, today } from "./dates";
 import { idb } from "./db";
+import { writePref } from "./prefs";
 import { emptyStore, newId, now, replaceStore } from "./store";
+import { stopSync } from "./sync";
 import type {
   Activity,
   ActivityKind,
@@ -41,6 +43,7 @@ export function demoProfile(): Profile {
   return {
     format: PROFILE_FORMAT,
     version: PROFILE_VERSION,
+    languages: ["fr", "en"],
     name: "John Doe",
     headline: both(
       "Chargé de communication et d'événements",
@@ -254,7 +257,7 @@ const seeds: Seed[] = [
     ],
     location: "Namur",
     kind: "offer",
-    channel: "LinkedIn",
+    channel: "linkedin",
     sent: 18,
     status: "in_process",
     contact: "Claire Dubois (RH)",
@@ -299,7 +302,7 @@ const seeds: Seed[] = [
     ],
     location: "Liège",
     kind: "offer",
-    channel: "Site d'offres",
+    channel: "job_board",
     sent: 34,
     status: "offer",
     description: [
@@ -346,7 +349,7 @@ const seeds: Seed[] = [
     position: ["Chargé de communication", "Communication Officer"],
     location: "Gembloux",
     kind: "offer",
-    channel: "Portail carrières",
+    channel: "careers_portal",
     sent: 3,
     status: "sent",
     events: [
@@ -362,7 +365,7 @@ const seeds: Seed[] = [
     position: ["Chargé de projets événementiels", "Event Project Officer"],
     location: "Liège",
     kind: "offer",
-    channel: "Service public de l'emploi",
+    channel: "employment_service",
     // Quiet long enough for Today's "no news" reminder (staleDays), not
     // yet "no response" (noResponseDays).
     sent: 19,
@@ -373,7 +376,7 @@ const seeds: Seed[] = [
     position: ["Rédacteur web", "Web Writer"],
     location: "Namur",
     kind: "spontaneous",
-    channel: "E-mail",
+    channel: "email",
     sent: 21,
     status: "sent",
     events: [
@@ -389,7 +392,7 @@ const seeds: Seed[] = [
     position: ["Assistant marketing", "Marketing Assistant"],
     location: ["Bruxelles", "Brussels"],
     kind: "offer",
-    channel: "Indeed",
+    channel: "indeed",
     sent: 45,
     status: "sent",
   },
@@ -398,7 +401,7 @@ const seeds: Seed[] = [
     position: ["Chargé des publics", "Visitor Engagement Officer"],
     location: "Soignies",
     kind: "spontaneous",
-    channel: "E-mail",
+    channel: "email",
     sent: 22,
     status: "on_hold",
     events: [
@@ -424,7 +427,7 @@ const seeds: Seed[] = [
     position: ["Community manager", "Community Manager"],
     location: "Namur",
     kind: "offer",
-    channel: "Site de l'entreprise",
+    channel: "company_site",
     sent: 31,
     status: "rejected",
     events: [
@@ -446,7 +449,7 @@ const seeds: Seed[] = [
     ],
     location: "Namur",
     kind: "agency",
-    channel: "Agence d'intérim",
+    channel: "temping_agency",
     sent: 40,
     status: "withdrawn",
     events: [
@@ -470,7 +473,7 @@ const seeds: Seed[] = [
     position: ["Assistant éditorial", "Editorial Assistant"],
     location: ["Bruxelles", "Brussels"],
     kind: "offer",
-    channel: "LinkedIn",
+    channel: "linkedin",
     sent: 62,
     status: "rejected",
     events: [
@@ -843,7 +846,20 @@ export async function startDemo(lang: Lang = uiLang()) {
 
 /** Remove the demo and everything done with it; back to the welcome page. */
 export async function clearDemo() {
-  await replaceStore({ ...emptyStore(uiLang()), startedAt: "" });
+  await stopSync();
+  await replaceStore(
+    { ...emptyStore(uiLang()), startedAt: "" },
+    { sync: false },
+  );
   await idb.clear("chats");
   await idb.clear("files");
+  for (const key of [
+    "carnet-tour",
+    "carnet-profile-writing",
+    "carnet-assistant",
+    "carnet-editor-left",
+    "carnet-editor-assistant",
+  ])
+    writePref(key, null);
+  window.dispatchEvent(new CustomEvent("carnet:reset-tour"));
 }

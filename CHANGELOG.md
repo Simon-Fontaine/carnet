@@ -22,8 +22,9 @@ computers and phones.
   the navigation, played again from Settings.
 - Today: what to do next, follow-ups due, documents in preparation and the
   month at a glance.
-- A profile written once, in French, English or both, with each missing
-  translation pointed out; a CV or letter takes the texts of its language.
+- A profile written once, in any language you need (French, English, Dutch,
+  German built in, plus any BCP-47 tag), with each missing translation pointed
+  out; a CV or letter takes the texts and labels of its language.
 - Applications with their timeline, follow-up reminders and a "no reply"
   delay, and the other job-search activities.
 - CVs and cover letters edited directly on the A4 page: as many pages as
@@ -32,13 +33,15 @@ computers and phones.
   that saves an exact PDF (`/print/<id>`). Sent documents are frozen.
 - The job-search record, with an editable header for any employment service,
   printed or exported to Excel.
-- An optional AI assistant, straight from the browser: OpenRouter (sign-in
-  with PKCE), or Anthropic, OpenAI or Google Gemini with the visitor's own key,
-  or copy and paste with any AI. In the editor, it reads the job offer once
-  and proposes structured edits, each accepted or refused on the page. Beside
-  every page, it says what to do next, sums up the week, prepares an
-  interview and drafts follow-ups to copy, without the visitor's name or
-  contact details.
+- One unified, optional AI assistant, straight from the browser: OpenRouter
+  (sign-in with PKCE), or Anthropic, OpenAI or Google Gemini with the visitor's
+  own key, or copy and paste with any AI, with an inline model switcher and
+  automatic retry on rate limits. From every page and inside the editor (with a
+  thread switcher between the open document and the job search), it reads job
+  offers, checks details on demand, drafts follow-ups to copy and log in one
+  click, and proposes document, application, event and profile changes in
+  editable review cards—always without the visitor's name or contact details,
+  plus a local e-mail/phone stripper when importing a CV.
 - Data in IndexedDB with persistent storage, ZIP backups with a weekly
   reminder and an undoable restore, and an automatic backup to a folder in
   Chrome and Edge, with daily copies and conflict checks, all in one *Your

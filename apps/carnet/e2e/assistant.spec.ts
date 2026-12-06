@@ -98,9 +98,43 @@ test("Anthropic: offer, proposals, decisions, history, paste mode", async ({
   const aside = await openAssistant(page);
 
   await test.step("a first-use notice, with a cost estimate", async () => {
+    // Full-width 50/50 thread switcher inside the editor assistant header.
+    const docTab = aside.getByRole("radio", { name: "Ce document" });
+    const searchTab = aside.getByRole("radio", { name: "Recherche" });
+    const docBox = await docTab.boundingBox();
+    const searchBox = await searchTab.boundingBox();
+    expect(docBox && searchBox).toBeTruthy();
+    if (docBox && searchBox) {
+      expect(Math.abs(docBox.width - searchBox.width)).toBeLessThanOrEqual(2);
+      expect(docBox.width).toBeGreaterThan(140);
+    }
+
     await expect(aside.getByText("Avant de commencer")).toBeVisible();
     await expect(aside.getByText(/par message avec/).first()).toBeVisible();
     await aside.getByRole("button", { name: "J'ai compris" }).click();
+
+    // Send button stays visibly solid (never transparent) when disabled and hovered.
+    const sendBtn = aside.getByRole("button", { name: "Envoyer" });
+    await expect(sendBtn).toBeDisabled();
+    await sendBtn.hover({ force: true });
+    const bg = await sendBtn.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    expect(bg).not.toBe("rgba(0, 0, 0, 0)");
+
+    // Inline Model Switcher switches models right from the composer without losing draft text.
+    await aside.getByLabel("Message à l'assistant").fill("brouillon");
+    const switcher = aside.getByRole("button", { name: "Choisir un modèle" });
+    await switcher.click();
+    await page.getByRole("button", { name: /Claude Sonnet 5\.5/ }).click();
+    await expect(switcher).toContainText("Claude Sonnet 5.5");
+    await expect(aside.getByLabel("Message à l'assistant")).toHaveValue(
+      "brouillon",
+    );
+    await switcher.click();
+    await page.getByRole("button", { name: /Claude Haiku 5\.5/ }).click();
+    await expect(switcher).toContainText("Claude Haiku 5.5");
+    await aside.getByLabel("Message à l'assistant").fill("");
   });
 
   await test.step("the offer is read with Anthropic's web fetch", async () => {
@@ -285,7 +319,7 @@ test("OpenRouter: sign-in with PKCE, proposals, the cost shown", async ({
   expect(body).toContain("function_call_output");
   expect(body).toContain('"store":false');
   await expect(
-    aside.getByText(/≈ 0,00 \$|< 0,01 \$/).first(),
+    aside.getByText(/≈\s*0,00\s*\$|<\s*0,01\s*\$/).first(),
     "the cost OpenRouter reports",
   ).toBeVisible();
 });
@@ -341,24 +375,104 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
     expect(body, "no contact person").not.toContain("Claire Dubois");
   });
 
-  await test.step("the message is copied, signed here", async () => {
+  await test.step("the message is copied, signed here, and logged in one click", async () => {
     await drawer.getByRole("button", { name: "Copier le message" }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain("Bonjour,");
     expect(copied).toMatch(/John Doe$/);
+    await drawer.getByRole("button", { name: "Noter la relance" }).click();
+    await expect(
+      drawer.getByRole("button", { name: "Relance notée" }),
+    ).toBeDisabled();
+  });
+
+  await test.step("read tool + action Review Card + HTTP 429 automatic retry", async () => {
+    await drawer
+      .getByLabel("Message à l'assistant")
+      .fill("Vérifie les détails de Studio Pastel et ajoute un entretien.");
+    await drawer.getByRole("button", { name: "Envoyer" }).click();
+    await expect(
+      drawer.getByText(/Consulté\s*:\s*Studio Pastel/).first(),
+    ).toBeVisible();
+    await expect(
+      drawer.getByText(/Ajouter\s*:\s*Entretien · Studio Pastel/),
+    ).toBeVisible();
+    await drawer
+      .getByRole("button", { name: /^Accepter\s*:\s*Ajouter\s*:\s*Entretien/ })
+      .click();
+    await expect(drawer.getByText("Acceptée").first()).toBeVisible();
+    await expect
+      .poll(async () => {
+        const store = await readStore(page);
+        const app = store.applications.find(
+          (a) => a.company === "Studio Pastel",
+        );
+        return app?.events.some(
+          (e) => e.kind === "interview" && e.note === "Entretien RH",
+        );
+      })
+      .toBe(true);
+
+    // Rate-limit 429 with Retry-After recovers automatically without failing the turn.
+    await drawer.getByLabel("Message à l'assistant").fill("simuler 429");
+    await drawer.getByRole("button", { name: "Envoyer" }).click();
+    await expect(
+      drawer.getByText("Réponse après nouvelle tentative."),
+    ).toBeVisible({ timeout: 10_000 });
+  });
+
+  await test.step("cover letter PII is scrubbed and editor thread switcher works", async () => {
+    const store = await readStore(page);
+    const letter = draft(store, "letter");
+    await page.goto(`/editor/${letter.id}`);
+    const aside = await openAssistant(page);
+    await expect(
+      aside.getByRole("radio", { name: "Ce document" }),
+    ).toHaveAttribute("aria-checked", "true");
+    await aside
+      .getByLabel("Message à l'assistant")
+      .fill("Adapte cette lettre, s'il te plaît.");
+    await aside.getByRole("button", { name: "Envoyer" }).click();
+    await expect(page.getByText(proposals).first()).toBeVisible();
+    const last = calls.filter((c) => c.provider === "anthropic").at(-1);
+    const body = JSON.stringify(last?.body);
+    expect(body, "no person name").not.toContain("John Doe");
+    expect(body, "no recruiter name from letter header").not.toContain(
+      "Claire Dubois",
+    );
+    if (letter.place) {
+      expect(body, "no home city in place_and_date").not.toContain(
+        `"place_and_date":"${letter.place}`,
+      );
+    }
+    await page.getByRole("button", { name: "Tout refuser" }).click();
+    // Switch to the shared job-search thread from inside the editor.
+    await aside.getByRole("radio", { name: "Recherche" }).click();
+    await expect(
+      aside.getByText("Réponse après nouvelle tentative."),
+    ).toBeVisible();
   });
 
   await test.step("starters, and Escape closes it", async () => {
-    await drawer
-      .getByRole("button", { name: "Options de l'assistant" })
+    await page.goto("/");
+    await settled(page);
+    const drawerAgain = page.getByRole("complementary", { name: "Assistant" });
+    if ((await drawerAgain.count()) === 0) {
+      await page
+        .getByRole("button", { name: "Assistant", exact: true })
+        .click();
+    }
+    await drawerAgain
+      .getByRole("button", { name: "Nouvelle conversation" })
       .click();
-    await page.getByRole("button", { name: "Nouvelle conversation" }).click();
-    await drawer
+    await drawerAgain
       .getByRole("button", { name: "Que faire maintenant ?" })
       .click();
-    await expect(drawer.getByText("Trois choses cette semaine")).toBeVisible();
-    await drawer.getByLabel("Message à l'assistant").press("Escape");
-    await expect(drawer).toHaveCount(0);
+    await expect(
+      drawerAgain.getByText("Trois choses cette semaine"),
+    ).toBeVisible();
+    await drawerAgain.getByLabel("Message à l'assistant").press("Escape");
+    await expect(drawerAgain).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Assistant", exact: true }),
     ).toHaveAttribute("aria-pressed", "false");

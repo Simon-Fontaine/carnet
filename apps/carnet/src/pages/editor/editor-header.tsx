@@ -1,8 +1,11 @@
 import { cn } from "@carnet/core/cn";
+import { profileLanguages } from "@carnet/core/profile";
 import { useEffect, useState } from "react";
 import { Icon } from "~/components/icons";
+import { LangPicker } from "~/components/lang-select";
 import {
   attempt,
+  ConfirmDialog,
   Dialog,
   MenuItem,
   MenuSeparator,
@@ -11,13 +14,7 @@ import {
   toastError,
   undoToast,
 } from "~/components/overlays";
-import {
-  Button,
-  ButtonLink,
-  IconButton,
-  Segmented,
-  Select,
-} from "~/components/ui";
+import { Button, ButtonLink, IconButton, Select } from "~/components/ui";
 import { t } from "~/i18n";
 import {
   deleteDoc,
@@ -30,7 +27,7 @@ import { describe } from "~/lib/dates";
 import { openFile } from "~/lib/files";
 import { useStore } from "~/lib/store";
 import type { Doc, Lang } from "~/lib/types";
-import { navigate } from "~/router";
+import { navigate, useSearchParams } from "~/router";
 
 /** The editor's top bar: back, panels, name, language, history, actions, print. */
 export function EditorHeader({
@@ -65,8 +62,10 @@ export function EditorHeader({
   onAssistant: (open: boolean) => void;
 }) {
   const store = useStore();
+  const params = useSearchParams();
   const [title, setTitle] = useState(doc.title);
   const [linking, setLinking] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   // Renamed elsewhere, or trimmed: the field shows the name kept.
   useEffect(() => setTitle(doc.title), [doc.title]);
   const rename = () => {
@@ -77,9 +76,23 @@ export function EditorHeader({
   const application = store.applications.find(
     (a) => a.id === doc.applicationId,
   );
-  const back = application
-    ? { href: `/applications/${application.id}`, label: application.company }
-    : { href: "/documents", label: t("Documents", "Documents") };
+  const back =
+    params.get("from") === "documents"
+      ? { href: "/documents", label: t("nav.documents") }
+      : application
+        ? {
+            href: `/applications/${application.id}`,
+            label: application.company,
+          }
+        : { href: "/documents", label: t("nav.documents") };
+  const remove = () =>
+    attempt(() => {
+      const removed = deleteDoc(doc.id);
+      navigate(back.href);
+      undoToast(t("editor.deleted", { title: doc.title }), () =>
+        restoreDoc(removed),
+      );
+    });
   // A sent document stays with its application.
   const applications = store.applications
     .filter((a) => !doc.sentAt || a.id === doc.applicationId)
@@ -115,14 +128,14 @@ export function EditorHeader({
               contentOpen && "border-accent bg-accent-soft",
             )}
           >
-            {t("Contenu", "Content")}
+            {t("editor.content")}
           </Button>
         )}
         <span className="h-5 w-px bg-line max-sm:hidden" />
         <input
           value={title}
           disabled={readOnly || phone}
-          aria-label={t("Nom du document", "Document name")}
+          aria-label={t("editor.documentName")}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={rename}
           onKeyDown={(e) =>
@@ -132,31 +145,26 @@ export function EditorHeader({
         />
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          <Segmented
-            size="sm"
-            label={t("Langue du document", "Document language")}
+          <LangPicker
+            compact
+            label={t("editor.documentLanguage")}
             value={doc.lang}
+            options={profileLanguages(store.profile)}
+            disabled={readOnly || reviewing}
             onChange={onLang}
-            options={[
-              { value: "fr", label: "FR", title: t("Français", "French") },
-              { value: "en", label: "EN", title: t("Anglais", "English") },
-            ]}
-            className={cn(
-              readOnly || reviewing ? "pointer-events-none opacity-60" : "",
-              "max-md:hidden",
-            )}
+            className="max-sm:hidden"
           />
           {!readOnly && (
-            <div className="flex items-center max-md:hidden">
+            <div className="flex items-center max-sm:hidden">
               <IconButton
                 icon="undo"
-                label={t("Annuler (Ctrl+Z)", "Undo (Ctrl+Z)")}
+                label={t("editor.undoCtrlZ")}
                 onClick={history.undo}
                 disabled={!history.canUndo || reviewing}
               />
               <IconButton
                 icon="redo"
-                label={t("Rétablir (Ctrl+Y)", "Redo (Ctrl+Y)")}
+                label={t("editor.redoCtrlY")}
                 onClick={history.redo}
                 disabled={!history.canRedo || reviewing}
               />
@@ -167,7 +175,7 @@ export function EditorHeader({
             button={(props) => (
               <IconButton
                 icon="more"
-                label={t("Plus d'actions", "More actions")}
+                label={t("common.moreActions")}
                 {...props}
               />
             )}
@@ -176,21 +184,17 @@ export function EditorHeader({
               <>
                 <MenuItem
                   icon="copy"
-                  hint={
-                    readOnly
-                      ? t("Une copie modifiable", "An editable copy")
-                      : undefined
-                  }
+                  hint={readOnly ? t("editor.anEditableCopy") : undefined}
                   onSelect={() => {
                     close();
                     save();
                     attempt(() => {
                       navigate(`/editor/${duplicateDoc(doc.id)}`);
-                      toast(t("Copie créée", "Copy created"));
+                      toast(t("editor.copyCreated"));
                     });
                   }}
                 >
-                  {t("Dupliquer", "Duplicate")}
+                  {t("editor.duplicate")}
                 </MenuItem>
                 {(!readOnly || !doc.applicationId) && (
                   <MenuItem
@@ -201,8 +205,8 @@ export function EditorHeader({
                     }}
                   >
                     {doc.applicationId
-                      ? t("Changer de candidature", "Change application")
-                      : t("Lier à une candidature", "Link to an application")}
+                      ? t("editor.changeApplication")
+                      : t("editor.linkToAnApplication")}
                   </MenuItem>
                 )}
                 <MenuSeparator />
@@ -211,20 +215,11 @@ export function EditorHeader({
                   danger
                   onSelect={() => {
                     close();
-                    attempt(() => {
-                      const removed = deleteDoc(doc.id);
-                      navigate(back.href);
-                      undoToast(
-                        t(
-                          `« ${doc.title} » supprimé`,
-                          `"${doc.title}" deleted`,
-                        ),
-                        () => restoreDoc(removed),
-                      );
-                    });
+                    if (doc.sentAt) setConfirmDelete(true);
+                    else remove();
                   }}
                 >
-                  {t("Supprimer", "Delete")}
+                  {t("common.delete")}
                 </MenuItem>
               </>
             )}
@@ -240,19 +235,18 @@ export function EditorHeader({
                 assistantOpen && "border-accent bg-accent-soft",
               )}
             >
-              {t("Assistant", "Assistant")}
+              {t("nav.assistant")}
             </Button>
           )}
           <Button variant="primary" icon="print" onClick={print}>
-            <span className="max-sm:hidden">
-              {t("Imprimer / PDF", "Print / PDF")}
-            </span>
+            <span className="max-sm:hidden">{t("common.printPdf")}</span>
             <span className="sm:hidden">PDF</span>
           </Button>
         </div>
       </header>
 
       <LinkDialog
+        key={linking ? "open" : "closed"}
         open={linking}
         onClose={() => setLinking(false)}
         current={doc.applicationId}
@@ -266,13 +260,19 @@ export function EditorHeader({
           setLinking(false);
           toast(
             applicationId
-              ? t(
-                  "Document lié à la candidature",
-                  "Document linked to the application",
-                )
-              : t("Document détaché", "Document unlinked"),
+              ? t("editor.documentLinkedToTheApplication")
+              : t("editor.documentUnlinked"),
           );
         }}
+      />
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={t("editor.deleteThisSentDocument")}
+        message={t("editor.wasFrozenWhenSentDeleting", { title: doc.title })}
+        confirmLabel={t("common.delete")}
+        danger
+        onConfirm={remove}
       />
     </>
   );
@@ -287,17 +287,16 @@ export function SentBanner({ doc }: { doc: Doc }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-line bg-sunken px-4 py-2 text-ink-2">
       <Icon name="lock" size="sm" />
-      {t(
-        `Envoyé le ${describe(doc.sentAt, false)} : ce document reste tel quel.`,
-        `Sent on ${describe(doc.sentAt, false)}: this document stays as it was.`,
-      )}
+      {t("editor.sentOnThisDocumentStays", {
+        sentAt: describe(doc.sentAt, false),
+      })}
       {sentPdf && (
         <Button
           size="sm"
           icon="external"
           onClick={() => openFile(sentPdf).catch(toastError)}
         >
-          {t("Ouvrir le PDF envoyé", "Open the PDF sent")}
+          {t("editor.openThePdfSent")}
         </Button>
       )}
       <Button
@@ -307,7 +306,7 @@ export function SentBanner({ doc }: { doc: Doc }) {
           attempt(() => navigate(`/editor/${duplicateDoc(doc.id)}`))
         }
       >
-        {t("Repartir de ce document", "Start from this document")}
+        {t("editor.startFromThisDocument")}
       </Button>
     </div>
   );
@@ -331,28 +330,28 @@ function LinkDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={t("Lier à une candidature", "Link to an application")}
+      title={t("editor.linkToAnApplication")}
       width="sm"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            {t("Annuler", "Cancel")}
+            {t("common.cancel")}
           </Button>
           <Button
             variant="primary"
             onClick={() => attempt(() => onLink(value || null))}
           >
-            {t("Enregistrer", "Save")}
+            {t("common.save")}
           </Button>
         </>
       }
     >
       <Select
         value={value}
-        aria-label={t("Candidature", "Application")}
+        aria-label={t("common.application")}
         onChange={(e) => setValue(e.target.value)}
       >
-        <option value="">{t("Aucune candidature", "No application")}</option>
+        <option value="">{t("editor.noApplication")}</option>
         {applications.map((a) => (
           <option key={a.id} value={a.id}>
             {a.label}

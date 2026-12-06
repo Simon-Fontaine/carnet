@@ -22,7 +22,7 @@ import {
   type HeaderView,
   type SectionView,
 } from "./cv.ts";
-import { docLabels } from "./labels.ts";
+import { labelsFor } from "./labels.ts";
 import type { LetterView } from "./letter.ts";
 import { type Lang, typeset } from "./text.ts";
 
@@ -397,7 +397,7 @@ export function CvPaper({
     marks,
     paged,
   };
-  const labels = docLabels[view.lang];
+  const labels = labelsFor(view.lang);
   return (
     <div
       className={sheet(
@@ -514,7 +514,7 @@ export function LetterPaper({
     marks,
     paged,
   };
-  const colon = docLabels[view.lang].colon;
+  const colon = labelsFor(view.lang).colon;
   return (
     <div
       className={sheet(

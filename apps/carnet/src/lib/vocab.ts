@@ -1,44 +1,18 @@
 /**
  * Words of the interface for the model's values, and their colours. Labels
- * follow the interface language (they are getters over French/English pairs).
+ * follow the interface language via getters backed by `src/locales/*.json`.
  */
 import type { Tone } from "~/components/ui";
-import { type Lang, t, uiLang } from "~/i18n";
-import type {
-  ActivityKind,
-  ApplicationKind,
-  EventKind,
-  ShownStatus,
-  Status,
+import { type StringKey, t, tIn, type UiLang, uiLang } from "~/i18n";
+import {
+  type ActivityKind,
+  type ApplicationKind,
+  type ChannelId,
+  channelIds,
+  type EventKind,
+  type ShownStatus,
+  type Status,
 } from "./types";
-
-type Bi = readonly [fr: string, en: string];
-
-const PAIRS = Symbol("pairs");
-
-/** An object whose [fr, en] pairs read in the interface language. */
-function bi<T>(spec: Record<string, unknown>): T {
-  const out: Record<string | symbol, unknown> = { [PAIRS]: spec };
-  for (const [key, value] of Object.entries(spec)) {
-    if (Array.isArray(value) && value.length === 2)
-      Object.defineProperty(out, key, {
-        get: () => t((value as unknown as Bi)[0], (value as unknown as Bi)[1]),
-        enumerable: true,
-      });
-    else out[key] = value;
-  }
-  return out as T;
-}
-
-/** A label in a given language, whatever the interface's (the report's own). */
-export function labelIn<T extends object>(
-  info: T,
-  key: keyof T & string,
-  lang: "fr" | "en",
-): string {
-  const pair = (info as Record<symbol, Record<string, unknown>>)[PAIRS]?.[key];
-  return Array.isArray(pair) ? pair[lang === "en" ? 1 : 0] : String(info[key]);
-}
 
 interface StatusInfo {
   label: string;
@@ -46,74 +20,115 @@ interface StatusInfo {
   hint: string;
 }
 
-export const statusInfo: Record<ShownStatus, StatusInfo> = {
-  preparing: bi({
-    label: ["En préparation", "Preparing"],
+const statusSpec: Record<
+  ShownStatus,
+  { label: StringKey; tone: Tone; hint: StringKey }
+> = {
+  preparing: {
+    label: "vocab.status.preparing.label",
     tone: "amber",
-    hint: ["Pas encore envoyée", "Not sent yet"],
-  }),
-  sent: bi({
-    label: ["Envoyée", "Sent"],
+    hint: "vocab.status.preparing.hint",
+  },
+  sent: {
+    label: "vocab.status.sent.label",
     tone: "blue",
-    hint: ["En attente d'une réponse", "Waiting for an answer"],
-  }),
-  in_process: bi({
-    label: ["En cours", "In progress"],
+    hint: "vocab.status.sent.hint",
+  },
+  in_process: {
+    label: "vocab.status.in_process.label",
     tone: "violet",
-    hint: ["Test ou entretien en cours", "Test or interview under way"],
-  }),
-  on_hold: bi({
-    label: ["En suspens", "On hold"],
+    hint: "vocab.status.in_process.hint",
+  },
+  on_hold: {
+    label: "vocab.status.on_hold.label",
     tone: "amber",
-    hint: ["À recontacter plus tard", "To contact again later"],
-  }),
-  offer: bi({
-    label: ["Offre reçue", "Offer received"],
+    hint: "vocab.status.on_hold.hint",
+  },
+  offer: {
+    label: "vocab.status.offer.label",
     tone: "green",
-    hint: ["Une proposition d'emploi", "A job offer"],
-  }),
-  rejected: bi({
-    label: ["Refusée", "Rejected"],
+    hint: "vocab.status.offer.hint",
+  },
+  rejected: {
+    label: "vocab.status.rejected.label",
     tone: "red",
-    hint: ["Réponse négative", "A negative answer"],
-  }),
-  no_response: bi({
-    label: ["Sans réponse", "No response"],
+    hint: "vocab.status.rejected.hint",
+  },
+  no_response: {
+    label: "vocab.status.no_response.label",
     tone: "grey",
-    hint: [
-      "Pas de réponse dans le délai fixé dans Réglages",
-      "No answer within the delay set in Settings",
-    ],
-  }),
-  withdrawn: bi({
-    label: ["Abandonnée", "Withdrawn"],
+    hint: "vocab.status.no_response.hint",
+  },
+  withdrawn: {
+    label: "vocab.status.withdrawn.label",
     tone: "grey",
-    hint: ["Je ne donne pas suite", "I am not pursuing it"],
-  }),
-  undelivered: bi({
-    label: ["Non transmise", "Not delivered"],
+    hint: "vocab.status.withdrawn.hint",
+  },
+  undelivered: {
+    label: "vocab.status.undelivered.label",
     tone: "red",
-    hint: ["Erreur technique à l'envoi", "A technical error when sending"],
+    hint: "vocab.status.undelivered.hint",
+  },
+};
+
+export const statusInfo: Record<ShownStatus, StatusInfo> = Object.fromEntries(
+  (Object.keys(statusSpec) as ShownStatus[]).map((key) => {
+    const spec = statusSpec[key];
+    return [
+      key,
+      {
+        get label() {
+          return t(spec.label);
+        },
+        tone: spec.tone,
+        get hint() {
+          return t(spec.hint);
+        },
+      },
+    ];
   }),
+) as Record<ShownStatus, StatusInfo>;
+
+export const statusLabel = (status: ShownStatus, lang: UiLang = uiLang()) =>
+  tIn(lang, statusSpec[status].label);
+
+const kindSpec: Record<
+  ApplicationKind,
+  { label: StringKey; short: StringKey }
+> = {
+  offer: { label: "vocab.kind.offer.label", short: "vocab.kind.offer.short" },
+  spontaneous: {
+    label: "vocab.kind.spontaneous.label",
+    short: "vocab.kind.spontaneous.short",
+  },
+  agency: {
+    label: "vocab.kind.agency.label",
+    short: "vocab.kind.agency.short",
+  },
 };
 
 export const kindInfo: Record<
   ApplicationKind,
   { label: string; short: string }
-> = {
-  offer: bi({
-    label: ["Réponse à une offre", "Reply to a job offer"],
-    short: ["Offre", "Offer"],
+> = Object.fromEntries(
+  (Object.keys(kindSpec) as ApplicationKind[]).map((key) => {
+    const spec = kindSpec[key];
+    return [
+      key,
+      {
+        get label() {
+          return t(spec.label);
+        },
+        get short() {
+          return t(spec.short);
+        },
+      },
+    ];
   }),
-  spontaneous: bi({
-    label: ["Candidature spontanée", "Speculative application"],
-    short: ["Spontanée", "Speculative"],
-  }),
-  agency: bi({
-    label: ["Agence d'intérim", "Temping agency"],
-    short: ["Intérim", "Agency"],
-  }),
-};
+) as Record<ApplicationKind, { label: string; short: string }>;
+
+export const kindLabel = (kind: ApplicationKind, lang: UiLang = uiLang()) =>
+  tIn(lang, kindSpec[kind].label);
 
 interface EventInfo {
   label: string;
@@ -123,154 +138,155 @@ interface EventInfo {
   scheduled?: boolean;
 }
 
-export const eventInfo: Record<EventKind, EventInfo> = {
-  acknowledged: bi({
-    label: ["Accusé de réception", "Acknowledgement"],
+const eventSpec: Record<
+  EventKind,
+  {
+    label: StringKey;
+    tone: Tone;
+    placeholder: StringKey;
+    status?: Status;
+    scheduled?: boolean;
+  }
+> = {
+  acknowledged: {
+    label: "vocab.event.acknowledged.label",
     tone: "grey",
-    placeholder: [
-      "Accusé de réception par e-mail",
-      "Receipt confirmed by e-mail",
-    ],
-  }),
-  reply: bi({
-    label: ["Réponse", "Reply"],
+    placeholder: "vocab.event.acknowledged.placeholder",
+  },
+  reply: {
+    label: "vocab.event.reply.label",
     tone: "blue",
-    placeholder: [
-      "Pas de poste pour l'instant, rappel en janvier",
-      "No opening for now, call back in January",
-    ],
-  }),
-  invitation: bi({
-    label: ["Invitation", "Invitation"],
+    placeholder: "vocab.event.reply.placeholder",
+  },
+  invitation: {
+    label: "vocab.event.invitation.label",
     tone: "violet",
-    placeholder: ["Invitation à un entretien RH", "Invited to an HR interview"],
+    placeholder: "vocab.event.invitation.placeholder",
     status: "in_process",
-  }),
-  interview: bi({
-    label: ["Entretien", "Interview"],
+  },
+  interview: {
+    label: "vocab.event.interview.label",
     tone: "violet",
-    placeholder: [
-      "Entretien RH en visio, 30 min",
-      "HR video interview, 30 min",
-    ],
+    placeholder: "vocab.event.interview.placeholder",
     status: "in_process",
     scheduled: true,
-  }),
-  test: bi({
-    label: ["Test", "Test"],
+  },
+  test: {
+    label: "vocab.event.test.label",
     tone: "violet",
-    placeholder: [
-      "Test technique en ligne réussi",
-      "Online technical test passed",
-    ],
+    placeholder: "vocab.event.test.placeholder",
     status: "in_process",
     scheduled: true,
-  }),
-  followup: bi({
-    label: ["Relance", "Follow-up"],
+  },
+  followup: {
+    label: "vocab.event.followup.label",
     tone: "grey",
-    placeholder: ["Relance par e-mail", "Follow-up by e-mail"],
-  }),
-  message: bi({
-    label: ["Échange", "Message"],
+    placeholder: "vocab.event.followup.placeholder",
+  },
+  message: {
+    label: "vocab.event.message.label",
     tone: "grey",
-    placeholder: [
-      "Disponibilités envoyées pour l'entretien",
-      "Sent my availability for the interview",
-    ],
-  }),
-  rejection: bi({
-    label: ["Refus", "Rejection"],
+    placeholder: "vocab.event.message.placeholder",
+  },
+  rejection: {
+    label: "vocab.event.rejection.label",
     tone: "red",
-    placeholder: [
-      "Refus après l'entretien final",
-      "Rejected after the final interview",
-    ],
+    placeholder: "vocab.event.rejection.placeholder",
     status: "rejected",
-  }),
-  offer: bi({
-    label: ["Offre d'emploi", "Job offer"],
+  },
+  offer: {
+    label: "vocab.event.offer.label",
     tone: "green",
-    placeholder: [
-      "Offre reçue : CDI, début en janvier",
-      "Offer received: permanent contract, starting in January",
-    ],
+    placeholder: "vocab.event.offer.placeholder",
     status: "offer",
-  }),
-  undelivered: bi({
-    label: ["Non remise", "Not delivered"],
+  },
+  undelivered: {
+    label: "vocab.event.undelivered.label",
     tone: "red",
-    placeholder: ["E-mail non remis", "E-mail bounced"],
+    placeholder: "vocab.event.undelivered.placeholder",
     status: "undelivered",
-  }),
-  note: bi({
-    label: ["Note", "Note"],
+  },
+  note: {
+    label: "vocab.event.note.label",
     tone: "grey",
-    placeholder: [
-      "Candidature toujours active sur le portail",
-      "Application still active on the portal",
-    ],
+    placeholder: "vocab.event.note.placeholder",
+  },
+};
+
+export const eventInfo: Record<EventKind, EventInfo> = Object.fromEntries(
+  (Object.keys(eventSpec) as EventKind[]).map((key) => {
+    const spec = eventSpec[key];
+    return [
+      key,
+      {
+        get label() {
+          return t(spec.label);
+        },
+        tone: spec.tone,
+        get placeholder() {
+          return t(spec.placeholder);
+        },
+        ...(spec.status && { status: spec.status }),
+        ...(spec.scheduled && { scheduled: spec.scheduled }),
+      },
+    ];
   }),
+) as Record<EventKind, EventInfo>;
+
+export const eventLabel = (kind: EventKind, lang: UiLang = uiLang()) =>
+  tIn(lang, eventSpec[kind].label);
+
+const activitySpec: Record<ActivityKind, { label: StringKey; tone: Tone }> = {
+  appointment: { label: "vocab.activity.appointment", tone: "blue" },
+  session: { label: "vocab.activity.session", tone: "violet" },
+  test: { label: "vocab.activity.test", tone: "violet" },
+  training: { label: "vocab.activity.training", tone: "green" },
+  contact: { label: "vocab.activity.contact", tone: "amber" },
+  event: { label: "vocab.activity.event", tone: "amber" },
+  admin: { label: "vocab.activity.admin", tone: "grey" },
+  other: { label: "vocab.activity.other", tone: "grey" },
 };
 
 export const activityInfo: Record<ActivityKind, { label: string; tone: Tone }> =
-  {
-    appointment: bi({ label: ["Rendez-vous", "Appointment"], tone: "blue" }),
-    session: bi({
-      label: ["Séance d'information", "Information session"],
-      tone: "violet",
+  Object.fromEntries(
+    (Object.keys(activitySpec) as ActivityKind[]).map((key) => {
+      const spec = activitySpec[key];
+      return [
+        key,
+        {
+          get label() {
+            return t(spec.label);
+          },
+          tone: spec.tone,
+        },
+      ];
     }),
-    test: bi({
-      label: ["Test ou évaluation", "Test or assessment"],
-      tone: "violet",
-    }),
-    training: bi({ label: ["Formation", "Training"], tone: "green" }),
-    contact: bi({
-      label: ["Contact recruteur", "Recruiter contact"],
-      tone: "amber",
-    }),
-    event: bi({
-      label: ["Salon, événement", "Job fair, event"],
-      tone: "amber",
-    }),
-    admin: bi({
-      label: ["Démarche administrative", "Paperwork"],
-      tone: "grey",
-    }),
-    other: bi({ label: ["Autre", "Other"], tone: "grey" }),
-  };
+  ) as Record<ActivityKind, { label: string; tone: Tone }>;
+
+export const activityLabel = (kind: ActivityKind, lang: UiLang = uiLang()) =>
+  tIn(lang, activitySpec[kind].label);
 
 /**
- * The ways an application is sent: a fixed list, chosen in a menu. The
- * stored value is the French name (stable across languages); `channelLabel`
- * shows it in the interface language.
+ * The ways an application is sent: canonical slugs stored in data, rendered
+ * in the interface (or report/AI) language by `channelLabel`.
  */
-export const channels = [
-  "Site de l'entreprise",
-  "Portail carrières",
-  "LinkedIn",
-  "Indeed",
-  "Site d'offres",
-  "Service public de l'emploi",
-  "E-mail",
-  "Agence d'intérim",
-  "Site de l'agence",
-  "Sur place",
-  "Autre",
-];
+export const channels: readonly string[] = channelIds;
 
-const channelsEn: Record<string, string> = {
-  "Site de l'entreprise": "Company website",
-  "Portail carrières": "Careers portal",
-  "Site d'offres": "Job board",
-  "Service public de l'emploi": "Public employment service",
-  "E-mail": "E-mail",
-  "Agence d'intérim": "Temping agency",
-  "Site de l'agence": "Agency website",
-  "Sur place": "In person",
-  Autre: "Other",
+const channelKeys: Record<ChannelId, StringKey> = {
+  company_site: "vocab.channel.company_site",
+  careers_portal: "vocab.channel.careers_portal",
+  linkedin: "vocab.channel.linkedin",
+  indeed: "vocab.channel.indeed",
+  job_board: "vocab.channel.job_board",
+  employment_service: "vocab.channel.employment_service",
+  email: "vocab.channel.email",
+  temping_agency: "vocab.channel.temping_agency",
+  agency_site: "vocab.channel.agency_site",
+  in_person: "vocab.channel.in_person",
+  other: "vocab.channel.other",
 };
 
-export function channelLabel(value: string, lang: Lang = uiLang()): string {
-  return lang === "en" ? (channelsEn[value] ?? value) : value;
+export function channelLabel(value: string, lang: UiLang = uiLang()): string {
+  const key = channelKeys[value as ChannelId];
+  return key ? tIn(lang, key) : value;
 }

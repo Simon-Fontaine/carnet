@@ -9,7 +9,7 @@ import {
   resolveCv,
   TEMPLATE,
 } from "@carnet/core/cv";
-import { docLabels } from "@carnet/core/labels";
+import { labelsFor } from "@carnet/core/labels";
 import { type LetterView, resolveLetter } from "@carnet/core/letter";
 import { cvFileName, letterFileName } from "@carnet/core/names";
 import type { Profile } from "@carnet/core/profile";
@@ -141,7 +141,7 @@ export function newLetter(
     paragraphs: from
       ? from.paragraphs.map((p) => ({ id: newId(), text: p.text }))
       : [{ id: newId(), text: "" }],
-    closing: sameLang ? from.closing : docLabels[language].closing,
+    closing: sameLang ? from.closing : labelsFor(language).closing,
     signature: "",
     createdAt: stamp,
     updatedAt: stamp,

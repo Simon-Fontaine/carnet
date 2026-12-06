@@ -56,7 +56,7 @@ function Item({
         {
           ...attributes,
           ...listeners,
-          "aria-roledescription": t("élément déplaçable", "movable item"),
+          "aria-roledescription": t("sortable.movableItem"),
         } as HandleProps,
         isDragging,
       )}
@@ -87,25 +87,22 @@ export function SortableList<T>({
   const position = (id: string | number) => ids.indexOf(String(id)) + 1;
   const announcements: Announcements = {
     onDragStart: ({ active }) =>
-      t(
-        `Élément ${position(active.id)} sur ${ids.length} saisi.`,
-        `Picked up item ${position(active.id)} of ${ids.length}.`,
-      ),
+      t("sortable.pickedUpItemOf", {
+        id: position(active.id),
+        length: ids.length,
+      }),
     onDragOver: ({ over }) =>
       over
-        ? t(
-            `Position ${position(over.id)} sur ${ids.length}.`,
-            `Position ${position(over.id)} of ${ids.length}.`,
-          )
+        ? t("sortable.positionOf", {
+            id: position(over.id),
+            length: ids.length,
+          })
         : "",
     onDragEnd: ({ over }) =>
       over
-        ? t(
-            `Déposé en position ${position(over.id)}.`,
-            `Dropped at position ${position(over.id)}.`,
-          )
-        : t("Déposé.", "Dropped."),
-    onDragCancel: () => t("Déplacement annulé.", "Move cancelled."),
+        ? t("sortable.droppedAtPosition", { id: position(over.id) })
+        : t("sortable.dropped"),
+    onDragCancel: () => t("sortable.moveCancelled"),
   };
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
@@ -122,10 +119,7 @@ export function SortableList<T>({
       accessibility={{
         announcements,
         screenReaderInstructions: {
-          draggable: t(
-            "Pour déplacer cet élément, appuyez sur Espace, utilisez les flèches haut et bas, puis Espace pour le déposer ou Échap pour annuler.",
-            "To move this item, press Space, use the up and down arrows, then Space to drop it or Escape to cancel.",
-          ),
+          draggable: t("sortable.toMoveThisItemPress"),
         },
       }}
     >

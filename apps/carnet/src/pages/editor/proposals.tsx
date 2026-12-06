@@ -9,7 +9,7 @@ import { accept, type Proposal, preview, type Source } from "~/ai/edits";
 import { Icon } from "~/components/icons";
 import { toast } from "~/components/overlays";
 import { Button } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, tPlural } from "~/i18n";
 import type { Doc } from "~/lib/types";
 
 /** `apply` takes the document with the accepted changes. */
@@ -31,13 +31,7 @@ export function useProposals(
     setProposals((all) => all.filter((p) => p.id !== id));
     decide([[id, next ? "accepted" : "stale"]]);
     if (!next) {
-      toast(
-        t(
-          "Cette modification ne s'applique plus au document.",
-          "This change no longer fits the document.",
-        ),
-        { tone: "error" },
-      );
+      toast(t("editor.thisChangeNoLongerFits"), { tone: "error" });
       return;
     }
     apply(next);
@@ -59,13 +53,7 @@ export function useProposals(
     apply(next);
     const skipped = outcome.filter(([, d]) => d === "stale").length;
     if (skipped)
-      toast(
-        t(
-          `${skipped} modification${skipped > 1 ? "s ne s'appliquaient" : " ne s'appliquait"} plus.`,
-          `${skipped} change${skipped > 1 ? "s" : ""} no longer applied.`,
-        ),
-        { tone: "error" },
-      );
+      toast(tPlural("editor.skippedProposals", skipped), { tone: "error" });
   };
   const rejectAll = () => {
     decide(proposals.map((p) => [p.id, "refused"]));
@@ -103,15 +91,12 @@ export function ReviewBar({
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-proposal/30 bg-proposal/8 px-4 py-2 text-ink">
       <Icon name="sparkles" size="sm" className="text-proposal" />
-      {t(
-        `${count} modification${count > 1 ? "s" : ""} proposée${count > 1 ? "s" : ""}, en bleu sur la page.`,
-        `${count} proposed change${count > 1 ? "s" : ""}, in blue on the page.`,
-      )}
+      {tPlural("ai.proposedOnPage", count)}
       <Button size="sm" variant="primary" icon="check" onClick={onAcceptAll}>
-        {t("Tout accepter", "Accept all")}
+        {t("editor.acceptAll")}
       </Button>
       <Button size="sm" variant="ghost" onClick={onRejectAll}>
-        {t("Tout refuser", "Refuse all")}
+        {t("editor.refuseAll")}
       </Button>
     </div>
   );
@@ -177,8 +162,8 @@ export function ProposalControls({
           <button
             type="button"
             onClick={() => onAccept(p.id)}
-            title={t(`Accepter : ${p.label}`, `Accept: ${p.label}`)}
-            aria-label={t(`Accepter : ${p.label}`, `Accept: ${p.label}`)}
+            title={t("editor.accept", { label: p.label })}
+            aria-label={t("editor.accept", { label: p.label })}
             className="flex size-7 items-center justify-center rounded-xs text-green transition-colors hover:bg-green-soft"
           >
             <Icon name="check" size="sm" />
@@ -186,8 +171,8 @@ export function ProposalControls({
           <button
             type="button"
             onClick={() => onReject(p.id)}
-            title={t(`Refuser : ${p.label}`, `Refuse: ${p.label}`)}
-            aria-label={t(`Refuser : ${p.label}`, `Refuse: ${p.label}`)}
+            title={t("editor.refuse", { label: p.label })}
+            aria-label={t("editor.refuse", { label: p.label })}
             className="flex size-7 items-center justify-center rounded-xs text-red transition-colors hover:bg-red-soft"
           >
             <Icon name="x" size="sm" />

@@ -4,6 +4,7 @@
  * action is synchronous: it returns its result, or throws when the input is
  * wrong. Only the ones that read a file or replace everything wait.
  */
+import { labelsFor } from "@carnet/core/labels";
 import { attachmentFileName, extensionOf, stem } from "@carnet/core/names";
 import {
   type Entry,
@@ -69,13 +70,7 @@ export function createApplication(input: {
   appliedOn?: string;
 }) {
   const company = clean(input.company);
-  if (!company)
-    throw new Error(
-      t(
-        "Le nom de l'entreprise est nécessaire.",
-        "The company name is needed.",
-      ),
-    );
+  if (!company) throw new Error(t("actions.theCompanyNameIsNeeded"));
   const id = mutate((store) => {
     const stamp = now();
     const application: Application = {
@@ -111,12 +106,7 @@ type ApplicationPatch = Partial<
 
 export function updateApplication(id: string, patch: ApplicationPatch) {
   if ("company" in patch && !clean(patch.company))
-    throw new Error(
-      t(
-        "Le nom de l'entreprise est nécessaire.",
-        "The company name is needed.",
-      ),
-    );
+    throw new Error(t("actions.theCompanyNameIsNeeded"));
   mutate((store) => {
     const application = findApplication(store, id);
     for (const [key, value] of Object.entries(patch)) {
@@ -222,7 +212,7 @@ export function updateEvent(
   mutate((store) => {
     const application = findApplication(store, applicationId);
     const event = application.events.find((e) => e.id === eventId);
-    if (!event) throw new Error("Event not found.");
+    if (!event) throw new Error(t("actions.eventNotFound"));
     Object.assign(event, patch);
     application.updatedAt = now();
   });
@@ -232,6 +222,7 @@ export function deleteEvent(applicationId: string, eventId: string) {
   const removed = mutate((store) => {
     const application = findApplication(store, applicationId);
     const index = application.events.findIndex((e) => e.id === eventId);
+    if (index < 0) throw new Error(t("actions.eventNotFound"));
     const [event] = application.events.splice(index, 1);
     application.updatedAt = now();
     return { event, index };
@@ -245,19 +236,66 @@ export function restoreEvent(
 ) {
   mutate((store) => {
     const application = findApplication(store, applicationId);
-    application.events.splice(removed.index, 0, removed.event);
+    if (application.events.some((e) => e.id === removed.event.id)) return;
+    const index = Math.min(removed.index, application.events.length);
+    application.events.splice(index, 0, removed.event);
+    application.updatedAt = now();
   });
 }
 
+export interface FollowUpSnapshot {
+  applicationId: string;
+  eventId: string;
+  prevNext: NextStep | null;
+  prevStatus: Status;
+  prevAppliedOn: string;
+}
+
 /** "J'ai relancé": log a follow-up today and clear the next step. */
-export function followedUp(applicationId: string, note = "") {
-  return addEvent(applicationId, {
-    date: today(),
-    time: "",
-    place: "",
-    kind: "followup",
-    note,
+export function followedUp(applicationId: string, note = ""): FollowUpSnapshot {
+  return mutate((store) => {
+    const application = findApplication(store, applicationId);
+    const snapshot: FollowUpSnapshot = {
+      applicationId,
+      eventId: newId(),
+      prevNext: application.next ? structuredClone(application.next) : null,
+      prevStatus: application.status,
+      prevAppliedOn: application.appliedOn,
+    };
+    application.events.push({
+      id: snapshot.eventId,
+      date: today(),
+      time: "",
+      place: "",
+      kind: "followup",
+      note: clean(note),
+    });
+    if (application.next) application.next = null;
+    if (!application.appliedOn && application.status !== "preparing")
+      application.appliedOn = today();
+    application.updatedAt = now();
+    return snapshot;
   });
+}
+
+export function undoFollowUp(snapshot: FollowUpSnapshot) {
+  mutate((store) => {
+    const application = findApplication(store, snapshot.applicationId);
+    application.events = application.events.filter(
+      (e) => e.id !== snapshot.eventId,
+    );
+    application.next = snapshot.prevNext;
+    application.status = snapshot.prevStatus;
+    application.appliedOn = snapshot.prevAppliedOn;
+    application.updatedAt = now();
+  });
+}
+
+export interface SentSnapshot {
+  application: Application;
+  documents: Doc[];
+  createdDocIds: string[];
+  createdFileIds: string[];
 }
 
 export function markSent(
@@ -268,6 +306,8 @@ export function markSent(
     documentIds: string[];
     /** A CV to copy for this application (when none is linked). */
     cvTemplateId?: string;
+    /** Pre-uploaded PDF blobs keyed by documentId (or "template" for cvTemplateId). */
+    documentPdfs?: Record<string, { sha: string; size: number; mime: string }>;
     attachments: {
       label: string;
       sha: string;
@@ -277,11 +317,18 @@ export function markSent(
     }[];
     remindOn: string;
   },
-) {
+): SentSnapshot {
   const date = input.date || today();
-  mutate((store) => {
+  return mutate((store) => {
     const application = findApplication(store, applicationId);
+    const beforeApplication = structuredClone(application);
+    const beforeDocuments = input.documentIds.map((docId) =>
+      structuredClone(findDoc(store, docId)),
+    );
+    const createdDocIds: string[] = [];
+    const createdFileIds: string[] = [];
     const documentIds = [...input.documentIds];
+    let templateDocId = "";
     if (input.cvTemplateId) {
       const template = findDoc(store, input.cvTemplateId) as CvDoc;
       const doc = newCv({
@@ -294,6 +341,8 @@ export function markSent(
       doc.title = `CV – ${application.company}`;
       store.documents.push(doc);
       documentIds.push(doc.id);
+      createdDocIds.push(doc.id);
+      templateDocId = doc.id;
     }
     // Each document is frozen as sent: it prints the same forever. Its PDF
     // waits in the application, for the person to add the one they sent.
@@ -303,12 +352,23 @@ export function markSent(
       doc.frozen = doc.frozen ?? freeze(store);
       doc.applicationId = applicationId;
       doc.updatedAt = now();
-      const exists = store.files.some(
+      const uploaded =
+        input.documentPdfs?.[docId] ??
+        (docId === templateDocId ? input.documentPdfs?.template : undefined);
+      const existing = store.files.find(
         (f) => f.documentId === doc.id && f.applicationId === applicationId,
       );
-      if (!exists)
+      if (existing) {
+        if (uploaded && !existing.sha) {
+          existing.sha = uploaded.sha;
+          existing.size = uploaded.size;
+          existing.mime = uploaded.mime || "application/pdf";
+        }
+      } else {
+        const fileId = newId();
+        createdFileIds.push(fileId);
         store.files.push({
-          id: newId(),
+          id: fileId,
           applicationId,
           activityId: null,
           documentId: doc.id,
@@ -316,20 +376,21 @@ export function markSent(
           label:
             doc.kind === "cv"
               ? `CV (${doc.lang.toUpperCase()})`
-              : doc.lang === "fr"
-                ? "Lettre de motivation"
-                : "Cover letter",
+              : labelsFor(doc.lang).letterKind,
           name: pdfName(doc, store.profile, application),
-          sha: "",
-          size: 0,
-          mime: "application/pdf",
+          sha: uploaded?.sha ?? "",
+          size: uploaded?.size ?? 0,
+          mime: uploaded?.mime || "application/pdf",
           date,
           createdAt: now(),
         });
+      }
     }
-    for (const attachment of input.attachments)
+    for (const attachment of input.attachments) {
+      const fileId = newId();
+      createdFileIds.push(fileId);
       store.files.push({
-        id: newId(),
+        id: fileId,
         applicationId,
         activityId: null,
         documentId: null,
@@ -342,15 +403,41 @@ export function markSent(
         date,
         createdAt: now(),
       });
+    }
     application.appliedOn = date;
     if (clean(input.channel)) application.channel = clean(input.channel);
     if (application.status === "preparing") application.status = "sent";
     if (input.remindOn)
       application.next = {
         date: input.remindOn,
-        note: t("Relancer si pas de nouvelles", "Follow up if no news"),
+        note: t("actions.followUpIfNoNews"),
       };
     application.updatedAt = now();
+    return {
+      application: beforeApplication,
+      documents: beforeDocuments,
+      createdDocIds,
+      createdFileIds,
+    };
+  });
+}
+
+export function restoreSent(snapshot: SentSnapshot) {
+  mutate((store) => {
+    const idx = store.applications.findIndex(
+      (a) => a.id === snapshot.application.id,
+    );
+    if (idx >= 0) store.applications[idx] = snapshot.application;
+    store.documents = store.documents.filter(
+      (d) => !snapshot.createdDocIds.includes(d.id),
+    );
+    for (const before of snapshot.documents) {
+      const i = store.documents.findIndex((d) => d.id === before.id);
+      if (i >= 0) store.documents[i] = before;
+    }
+    store.files = store.files.filter(
+      (f) => !snapshot.createdFileIds.includes(f.id),
+    );
   });
 }
 
@@ -381,10 +468,10 @@ export function updateActivity(
   patch: Partial<Omit<Activity, "id" | "createdAt" | "updatedAt">>,
 ) {
   if ("date" in patch && !clean(patch.date))
-    throw new Error(t("La date est nécessaire.", "A date is needed."));
+    throw new Error(t("actions.aDateIsNeeded"));
   mutate((store) => {
     const activity = store.activities.find((a) => a.id === id);
-    if (!activity) throw new Error("Activity not found.");
+    if (!activity) throw new Error(t("actions.activityNotFound"));
     for (const [key, value] of Object.entries(patch))
       (activity as unknown as Record<string, unknown>)[key] =
         typeof value === "string" ? value.trim() : value;
@@ -395,7 +482,7 @@ export function updateActivity(
 export function deleteActivity(id: string) {
   const snapshot = mutate((store) => {
     const activity = store.activities.find((a) => a.id === id);
-    if (!activity) throw new Error("Activity not found.");
+    if (!activity) throw new Error(t("actions.activityNotFound"));
     const files = store.files.filter((f) => f.activityId === id);
     store.activities = store.activities.filter((a) => a.id !== id);
     store.files = store.files.filter((f) => f.activityId !== id);
@@ -409,8 +496,10 @@ export function restoreActivity(snapshot: {
   files: FileRecord[];
 }) {
   mutate((store) => {
+    if (store.activities.some((a) => a.id === snapshot.activity.id)) return;
     store.activities.push(snapshot.activity);
-    store.files.push(...snapshot.files);
+    for (const file of snapshot.files)
+      if (!store.files.some((f) => f.id === file.id)) store.files.push(file);
   });
 }
 
@@ -471,7 +560,7 @@ export function duplicateDoc(id: string) {
     const copy: Doc = {
       ...structuredClone(doc),
       id: newId(),
-      title: `${doc.title} (${t("copie", "copy")})`,
+      title: `${doc.title} (${t("actions.copy")})`,
       applicationId: doc.sentAt ? null : doc.applicationId,
       sentAt: "",
       frozen: null,
@@ -484,19 +573,28 @@ export function duplicateDoc(id: string) {
   return copyId;
 }
 
-export function deleteDoc(id: string) {
+export interface DocSnapshot {
+  doc: Doc;
+  files: FileRecord[];
+}
+
+export function deleteDoc(id: string): DocSnapshot {
   const snapshot = mutate((store) => {
     const doc = findDoc(store, id);
+    const files = store.files.filter((f) => f.documentId === id);
     store.documents = store.documents.filter((d) => d.id !== id);
-    return doc;
+    store.files = store.files.filter((f) => f.documentId !== id);
+    return { doc, files };
   });
   return snapshot;
 }
 
-export function restoreDoc(doc: Doc) {
+export function restoreDoc(snapshot: DocSnapshot) {
   mutate((store) => {
-    if (!store.documents.some((d) => d.id === doc.id))
-      store.documents.push(doc);
+    if (!store.documents.some((d) => d.id === snapshot.doc.id))
+      store.documents.push(snapshot.doc);
+    for (const file of snapshot.files)
+      if (!store.files.some((f) => f.id === file.id)) store.files.push(file);
   });
 }
 
@@ -506,16 +604,9 @@ export function linkDoc(id: string, applicationId: string | null) {
     // A sent document stays where it was sent; one sent without a known
     // application (imported) can still be attached, with its PDFs.
     if (doc.sentAt && doc.applicationId)
-      throw new Error(
-        t(
-          "Un document envoyé reste avec sa candidature.",
-          "A sent document stays with its application.",
-        ),
-      );
+      throw new Error(t("actions.aSentDocumentStaysWith"));
     if (doc.sentAt && !applicationId)
-      throw new Error(
-        t("Choisissez une candidature.", "Choose an application."),
-      );
+      throw new Error(t("actions.chooseAnApplication"));
     doc.applicationId = applicationId;
     doc.updatedAt = now();
     if (doc.sentAt)
@@ -550,8 +641,7 @@ export async function uploadFile(input: {
   fillId?: string;
 }) {
   const file = input.file;
-  if (file.size === 0)
-    throw new Error(t("Ce fichier est vide.", "This file is empty."));
+  if (file.size === 0) throw new Error(t("common.emptyFile"));
   const { sha, size } = await putBlob(file);
   const owner = getStore().profile.name;
   const extension = extensionOf(file.name);
@@ -559,7 +649,7 @@ export async function uploadFile(input: {
     const target = input.fillId
       ? store.files.find((f) => f.id === input.fillId)
       : null;
-    if (input.fillId && !target) throw new Error("File not found.");
+    if (input.fillId && !target) throw new Error(t("common.fileNotFound"));
     const label = target?.label || clean(input.label) || stem(file.name);
     const patch = {
       name: target?.documentId
@@ -610,7 +700,7 @@ export function renameFile(id: string, label: string) {
   mutate((store) => {
     const owner = store.profile.name;
     const file = store.files.find((f) => f.id === id);
-    if (!file) throw new Error("File not found.");
+    if (!file) throw new Error(t("common.fileNotFound"));
     file.label = label.trim() || file.label;
     if (file.sha && !file.documentId) {
       file.name = attachmentFileName(owner, file.label, extensionOf(file.name));
@@ -621,7 +711,7 @@ export function renameFile(id: string, label: string) {
 export function deleteFile(id: string) {
   const removed = mutate((store) => {
     const file = store.files.find((f) => f.id === id);
-    if (!file) throw new Error("File not found.");
+    if (!file) throw new Error(t("common.fileNotFound"));
     store.files = store.files.filter((f) => f.id !== id);
     return file;
   });
@@ -630,7 +720,7 @@ export function deleteFile(id: string) {
 
 export function restoreFile(file: FileRecord) {
   mutate((store) => {
-    store.files.push(file);
+    if (!store.files.some((f) => f.id === file.id)) store.files.push(file);
   });
 }
 
@@ -644,8 +734,10 @@ export function updateSettings(patch: Partial<Settings>) {
 export function addAccent(hex: string) {
   mutate((store) => {
     const value = hex.toLowerCase();
-    if (!store.settings.accents.includes(value))
-      store.settings.accents.push(value);
+    if (store.settings.accents.includes(value)) return;
+    if (store.settings.accents.length >= 24)
+      throw new Error(t("actions.maximum24FavouriteColoursRemove"));
+    store.settings.accents.push(value);
   });
 }
 

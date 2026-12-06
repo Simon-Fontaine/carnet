@@ -9,8 +9,8 @@
  */
 import { emptyProfile, newId } from "@carnet/core/profile";
 import { useSyncExternalStore } from "react";
-import { uiLang } from "~/i18n";
-import { idb } from "./db";
+import { t, uiLang } from "~/i18n";
+import { broadcast, idb, onBroadcast } from "./db";
 import { readData } from "./read-data";
 import {
   DATA_FORMAT,
@@ -54,36 +54,42 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-const channel =
-  typeof BroadcastChannel === "undefined"
-    ? null
-    : new BroadcastChannel("carnet");
-
 /** Called after each save with the saved state (the sync folder listens). */
 export const afterSave = new Set<(store: Store) => void>();
 
 export async function loadStore() {
   const saved = await idb.get<unknown>("data", "store");
   const read = saved ? readData(saved) : null;
-  if (read && !read.ok)
+  if (read && !read.ok) {
     // Never replaced by an empty store: what is there stays, as saved.
     console.error(
       "[carnet] the saved data does not read as expected",
       read.issues,
     );
+    window.dispatchEvent(new CustomEvent("carnet:save-error"));
+  }
   state = read?.ok ? read.store : saved ? (saved as Store) : emptyStore();
   ready = true;
   emit();
 }
 
-// Another tab changed the data: read it again.
-channel?.addEventListener("message", (event) => {
-  if (event.data?.type === "changed" && event.data.at !== state.updatedAt)
-    void loadStore();
-});
-
 let writing: Promise<void> = Promise.resolve();
 let queued = false;
+
+// Another tab changed or erased the data: sync cleanly after any local write.
+onBroadcast((message) => {
+  if (message.type === "erased") {
+    location.assign("/");
+    return;
+  }
+  if (message.type === "changed" && message.at !== state.updatedAt) {
+    writing = writing
+      .then(async () => {
+        if (!queued && message.at !== state.updatedAt) await loadStore();
+      })
+      .catch(() => {});
+  }
+});
 
 function save() {
   if (queued) return;
@@ -93,7 +99,8 @@ function save() {
     const snapshot = state;
     try {
       await idb.put("data", "store", snapshot);
-      channel?.postMessage({ type: "changed", at: snapshot.updatedAt });
+      broadcast({ type: "changed", at: snapshot.updatedAt });
+      window.dispatchEvent(new CustomEvent("carnet:save-ok"));
       for (const listener of afterSave) listener(snapshot);
     } catch (error) {
       console.error("[carnet] save failed", error);
@@ -123,15 +130,25 @@ export function mutate<T>(change: (store: Store) => T): T {
   return result;
 }
 
-/** Replace everything (import, demo, erase), persisting before updating the UI. */
-export async function replaceStore(next: Store): Promise<void> {
-  const snapshot = { ...next, updatedAt: now() };
+/**
+ * Replace everything (import, demo, erase), persisting before updating the UI.
+ * Passing `updatedAt` and `sync: false` preserves a folder's stamp without
+ * triggering an immediate write-back to the sync folder.
+ */
+export async function replaceStore(
+  next: Store,
+  options: { updatedAt?: string; sync?: boolean } = {},
+): Promise<void> {
+  const snapshot = { ...next, updatedAt: options.updatedAt ?? now() };
   const done = writing.then(async () => {
+    queued = false;
     await idb.put("data", "store", snapshot);
     state = snapshot;
     emit();
-    channel?.postMessage({ type: "changed", at: snapshot.updatedAt });
-    for (const listener of afterSave) listener(snapshot);
+    broadcast({ type: "changed", at: snapshot.updatedAt });
+    window.dispatchEvent(new CustomEvent("carnet:save-ok"));
+    if (options.sync !== false)
+      for (const listener of afterSave) listener(snapshot);
   });
   writing = done.catch(() => {});
   await done;
@@ -151,12 +168,12 @@ export function useStoreReady(): boolean {
 
 export function findApplication(store: Store, id: string) {
   const application = store.applications.find((a) => a.id === id);
-  if (!application) throw new Error("Application not found.");
+  if (!application) throw new Error(t("store.applicationNotFound"));
   return application;
 }
 
 export function findDoc(store: Store, id: string) {
   const doc = store.documents.find((d) => d.id === id);
-  if (!doc) throw new Error("Document not found.");
+  if (!doc) throw new Error(t("store.documentNotFound"));
   return doc;
 }

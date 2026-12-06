@@ -5,6 +5,7 @@
 import {
   type AnchorHTMLAttributes,
   type MouseEvent,
+  useMemo,
   useSyncExternalStore,
 } from "react";
 
@@ -13,6 +14,7 @@ const emit = () => {
   for (const listener of listeners) listener();
 };
 window.addEventListener("popstate", emit);
+window.addEventListener("hashchange", emit);
 
 export function navigate(
   to: string,
@@ -61,7 +63,11 @@ export function usePathname(): string {
 
 export function useSearchParams(): URLSearchParams {
   const search = useSyncExternalStore(subscribe, () => location.search);
-  return new URLSearchParams(search);
+  return useMemo(() => new URLSearchParams(search), [search]);
+}
+
+export function useHash(): string {
+  return useSyncExternalStore(subscribe, () => location.hash.slice(1));
 }
 
 /** "/applications/:id" against "/applications/x7k2p9" → { id: "x7k2p9" }. */

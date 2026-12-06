@@ -48,10 +48,7 @@ function locate(text: string, position: number) {
   const before = text.slice(0, position);
   const line = before.split("\n").length;
   const column = position - before.lastIndexOf("\n");
-  return t(
-    `ligne ${line}, colonne ${column}`,
-    `line ${line}, column ${column}`,
-  );
+  return t("ai.lineColumn", { line, column });
 }
 
 /** The JSON object in a pasted answer: code fences, text around it and small slips are tolerated. */
@@ -60,10 +57,7 @@ export function extractJson(raw: string): Parsed<unknown> {
   if (!text)
     return {
       ok: false,
-      error: t(
-        "Collez d'abord la réponse de l'IA.",
-        "Paste the AI's answer first.",
-      ),
+      error: t("ai.pasteTheAisAnswerFirst"),
     };
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
   const body = fenced ? fenced[1] : text;
@@ -72,10 +66,7 @@ export function extractJson(raw: string): Parsed<unknown> {
   if (start < 0 || end <= start)
     return {
       ok: false,
-      error: t(
-        "Aucun JSON dans la réponse. Vérifiez que vous avez copié toute la réponse, accolades { } comprises.",
-        "No JSON in the answer. Check that you copied the whole answer, braces { } included.",
-      ),
+      error: t("ai.noJsonInTheAnswer"),
     };
   const candidate = body.slice(start, end + 1);
   const attempts = [
@@ -98,9 +89,6 @@ export function extractJson(raw: string): Parsed<unknown> {
   }
   return {
     ok: false,
-    error: t(
-      `Le JSON de la réponse n'est pas valide (${failure}). Demandez à l'IA de renvoyer le JSON seul, complet.`,
-      `The answer's JSON is not valid (${failure}). Ask the AI to send the JSON alone, complete.`,
-    ),
+    error: t("ai.theAnswersJsonIsNot", { failure }),
   };
 }

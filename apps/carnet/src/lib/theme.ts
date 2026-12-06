@@ -4,7 +4,7 @@
  * then follows the person's choice and the system's changes.
  */
 import { useSyncExternalStore } from "react";
-import { readPref, writePref } from "./prefs";
+import { onPrefChange, readPref, writePref } from "./prefs";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -31,6 +31,13 @@ function changed() {
 
 system?.addEventListener("change", () => {
   if (current === "system") changed();
+});
+
+onPrefChange(KEY, (value) => {
+  const next: Theme = value === "light" || value === "dark" ? value : "system";
+  if (next === current) return;
+  current = next;
+  changed();
 });
 
 export function setTheme(next: Theme) {

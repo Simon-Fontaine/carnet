@@ -10,7 +10,7 @@
  * "<section>:text". Bullets whose id starts with "x-" exist only in this CV.
  */
 import { displayUrl, formatPeriod, formatPlace } from "./format.ts";
-import { docLabels } from "./labels.ts";
+import { labelsFor } from "./labels.ts";
 import type { Entry, Profile, Section } from "./schema.ts";
 import { type Lang, tr } from "./text.ts";
 
@@ -97,7 +97,7 @@ export function headerOf(
   headline: Field,
   options: HeaderOptions = {},
 ): HeaderView {
-  const labels = docLabels[lang];
+  const labels = labelsFor(lang);
   const c = profile.contact;
   const phone = options.phone?.trim();
   const place = formatPlace(c.location, lang);
@@ -233,7 +233,7 @@ export interface CvOptions extends HeaderOptions {
 /** Items of a skill group on one line: ", " or, when an item has commas or dashes, "; ". */
 function joinItems(items: string[], lang: Lang) {
   const compound = items.some((item) => /[,–]/.test(item));
-  return items.join(compound ? docLabels[lang].listSeparator : ", ");
+  return items.join(compound ? labelsFor(lang).listSeparator : ", ");
 }
 
 export function resolveCv(
@@ -242,7 +242,7 @@ export function resolveCv(
   lang: Lang,
   options: CvOptions = {},
 ): CvView {
-  const labels = docLabels[lang];
+  const labels = labelsFor(lang);
   const f = (key: string, base: string) => field(layout.text, key, base, lang);
   const sections: SectionView[] = [];
 

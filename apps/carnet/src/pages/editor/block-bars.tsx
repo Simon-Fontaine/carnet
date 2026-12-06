@@ -153,7 +153,6 @@ export function blockBars({
   lang,
   updateCv,
   updateLetter,
-  undo,
   details,
   setDetails,
   onAdd,
@@ -164,8 +163,6 @@ export function blockBars({
   lang: Lang;
   updateCv: (change: (d: CvDoc) => CvDoc) => void;
   updateLetter: (change: (d: LetterDoc) => LetterDoc) => void;
-  /** Offered after hiding something. */
-  undo: () => void;
   /** The entry whose details are open. */
   details: Details | null;
   setDetails: (details: Details | null) => void;
@@ -200,8 +197,8 @@ export function blockBars({
           ? [
               {
                 icon: "plus",
-                title: t("Ajouter un élément", "Add entry"),
-                text: t("Ajouter", "Add"),
+                title: t("editor.addEntry"),
+                text: t("common.add"),
                 onClick: () => onAdd(sid),
               },
             ]
@@ -214,8 +211,8 @@ export function blockBars({
               index,
               visible.length,
               {
-                up: t("Monter la section", "Move section up"),
-                down: t("Descendre la section", "Move section down"),
+                up: t("editor.moveSectionUp"),
+                down: t("editor.moveSectionDown"),
               },
               (delta) =>
                 updateCv((d) => moveVisibleSection(d, profile, sid, delta)),
@@ -223,19 +220,12 @@ export function blockBars({
             ...add,
             {
               icon: "eyeOff",
-              title: t(
-                "Masquer la section sur ce CV",
-                "Hide section on this CV",
-              ),
+              title: t("editor.hideSectionOnThisCv"),
               onClick: () => {
                 if (details?.sectionId === sid) setDetails(null);
                 updateCv((d) => cvEdit.setSection(d, profile, sid, false));
-                undoToast(
-                  t(
-                    "Section masquée sur ce CV (toujours dans votre profil)",
-                    "Section hidden on this CV (still in your profile)",
-                  ),
-                  undo,
+                undoToast(t("editor.sectionHiddenOnThisCv"), () =>
+                  updateCv((d) => cvEdit.setSection(d, profile, sid, true)),
                 );
               },
             },
@@ -258,8 +248,8 @@ export function blockBars({
               index,
               entries.length,
               {
-                up: t("Monter l'élément", "Move entry up"),
-                down: t("Descendre l'élément", "Move entry down"),
+                up: t("editor.moveEntryUp"),
+                down: t("editor.moveEntryDown"),
               },
               (delta) =>
                 updateCv((d) =>
@@ -268,8 +258,8 @@ export function blockBars({
             ),
             {
               icon: "plus",
-              title: t("Ajouter un point", "Add bullet"),
-              text: t("Point", "Bullet"),
+              title: t("editor.addBullet"),
+              text: t("editor.bullet"),
               onClick: () => {
                 const id = `x-${newId()}`;
                 updateCv((d) =>
@@ -280,11 +270,8 @@ export function blockBars({
             },
             {
               icon: "sliders",
-              title: t(
-                "Dates, lieu, outils et lignes affichées",
-                "Dates, place, tools and visible lines",
-              ),
-              text: t("Détails", "Details"),
+              title: t("editor.datesPlaceToolsAndVisible"),
+              text: t("editor.details"),
               pressed: open,
               onClick: (event) =>
                 setDetails(
@@ -295,18 +282,16 @@ export function blockBars({
             },
             {
               icon: "eyeOff",
-              title: t("Masquer l'élément sur ce CV", "Hide entry on this CV"),
+              title: t("editor.hideEntryOnThisCv"),
               onClick: () => {
                 if (open) setDetails(null);
                 updateCv((d) =>
                   cvEdit.setEntry(d, profile, sid, entryId, false),
                 );
-                undoToast(
-                  t(
-                    "Élément masqué sur ce CV (toujours dans votre profil)",
-                    "Entry hidden on this CV (still in your profile)",
+                undoToast(t("editor.entryHiddenOnThisCv"), () =>
+                  updateCv((d) =>
+                    cvEdit.setEntry(d, profile, sid, entryId, true),
                   ),
-                  undo,
                 );
               },
             },
@@ -327,8 +312,8 @@ export function blockBars({
               index,
               groups.length,
               {
-                up: t("Monter le groupe", "Move group up"),
-                down: t("Descendre le groupe", "Move group down"),
+                up: t("editor.moveGroupUp"),
+                down: t("editor.moveGroupDown"),
               },
               (delta) =>
                 updateCv((d) =>
@@ -337,14 +322,15 @@ export function blockBars({
             ),
             {
               icon: "eyeOff",
-              title: t("Masquer le groupe sur ce CV", "Hide group on this CV"),
+              title: t("editor.hideGroupOnThisCv"),
               onClick: () => {
                 updateCv((d) =>
                   cvEdit.setEntry(d, profile, sid, groupId, false),
                 );
-                undoToast(
-                  t("Groupe masqué sur ce CV", "Group hidden on this CV"),
-                  undo,
+                undoToast(t("editor.groupHiddenOnThisCv"), () =>
+                  updateCv((d) =>
+                    cvEdit.setEntry(d, profile, sid, groupId, true),
+                  ),
                 );
               },
             },
@@ -366,8 +352,8 @@ export function blockBars({
               index,
               doc.paragraphs.length,
               {
-                up: t("Monter le paragraphe", "Move paragraph up"),
-                down: t("Descendre le paragraphe", "Move paragraph down"),
+                up: t("editor.moveParagraphUp"),
+                down: t("editor.moveParagraphDown"),
               },
               (delta) =>
                 updateLetter((d) => ({
@@ -377,8 +363,8 @@ export function blockBars({
             ),
             {
               icon: "plus",
-              title: t("Insérer un paragraphe après", "Insert paragraph below"),
-              text: t("Paragraphe", "Paragraph"),
+              title: t("editor.insertParagraphBelow"),
+              text: t("editor.paragraph"),
               onClick: () => {
                 const id = newId();
                 updateLetter((d) => {
@@ -391,16 +377,13 @@ export function blockBars({
             },
             {
               icon: "copy",
-              title: t(
-                "Réutiliser un paragraphe d'une autre lettre",
-                "Reuse a paragraph from another letter",
-              ),
-              text: t("Réutiliser", "Reuse"),
+              title: t("editor.reuseAParagraphFromAnother"),
+              text: t("editor.reuse"),
               onClick: () => onReuse(paragraphId),
             },
             {
               icon: "x",
-              title: t("Retirer ce paragraphe", "Remove paragraph"),
+              title: t("editor.removeParagraph"),
               disabled: !removable,
               onClick: () =>
                 updateLetter((d) => ({

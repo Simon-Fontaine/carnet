@@ -1,65 +1,166 @@
 /**
  * The assistant's answers, as the panel shows them: the text, what it is
- * doing meanwhile, and each batch of changes it proposed, with what became
- * of them.
+ * doing meanwhile, word-level diffs, and each batch of document edits with
+ * what became of them.
  */
 import { cn } from "@carnet/core/cn";
+import { Fragment, type ReactNode } from "react";
 import { Icon } from "~/components/icons";
-import { Button } from "~/components/ui";
-import { t } from "~/i18n";
+import { Button, ButtonLink } from "~/components/ui";
+import { t, tPlural } from "~/i18n";
 import { getStore } from "~/lib/store";
 import type { Application, Doc } from "~/lib/types";
 import type { BatchRecord, Decision } from "./chat";
 import { wordDiff } from "./diff";
 import { corpusOf, type Proposal, preview, propose } from "./edits";
 import type { Activity } from "./llm";
-import type { AssistantProps } from "./panel";
+import { restorePlaceholders } from "./privacy";
 
 export const activities: Record<Activity, () => string> = {
-  thinking: () => t("Réflexion…", "Thinking…"),
-  writing: () => t("Rédaction…", "Writing…"),
-  proposing: () =>
-    t("Préparation des modifications…", "Preparing the changes…"),
-  reading: () => t("Lecture de l'offre…", "Reading the offer…"),
+  thinking: () => t("ai.thinking"),
+  writing: () => t("ai.writing"),
+  proposing: () => t("ai.preparingTheChanges"),
+  reading: () => t("ai.reading"),
+  retrying: () => t("ai.retrying"),
 };
 
-/** The assistant's text: paragraphs and simple lists, as plain text. */
+/** Inline markdown: `code`, **bold**, and *italic*, CSP-safe via React nodes. */
+function renderInline(text: string): ReactNode {
+  const parts: ReactNode[] = [];
+  const token = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g;
+  let last = 0;
+  let idx = 0;
+  for (const match of text.matchAll(token)) {
+    const start = match.index ?? 0;
+    if (start > last) parts.push(text.slice(last, start));
+    const raw = match[0];
+    const key = `i:${idx++}`;
+    if (raw.startsWith("`")) {
+      parts.push(
+        <code
+          key={key}
+          className="rounded-xs bg-sunken px-1 py-0.5 font-mono text-[0.84em] text-ink"
+        >
+          {raw.slice(1, -1)}
+        </code>,
+      );
+    } else if (raw.startsWith("**")) {
+      parts.push(
+        <strong key={key} className="font-semibold text-ink">
+          {raw.slice(2, -2)}
+        </strong>,
+      );
+    } else {
+      parts.push(
+        <em key={key} className="italic">
+          {raw.slice(1, -1)}
+        </em>,
+      );
+    }
+    last = start + raw.length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts.length <= 1 ? (parts[0] ?? text) : parts;
+}
+
+/** The assistant's text: headings, paragraphs, lists, inline emphasis, and code. */
 export function Prose({ text }: { text: string }) {
-  const blocks = text
-    .replace(/\*\*/g, "")
-    .trim()
-    .split(/\n{2,}/);
+  // Split out fenced code blocks first so internal blank lines stay intact.
+  const segments = text.trim().split(/(```[\s\S]*?```)/g);
+  let segAt = 0;
   return (
-    <div className="flex flex-col gap-2 leading-relaxed">
-      {blocks.map((block, i) => {
-        const lines = block.split("\n").filter((l) => l.trim());
-        const list =
-          lines.length > 0 &&
-          lines.every((l) => /^\s*([-•*]|\d+[.)])\s+/.test(l));
-        const key = `${i}:${block.slice(0, 12)}`;
-        if (list)
+    <div className="flex flex-col gap-2.5 leading-relaxed text-ink">
+      {segments.map((segment) => {
+        const segOffset = segAt;
+        segAt += segment.length;
+        if (!segment.trim()) return null;
+        if (segment.startsWith("```") && segment.endsWith("```")) {
+          const inner = segment
+            .slice(3, -3)
+            .replace(/^[^\n]*\n/, "")
+            .replace(/\n$/, "");
           return (
-            <ul key={key} className="list-disc space-y-1 pl-5">
-              {lines.map((l, j) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: lines of a fixed text
-                <li key={j}>{l.replace(/^\s*([-•*]|\d+[.)])\s+/, "")}</li>
-              ))}
-            </ul>
+            <pre
+              key={`c:${segOffset}`}
+              className="scrollbar-thin overflow-x-auto rounded-md border border-line bg-sunken/80 px-3 py-2 font-mono text-xs leading-relaxed text-ink"
+            >
+              <code>{inner}</code>
+            </pre>
           );
+        }
+        const blocks = segment.trim().split(/\n{2,}/);
+        let blockAt = 0;
         return (
-          <p key={key} className="whitespace-pre-line">
-            {block}
-          </p>
+          <Fragment key={`s:${segOffset}`}>
+            {blocks.map((block) => {
+              const blockOffset = blockAt;
+              blockAt += block.length + 2;
+              const trimmed = block.trim();
+              if (!trimmed) return null;
+              const key = `${segOffset}:${blockOffset}`;
+              const heading = /^#{1,3}\s+(.+)$/.exec(trimmed);
+              if (heading) {
+                return (
+                  <h3 key={key} className="font-semibold text-ink">
+                    {renderInline(heading[1])}
+                  </h3>
+                );
+              }
+              const lines = trimmed.split("\n").filter((l) => l.trim());
+              const unordered =
+                lines.length > 0 && lines.every((l) => /^\s*[-•*]\s+/.test(l));
+              if (unordered) {
+                let lineAt = 0;
+                return (
+                  <ul key={key} className="list-disc space-y-1 pl-5">
+                    {lines.map((l) => {
+                      const lk = `${key}:${lineAt}`;
+                      lineAt += l.length + 1;
+                      return (
+                        <li key={lk}>
+                          {renderInline(l.replace(/^\s*[-•*]\s+/, ""))}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                );
+              }
+              const ordered =
+                lines.length > 0 &&
+                lines.every((l) => /^\s*\d+[.)]\s+/.test(l));
+              if (ordered) {
+                let lineAt = 0;
+                return (
+                  <ol key={key} className="list-decimal space-y-1 pl-5">
+                    {lines.map((l) => {
+                      const lk = `${key}:${lineAt}`;
+                      lineAt += l.length + 1;
+                      return (
+                        <li key={lk}>
+                          {renderInline(l.replace(/^\s*\d+[.)]\s+/, ""))}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                );
+              }
+              return (
+                <p key={key} className="whitespace-pre-line">
+                  {renderInline(trimmed)}
+                </p>
+              );
+            })}
+          </Fragment>
         );
       })}
     </div>
   );
 }
 
-function Diff({ before, after }: { before: string; after: string }) {
+export function Diff({ before, after }: { before: string; after: string }) {
   let at = 0;
   return (
-    <p className="mt-1 text-sm leading-relaxed">
+    <p className="text-sm leading-relaxed text-ink">
       {wordDiff(before, after).map((piece) => {
         const key = `${piece.kind}:${at}`;
         at += piece.text.length;
@@ -68,7 +169,7 @@ function Diff({ before, after }: { before: string; after: string }) {
           return (
             <del
               key={key}
-              className="rounded-sm bg-red-soft px-0.5 text-red decoration-red/60"
+              className="rounded-xs bg-red-soft px-0.5 text-red decoration-red/60"
             >
               {piece.text}
             </del>
@@ -76,7 +177,7 @@ function Diff({ before, after }: { before: string; after: string }) {
         return (
           <ins
             key={key}
-            className="rounded-sm bg-green-soft px-0.5 text-green no-underline"
+            className="rounded-xs bg-green-soft px-0.5 text-green no-underline"
           >
             {piece.text}
           </ins>
@@ -89,10 +190,10 @@ function Diff({ before, after }: { before: string; after: string }) {
 type Status = Decision | "pending" | "expired";
 
 const statusText: Record<Exclude<Status, "pending">, () => string> = {
-  accepted: () => t("Acceptée", "Accepted"),
-  refused: () => t("Refusée", "Refused"),
-  stale: () => t("Ne s'appliquait plus", "No longer applied"),
-  expired: () => t("Non décidée", "Not decided"),
+  accepted: () => t("ai.accepted"),
+  refused: () => t("ai.refused"),
+  stale: () => t("ai.noLongerApplied"),
+  expired: () => t("ai.notDecided"),
 };
 
 function ProposalRow({
@@ -106,78 +207,61 @@ function ProposalRow({
   onAccept: () => void;
   onReject: () => void;
 }) {
-  const { edit } = proposal;
-  const removing =
-    edit.op === "remove_bullet" || edit.op === "remove_paragraph";
   return (
-    <li className={cn("px-3 py-2.5", status !== "pending" && "opacity-70")}>
-      <div className="text-sm font-medium text-ink-2">{proposal.label}</div>
-      {removing && proposal.before ? (
-        <p className="mt-1 text-sm text-red line-through decoration-red/60">
-          {proposal.before}
-        </p>
-      ) : (
-        (proposal.before || proposal.after) && (
+    <li className="px-3 py-3">
+      <div className="text-xs font-medium text-ink-3">{proposal.label}</div>
+      {proposal.before || proposal.after ? (
+        <div className="mt-1.5 rounded-md bg-sunken/50 px-2.5 py-1.5">
           <Diff before={proposal.before} after={proposal.after} />
-        )
+        </div>
+      ) : null}
+      {proposal.edit.reason && (
+        <p className="mt-1.5 text-sm text-ink-2">{proposal.edit.reason}</p>
       )}
-      {edit.reason && <p className="mt-1 text-sm text-ink-3">{edit.reason}</p>}
       {proposal.unknown.length > 0 && (
-        <p className="mt-1.5 flex items-start gap-1.5 rounded-md bg-amber-soft px-2 py-1.5 text-sm text-ink">
+        <p className="mt-2 flex items-start gap-2 rounded-md border border-amber/25 bg-amber-soft/75 px-2.5 py-2 text-xs leading-relaxed text-ink">
           <Icon
             name="warning"
             size="sm"
             className="mt-0.5 shrink-0 text-amber"
           />
           <span>
-            {proposal.unknown.length > 1
-              ? t(
-                  `À vérifier : ${proposal.unknown.map((w) => `« ${w} »`).join(", ")} ne figurent nulle part dans votre profil.`,
-                  `Check: ${proposal.unknown.map((w) => `"${w}"`).join(", ")} appear nowhere in your profile.`,
-                )
-              : t(
-                  `À vérifier : « ${proposal.unknown[0]} » ne figure nulle part dans votre profil.`,
-                  `Check: "${proposal.unknown[0]}" appears nowhere in your profile.`,
-                )}
+            {tPlural("ai.unknownTerms", proposal.unknown.length, {
+              terms: proposal.unknown
+                .map((term) => t("ai.quotedTerm", { term }))
+                .join(", "),
+            })}
           </span>
         </p>
       )}
       {status === "pending" ? (
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2.5 flex items-center gap-2">
           <Button
             size="sm"
             variant="primary"
             icon="check"
             onClick={onAccept}
-            aria-label={t(
-              `Accepter : ${proposal.label}`,
-              `Accept: ${proposal.label}`,
-            )}
+            aria-label={t("ai.accept", { label: proposal.label })}
           >
-            {t("Accepter", "Accept")}
+            {t("common.accept")}
           </Button>
           <Button
             size="sm"
             variant="ghost"
             onClick={onReject}
-            aria-label={t(
-              `Refuser : ${proposal.label}`,
-              `Refuse: ${proposal.label}`,
-            )}
+            aria-label={t("ai.refuse", { label: proposal.label })}
           >
-            {t("Refuser", "Refuse")}
+            {t("ai.refuse2")}
           </Button>
         </div>
       ) : (
         <p
           className={cn(
-            "mt-1.5 text-sm",
+            "mt-2 inline-flex items-center gap-1 text-xs font-medium",
             status === "accepted" ? "text-green" : "text-ink-3",
           )}
         >
-          {status === "accepted" && (
-            <Icon name="check" size="sm" className="mr-1 inline" />
-          )}
+          {status === "accepted" && <Icon name="check" size="xs" />}
           {statusText[status]()}
         </p>
       )}
@@ -187,33 +271,45 @@ function ProposalRow({
 
 export function BatchCard({
   batch,
-  props,
+  pendingIds,
+  decisions,
+  onAccept,
+  onReject,
+  onAcceptAll,
+  documentTitle,
+  openDocHref,
 }: {
   batch: BatchRecord;
-  props: AssistantProps;
+  pendingIds: Set<string>;
+  decisions: Record<string, Decision>;
+  onAccept: (id: string) => void;
+  onReject: (id: string) => void;
+  onAcceptAll?: () => void;
+  documentTitle?: string;
+  openDocHref?: string;
 }) {
-  const pending = new Set(props.proposals.map((p) => p.id));
-  const waiting = batch.proposals.filter((p) => pending.has(p.id)).length;
+  const waiting = batch.proposals.filter((p) => pendingIds.has(p.id)).length;
   if (!batch.proposals.length && !batch.errors.length) return null;
   return (
-    <div className="rounded-lg border border-line bg-surface shadow-sm">
+    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
       {batch.proposals.length > 0 && (
-        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-          <span className="flex items-center gap-1.5 text-sm font-medium">
-            <Icon name="sparkles" size="sm" className="text-blue" />
-            {t(
-              `${batch.proposals.length} modification${batch.proposals.length > 1 ? "s" : ""} proposée${batch.proposals.length > 1 ? "s" : ""}`,
-              `${batch.proposals.length} proposed change${batch.proposals.length > 1 ? "s" : ""}`,
-            )}
+        <div className="flex items-center justify-between gap-2 border-b border-line bg-sunken/45 px-3 py-2">
+          <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-ink">
+            <Icon name="sparkles" size="sm" className="shrink-0 text-blue" />
+            <span className="truncate">
+              {documentTitle
+                ? `${documentTitle} · ${tPlural("ai.proposedChanges", batch.proposals.length)}`
+                : tPlural("ai.proposedChanges", batch.proposals.length)}
+            </span>
           </span>
-          {waiting > 1 && (
+          {waiting > 1 && onAcceptAll && (
             <Button
               size="sm"
               variant="ghost"
               icon="check"
-              onClick={props.onAcceptAll}
+              onClick={onAcceptAll}
             >
-              {t("Tout accepter", "Accept all")}
+              {t("ai.acceptAll")}
             </Button>
           )}
         </div>
@@ -224,22 +320,26 @@ export function BatchCard({
             key={p.id}
             proposal={p}
             status={
-              pending.has(p.id)
+              pendingIds.has(p.id)
                 ? "pending"
-                : (props.decisions[p.id] ?? batch.decisions[p.id] ?? "expired")
+                : (decisions[p.id] ?? batch.decisions[p.id] ?? "expired")
             }
-            onAccept={() => props.onAccept(p.id)}
-            onReject={() => props.onReject(p.id)}
+            onAccept={() => onAccept(p.id)}
+            onReject={() => onReject(p.id)}
           />
         ))}
       </ul>
+      {openDocHref && (
+        <div className="border-t border-line px-3 py-2">
+          <ButtonLink href={openDocHref} size="sm" variant="ghost" icon="pen">
+            {t("ai.openInEditor")}
+          </ButtonLink>
+        </div>
+      )}
       {batch.errors.length > 0 && (
         <details className="border-t border-line px-3 py-2 text-sm text-ink-3">
           <summary className="cursor-pointer">
-            {t(
-              `${batch.errors.length} proposition${batch.errors.length > 1 ? "s" : ""} inutilisable${batch.errors.length > 1 ? "s" : ""}`,
-              `${batch.errors.length} unusable proposal${batch.errors.length > 1 ? "s" : ""}`,
-            )}
+            {tPlural("ai.unusableProposals", batch.errors.length)}
           </summary>
           <ul className="mt-1 list-disc pl-4 font-mono text-xs break-all">
             {batch.errors.map((e) => (
@@ -263,6 +363,25 @@ function corpusFor(doc: Doc, application: Application | null) {
   );
 }
 
+/** Restore local-only placeholders inside proposed letter edits before diffing/applying. */
+function restoreEditPlaceholders(
+  rawEdits: unknown[],
+  doc: Doc,
+  application: Application | null,
+) {
+  if (doc.kind !== "letter") return rawEdits;
+  const store = getStore();
+  return rawEdits.map((item) => {
+    if (!item || typeof item !== "object") return item;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.text !== "string" || !obj.text.includes("{{")) return item;
+    return {
+      ...obj,
+      text: restorePlaceholders(obj.text, store, application, doc.lang),
+    };
+  });
+}
+
 /**
  * The assistant's changes (15 at most), checked against the document with
  * the pending proposals applied.
@@ -276,9 +395,10 @@ export function proposeBatch(
 ) {
   const store = getStore();
   const context = { profile: store.profile, settings: store.settings };
+  const cleaned = restoreEditPlaceholders(edits.slice(0, 15), doc, application);
   const { proposals, errors } = propose(
     preview(doc, pending, context),
-    edits.slice(0, 15),
+    cleaned,
     {
       ...context,
       corpus: corpusFor(doc, application),

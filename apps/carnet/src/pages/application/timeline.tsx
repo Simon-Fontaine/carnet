@@ -6,7 +6,7 @@ import { DateField, TimeField } from "~/components/date-field";
 import { Icon } from "~/components/icons";
 import { attempt, toast, undoToast } from "~/components/overlays";
 import { Button, Choices, dotTones, IconButton, Input } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, uiLang } from "~/i18n";
 import {
   addEvent,
   deleteEvent,
@@ -85,7 +85,7 @@ function EventForm({
       }}
     >
       <Choices
-        label={t("Type d'étape", "Type of step")}
+        label={t("application.typeOfStep")}
         value={draft.kind}
         onChange={(kind) =>
           set(isScheduled(kind) ? { kind } : { kind, time: "", place: "" })
@@ -113,8 +113,8 @@ function EventForm({
             <Input
               value={draft.place}
               onChange={(e) => set({ place: e.target.value })}
-              placeholder={t("Lieu ou visio", "Place or video call")}
-              aria-label={t("Lieu", "Place")}
+              placeholder={t("application.placeOrVideoCall")}
+              aria-label={t("common.place")}
               className="w-44"
             />
           </>
@@ -130,21 +130,17 @@ function EventForm({
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-ink-3">
           {nextStatus
-            ? t(
-                `Le statut passera à « ${statusInfo[nextStatus].label} ».`,
-                `The status will become "${statusInfo[nextStatus].label}".`,
-              )
+            ? t("application.theStatusWillBecome", {
+                label: statusInfo[nextStatus].label,
+              })
             : emptyNote
-              ? t(
-                  "Écrivez quelques mots pour cette note.",
-                  "Write a few words for this note.",
-                )
+              ? t("application.writeAFewWordsFor")
               : ""}
         </p>
         <div className="flex gap-2">
           {onCancel && (
             <Button variant="ghost" size="sm" onClick={onCancel}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
           )}
           <Button
@@ -184,7 +180,7 @@ function EventRow({
           <EventForm
             initial={event}
             isEditing
-            submitLabel={t("Enregistrer", "Save")}
+            submitLabel={t("common.save")}
             onCancel={() => setEditing(false)}
             onSubmit={(draft) => {
               updateEvent(application.id, event.id, draft);
@@ -210,7 +206,12 @@ function EventRow({
             <span className="tabular-nums" title={describe(event.date)}>
               {compact(event.date)}
               {event.time &&
-                t(` à ${event.time.replace(":", " h ")}`, ` at ${event.time}`)}
+                t("application.atTime", {
+                  time:
+                    uiLang() === "fr"
+                      ? event.time.replace(":", " h ")
+                      : event.time,
+                })}
             </span>
             {event.note && <span>· {info.label}</span>}
             {event.place && (
@@ -222,7 +223,7 @@ function EventRow({
             )}
             {upcoming && (
               <span className="font-medium text-accent">
-                · {t("à venir", "upcoming")}
+                · {t("application.upcoming")}
               </span>
             )}
           </div>
@@ -230,20 +231,19 @@ function EventRow({
         <div className="flex transition-opacity focus-within:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100">
           <IconButton
             icon="pen"
-            label={t("Modifier", "Edit")}
+            label={t("common.edit")}
             size="sm"
             onClick={() => setEditing(true)}
           />
           <IconButton
             icon="trash"
-            label={t("Supprimer", "Delete")}
+            label={t("common.delete")}
             size="sm"
             onClick={() =>
               attempt(() => {
                 const removed = deleteEvent(application.id, event.id);
-                undoToast(
-                  t(`« ${info.label} » supprimé`, `"${info.label}" deleted`),
-                  () => restoreEvent(application.id, removed),
+                undoToast(t("application.deleted", { label: info.label }), () =>
+                  restoreEvent(application.id, removed),
                 );
               })
             }
@@ -282,7 +282,7 @@ export function Timeline({
             <span className="absolute top-1.5 left-0 size-2.5 rounded-full bg-accent ring-4 ring-surface" />
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span className="font-medium">
-                {t("Candidature envoyée", "Application sent")}
+                {t("application.applicationSent")}
               </span>
               <span
                 className="text-sm text-ink-3 tabular-nums"
@@ -293,7 +293,7 @@ export function Timeline({
             </div>
             {application.channel && (
               <p className="mt-0.5 text-ink-2">
-                {t("Par", "Through")} {channelLabel(application.channel)}
+                {t("common.through")} {channelLabel(application.channel)}
               </p>
             )}
           </li>
@@ -301,13 +301,10 @@ export function Timeline({
           <li className="relative pb-5 pl-7">
             <span className="absolute top-1.5 left-0 size-2.5 rounded-full border-2 border-amber bg-surface ring-4 ring-surface" />
             <span className="font-medium">
-              {t("En préparation", "Being prepared")}
+              {t("application.beingPrepared")}
             </span>
             <p className="mt-0.5 text-ink-2">
-              {t(
-                "Préparez le CV et la lettre, puis marquez la candidature comme envoyée.",
-                "Prepare the CV and the letter, then mark the application as sent.",
-              )}
+              {t("application.prepareTheCvAndThe")}
             </p>
           </li>
         )}
@@ -328,17 +325,16 @@ export function Timeline({
               kind: "reply",
               note: "",
             }}
-            submitLabel={t("Ajouter", "Add")}
+            submitLabel={t("common.add")}
             onCancel={() => setComposerOpen(false)}
             onSubmit={(draft) => {
               const status = addEvent(application.id, draft);
               toast(
                 status
-                  ? t(
-                      `Ajouté au suivi · statut : ${statusInfo[status].label}`,
-                      `Added to the timeline · status: ${statusInfo[status].label}`,
-                    )
-                  : t("Ajouté au suivi", "Added to the timeline"),
+                  ? t("application.addedToTheTimelineStatus", {
+                      label: statusInfo[status].label,
+                    })
+                  : t("application.addedToTheTimeline"),
               );
               setKey((k) => k + 1);
               setComposerOpen(false);
@@ -352,10 +348,7 @@ export function Timeline({
           className="flex w-full items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-2.5 text-left text-ink-2 transition-colors hover:border-accent hover:bg-accent-soft/40 hover:text-ink"
         >
           <Icon name="plus" />
-          {t(
-            "Ajouter au suivi : une réponse, un entretien, une relance…",
-            "Add to the timeline: an answer, an interview, a follow-up…",
-          )}
+          {t("application.addToTheTimelineAn")}
         </button>
       )}
     </div>

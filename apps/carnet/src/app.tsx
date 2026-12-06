@@ -45,17 +45,17 @@ const routes: Route[] = [
   { path: "/about", title: () => "Carnet", render: () => <Landing /> },
   {
     path: "/welcome",
-    title: () => t("Bienvenue", "Welcome"),
+    title: () => t("app.welcome"),
     render: () => <Welcome />,
   },
   {
     path: "/privacy",
-    title: () => t("Confidentialité", "Privacy"),
+    title: () => t("nav.privacy"),
     render: () => <Privacy />,
   },
   {
     path: "/applications",
-    title: () => t("Candidatures", "Applications"),
+    title: () => t("nav.applications"),
     framed: true,
     app: true,
     render: () => <ApplicationsPage />,
@@ -69,35 +69,35 @@ const routes: Route[] = [
   },
   {
     path: "/activities",
-    title: () => t("Démarches", "Activities"),
+    title: () => t("nav.activities"),
     framed: true,
     app: true,
     render: () => <ActivitiesPage />,
   },
   {
     path: "/documents",
-    title: () => t("Documents", "Documents"),
+    title: () => t("nav.documents"),
     framed: true,
     app: true,
     render: () => <DocumentsPage />,
   },
   {
     path: "/profile",
-    title: () => t("Profil", "Profile"),
+    title: () => t("nav.profile"),
     framed: true,
     app: true,
     render: () => <ProfilePage />,
   },
   {
     path: "/report",
-    title: () => t("Relevé", "Record"),
+    title: () => t("nav.record"),
     framed: true,
     app: true,
     render: () => <ReportPage />,
   },
   {
     path: "/settings",
-    title: () => t("Réglages", "Settings"),
+    title: () => t("nav.settings"),
     framed: true,
     app: true,
     render: () => <SettingsPage />,
@@ -148,7 +148,7 @@ function resolve(pathname: string, started: boolean, demo: boolean) {
           route: null,
           node: <TodayPage />,
           framed: true,
-          title: t("Aujourd'hui", "Today"),
+          title: t("common.today"),
         }
       : { route: null, node: <Landing />, framed: false, title: "" };
   if (path === "/welcome" && started && !demo)
@@ -179,7 +179,7 @@ function resolve(pathname: string, started: boolean, demo: boolean) {
     route: null,
     node: <NotFound />,
     framed: started,
-    title: t("Page introuvable", "Page not found"),
+    title: t("app.pageNotFound"),
   };
 }
 

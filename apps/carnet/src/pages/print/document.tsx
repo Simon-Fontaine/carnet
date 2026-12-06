@@ -25,10 +25,13 @@ export default function PrintDocument({ id }: { id: string }) {
     doc.frozen?.profile ?? store.profile,
     application,
   );
+  const from = params.get("from");
   const back =
-    params.get("from") === "application" && application
-      ? `/applications/${application.id}`
-      : `/editor/${doc.id}`;
+    from === "documents"
+      ? "/documents"
+      : from === "application" && application
+        ? `/applications/${application.id}`
+        : `/editor/${doc.id}`;
 
   return (
     <PrintFrame
@@ -36,9 +39,11 @@ export default function PrintDocument({ id }: { id: string }) {
       fileName={fileName}
       back={back}
       backLabel={
-        back.startsWith("/editor")
-          ? t("Éditeur", "Editor")
-          : t("Candidature", "Application")
+        back === "/documents"
+          ? t("nav.documents")
+          : back.startsWith("/editor")
+            ? t("print.editor")
+            : t("common.application")
       }
     >
       <Pages version={JSON.stringify(cv ?? letter)}>

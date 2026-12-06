@@ -16,7 +16,7 @@ import {
   normalizeSections,
   SUMMARY,
 } from "@carnet/core/cv";
-import { docLabels } from "@carnet/core/labels";
+import { labelsFor } from "@carnet/core/labels";
 import {
   CvPaper,
   type EditableText,
@@ -28,7 +28,7 @@ import { Editable, editableClass, focusField } from "~/components/editable";
 import { Icon } from "~/components/icons";
 import { toast } from "~/components/overlays";
 import { Button, Spinner } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, tPlural } from "~/i18n";
 import { cvView, letterView } from "~/lib/docs";
 import { subjectFor } from "~/lib/letter";
 import { usePhone } from "~/lib/media";
@@ -48,7 +48,7 @@ import { ProposalControls, ReviewBar, useProposals } from "./proposals";
 import { type Focus, TextToolbar } from "./text-toolbar";
 import { useDocument } from "./use-document";
 
-const Assistant = lazy(() => import("~/ai/panel"));
+const Assistant = lazy(() => import("~/ai/assistant"));
 
 export interface ReusableParagraph {
   text: string;
@@ -68,12 +68,16 @@ function usePanel(key: string, readOnly: boolean) {
 
 export function Editor({ initial }: { initial: Doc }) {
   const store = useStore();
-  const readOnly = Boolean(initial.sentAt);
+  const storedDoc = store.documents.find((d) => d.id === initial.id);
+  const readOnly = Boolean(storedDoc?.sentAt ?? initial.sentAt);
   // On a phone the page is a preview: read and print, edit on a wider screen.
   const phone = usePhone();
+  // Lock Ctrl+Z while proposals are under review (wired via ref below).
+  const reviewingRef = useRef(false);
   const { doc, update, undo, redo, canUndo, canRedo, save } = useDocument(
     initial,
     readOnly,
+    reviewingRef,
   );
   const source = { profile: store.profile, settings: store.settings };
   const profile = doc.frozen?.profile ?? store.profile;
@@ -141,6 +145,7 @@ export function Editor({ initial }: { initial: Doc }) {
     announce.current = pagination.pages;
     update(() => next);
   });
+  reviewingRef.current = reviewing;
   const view =
     shown.kind === "cv" ? cvView(shown, store) : letterView(shown, store);
   const version = JSON.stringify(view);
@@ -150,18 +155,7 @@ export function Editor({ initial }: { initial: Doc }) {
     const before = announce.current;
     if (before === null || document.fonts.status !== "loaded") return;
     announce.current = null;
-    if (next.pages !== before)
-      toast(
-        next.pages === 1
-          ? t(
-              "Le document tient maintenant sur une page.",
-              "The document now fits on one page.",
-            )
-          : t(
-              `Le document fait maintenant ${next.pages} pages.`,
-              `The document now takes ${next.pages} pages.`,
-            ),
-      );
+    if (next.pages !== before) toast(tPlural("editor.fitsOnPages", next.pages));
   };
 
   const onText = (field: Field, value: string) => {
@@ -245,17 +239,14 @@ export function Editor({ initial }: { initial: Doc }) {
           lang,
           renderText,
           placeholders: {
-            headline: t("Titre", "Headline"),
-            newBullet: t(
-              "Nouveau point (ce CV seulement)",
-              "New point (this CV only)",
-            ),
-            recipient: t("Destinataire", "Recipient"),
-            placeDate: t("Lieu, date", "Place, date"),
-            subject: t("Objet de la lettre", "Subject of the letter"),
-            greeting: docLabels[lang].greeting,
-            paragraph: t("Écrivez ici…", "Write here…"),
-            closing: docLabels[lang].closing,
+            headline: t("editor.headline"),
+            newBullet: t("editor.newPointThisCvOnly"),
+            recipient: t("editor.recipient"),
+            placeDate: t("editor.placeDate"),
+            subject: t("editor.subjectOfTheLetter"),
+            greeting: labelsFor(lang).greeting,
+            paragraph: t("editor.writeHere"),
+            closing: labelsFor(lang).closing,
           },
           onBulletEnter: (block, bulletId, before, after) => {
             const [sid, entryId] = block.split(":");
@@ -292,13 +283,7 @@ export function Editor({ initial }: { initial: Doc }) {
             updateCv((d) =>
               cvEdit.removeBullet(d, profile, sid, entryId, bulletId),
             );
-            if (!isLocal(bulletId))
-              toast(
-                t(
-                  "Point retiré de ce CV (il reste dans le profil)",
-                  "Point removed from this CV (it stays in the profile)",
-                ),
-              );
+            if (!isLocal(bulletId)) toast(t("editor.pointRemovedFromThisCv"));
           },
           onParagraphEnter: (id, before, after) => {
             const nextId = newId();
@@ -343,7 +328,6 @@ export function Editor({ initial }: { initial: Doc }) {
             lang,
             updateCv,
             updateLetter,
-            undo,
             details: entryDetails,
             setDetails: setEntryDetails,
             onAdd: (sectionId) => setAdding({ open: true, sectionId }),
@@ -358,8 +342,8 @@ export function Editor({ initial }: { initial: Doc }) {
     if (next === lang) return;
     update((d) => {
       if (d.kind === "cv") return { ...d, lang: next };
-      const before = docLabels[d.lang];
-      const after = docLabels[next];
+      const before = labelsFor(d.lang);
+      const after = labelsFor(next);
       return {
         ...d,
         lang: next,
@@ -372,12 +356,7 @@ export function Editor({ initial }: { initial: Doc }) {
       };
     });
     if (doc.kind === "letter" && next !== lang)
-      toast(
-        t(
-          "Pensez à traduire vos paragraphes (l'assistant peut le faire)",
-          "Remember to translate your paragraphs (the assistant can)",
-        ),
-      );
+      toast(t("editor.rememberToTranslateYourParagraphs"));
   };
 
   // Paragraphs of every other letter, newest first, without duplicates.
@@ -406,13 +385,10 @@ export function Editor({ initial }: { initial: Doc }) {
           className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong bg-surface/70 px-4 py-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-accent hover:bg-surface hover:text-ink"
         >
           <Icon name="plus" size="sm" className="text-accent" />
-          {t("Ajouter une section ou un élément", "Add section or entry")}
+          {t("editor.addSectionOrEntry")}
           {hiddenCount > 0 && (
             <span className="rounded-full bg-sunken px-2 py-0.5 text-xs text-ink-3 tabular-nums">
-              {t(
-                `${hiddenCount} masqué${hiddenCount > 1 ? "s" : ""}`,
-                `${hiddenCount} hidden`,
-              )}
+              {tPlural("editor.hiddenCount", hiddenCount)}
             </span>
           )}
         </button>
@@ -431,7 +407,7 @@ export function Editor({ initial }: { initial: Doc }) {
               focusField(`p:${id}`, 0);
             }}
           >
-            {t("Ajouter un paragraphe", "Add a paragraph")}
+            {t("editor.addAParagraph")}
           </Button>
           <Button
             size="sm"
@@ -439,7 +415,7 @@ export function Editor({ initial }: { initial: Doc }) {
             icon="copy"
             onClick={() => setLeftOpen(true)}
           >
-            {t("Réutiliser un paragraphe", "Reuse a paragraph")}
+            {t("editor.reuseAParagraph")}
             {paragraphs.length > 0 && (
               <span className="text-xs text-ink-3 tabular-nums">
                 ({paragraphs.length})
@@ -468,10 +444,7 @@ export function Editor({ initial }: { initial: Doc }) {
 
       {phone && !readOnly && (
         <div className="border-b border-line bg-sunken px-4 py-2 text-center text-sm text-ink-2">
-          {t(
-            "Sur un téléphone, le document s'affiche tel qu'il s'imprime. Pour le modifier, utilisez un écran plus large.",
-            "On a phone, the document shows as it prints. To edit it, use a wider screen.",
-          )}
+          {t("editor.onAPhoneTheDocument")}
         </div>
       )}
 
@@ -487,7 +460,7 @@ export function Editor({ initial }: { initial: Doc }) {
 
       <div className="relative flex min-h-0 flex-1">
         {leftOpen && !readOnly && !phone && (
-          <aside className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-lg:fixed max-lg:inset-y-14 max-lg:left-0 max-lg:z-30 max-lg:w-[min(22rem,100vw)] max-lg:shadow-xl">
+          <aside className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-lg:fixed max-lg:top-14 max-lg:bottom-0 max-lg:left-0 max-lg:z-30 max-lg:w-[min(22rem,100vw)] max-lg:shadow-xl">
             {doc.kind === "cv" ? (
               <ContentDrawer
                 doc={doc}
@@ -572,7 +545,16 @@ export function Editor({ initial }: { initial: Doc }) {
         </Canvas>
 
         {assistantOpen && !readOnly && !phone && (
-          <aside className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:fixed max-lg:inset-y-14 max-lg:right-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-xl">
+          <aside
+            onKeyDown={(e) => {
+              if (
+                e.key === "Escape" &&
+                !e.currentTarget.querySelector(":popover-open")
+              )
+                setAssistantOpen(false);
+            }}
+            className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:fixed max-lg:top-14 max-lg:right-0 max-lg:bottom-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-xl"
+          >
             <Suspense
               fallback={
                 <div className="flex flex-1 items-center justify-center text-ink-3">
@@ -581,16 +563,18 @@ export function Editor({ initial }: { initial: Doc }) {
               }
             >
               <Assistant
-                doc={doc}
-                application={application}
-                pagination={pagination}
-                proposals={proposals}
-                decisions={decisions}
-                onProposals={setProposals}
-                onAccept={acceptOne}
-                onReject={rejectOne}
-                onAcceptAll={acceptAll}
-                onRejectAll={rejectAll}
+                editor={{
+                  doc,
+                  application,
+                  pagination,
+                  proposals,
+                  decisions,
+                  onProposals: setProposals,
+                  onAccept: acceptOne,
+                  onReject: rejectOne,
+                  onAcceptAll: acceptAll,
+                  onRejectAll: rejectAll,
+                }}
                 onClose={() => setAssistantOpen(false)}
               />
             </Suspense>

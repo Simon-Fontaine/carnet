@@ -98,14 +98,7 @@ export async function copyText(text: string, done: string) {
     toast(done);
     return true;
   } catch {
-    toastError(
-      new Error(
-        t(
-          "Le presse-papiers n'est pas accessible.",
-          "The clipboard isn't available.",
-        ),
-      ),
-    );
+    toastError(new Error(t("overlays.theClipboardIsntAvailable")));
     return false;
   }
 }
@@ -116,7 +109,7 @@ export async function copyText(text: string, done: string) {
  */
 export function undoToast(message: ReactNode, undo: () => unknown) {
   toast(message, {
-    action: { label: t("Annuler", "Undo"), run: () => attempt(undo) },
+    action: { label: t("common.undo"), run: () => attempt(undo) },
   });
 }
 
@@ -129,44 +122,120 @@ export function Toaster() {
     () => toasts,
     () => toasts,
   );
+  const ref = useRef<HTMLDivElement>(null);
+  // Put the toaster in the browser's top layer via `popover="manual"`, and
+  // promote it on each new toast so it always sits above open `<dialog>`s.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof el.showPopover !== "function") return;
+    if (items.length > 0) {
+      if (el.matches(":popover-open")) el.hidePopover();
+      el.showPopover();
+    } else if (el.matches(":popover-open")) {
+      el.hidePopover();
+    }
+  }, [items]);
+
   return (
     <div
+      ref={ref}
+      popover="manual"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 md:bottom-5 print:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-20 z-50 m-0 w-full overflow-visible border-0 bg-transparent p-0 px-4 md:bottom-5 print:hidden"
     >
-      {items.map((item) => (
-        <div
-          key={item.id}
-          className={cn(
-            "pointer-events-auto flex min-h-10 max-w-lg animate-toast items-center gap-3 rounded-lg py-2 pr-2 pl-4 text-base shadow-lg",
-            item.tone === "error" ? "bg-red text-accent-ink" : "bg-ink text-bg",
-          )}
-        >
-          {item.tone === "error" && <Icon name="warning" />}
-          <span className="py-0.5">{item.message}</span>
-          {item.action && (
+      <div className="flex flex-col items-center gap-2">
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className={cn(
+              "pointer-events-auto flex min-h-10 max-w-lg animate-toast items-center gap-3 rounded-lg py-2 pr-2 pl-4 text-base shadow-lg",
+              item.tone === "error"
+                ? "bg-red text-accent-ink"
+                : "bg-ink text-bg",
+            )}
+          >
+            {item.tone === "error" && <Icon name="warning" />}
+            <span className="py-0.5">{item.message}</span>
+            {item.action && (
+              <button
+                type="button"
+                className="rounded-xs px-2.5 py-1 font-semibold text-accent-line transition-colors"
+                onClick={() => {
+                  item.action?.run();
+                  dismiss(item.id);
+                }}
+              >
+                {item.action.label}
+              </button>
+            )}
             <button
               type="button"
-              className="rounded-xs px-2.5 py-1 font-semibold text-accent-line transition-colors"
-              onClick={() => {
-                item.action?.run();
-                dismiss(item.id);
-              }}
+              aria-label={t("common.close")}
+              className="rounded-xs p-1 opacity-60 transition-opacity hover:opacity-100"
+              onClick={() => dismiss(item.id)}
             >
-              {item.action.label}
+              <Icon name="x" size="sm" />
             </button>
-          )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Lightweight confirmation dialog for cascading or high-impact deletes. */
+export function ConfirmDialog({
+  open,
+  onClose,
+  title,
+  message,
+  confirmLabel,
+  danger,
+  onConfirm,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: ReactNode;
+  message: ReactNode;
+  confirmLabel: string;
+  danger?: boolean;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      width="sm"
+      footer={
+        <>
           <button
             type="button"
-            aria-label={t("Fermer", "Close")}
-            className="rounded-xs p-1 opacity-60 transition-opacity hover:opacity-100"
-            onClick={() => dismiss(item.id)}
+            onClick={onClose}
+            className="inline-flex h-8 items-center justify-center rounded-md px-3 text-base font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
           >
-            <Icon name="x" size="sm" />
+            {t("common.cancel")}
           </button>
-        </div>
-      ))}
-    </div>
+          <button
+            type="button"
+            onClick={() => {
+              onConfirm();
+              onClose();
+            }}
+            className={cn(
+              "inline-flex h-8 items-center justify-center rounded-md px-3.5 text-base font-medium text-accent-ink shadow-sm transition-colors",
+              danger
+                ? "bg-red hover:bg-red/90"
+                : "bg-accent hover:bg-accent-hover",
+            )}
+          >
+            {confirmLabel}
+          </button>
+        </>
+      }
+    >
+      <p className="text-ink-2">{message}</p>
+    </Dialog>
   );
 }
 
@@ -239,7 +308,7 @@ export function Dialog({
             </div>
             <button
               type="button"
-              aria-label={t("Fermer", "Close")}
+              aria-label={t("common.close")}
               onClick={onClose}
               className="-mt-1 -mr-2 rounded-md p-1.5 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
             >
@@ -442,6 +511,7 @@ export function Popover({
   button,
   children,
   align = "start",
+  side = "bottom",
   className,
 }: {
   /** Render the trigger; spread `props` on the <button>. */
@@ -451,6 +521,7 @@ export function Popover({
   }) => ReactNode;
   children: (close: () => void) => ReactNode;
   align?: "start" | "end";
+  side?: "bottom" | "top";
   className?: string;
 }) {
   const state = usePopover();
@@ -461,7 +532,7 @@ export function Popover({
       <Floating
         {...state}
         anchor={wrap}
-        placement={align === "end" ? "bottom-end" : "bottom-start"}
+        placement={`${side}-${align}`}
         className={cn(
           "min-w-48 rounded-lg border border-line bg-surface p-1 shadow-md",
           className,

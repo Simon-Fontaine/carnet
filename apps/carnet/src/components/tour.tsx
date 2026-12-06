@@ -27,6 +27,7 @@ import { t } from "~/i18n";
 import { consent } from "~/lib/consent";
 import { readPref, writePref } from "~/lib/prefs";
 import { useStore } from "~/lib/store";
+import { usePathname } from "~/router";
 import { Button } from "./ui";
 
 const PREF = "carnet-tour";
@@ -42,57 +43,33 @@ const stops: Stop[] = [
   {
     // On a phone, the profile is under "Plus".
     targets: ["/profile", "more"],
-    title: () => t("Votre profil", "Your profile"),
-    text: () =>
-      t(
-        "Tout ce qui est vrai sur vous, écrit une fois. Vos CV et vos lettres y puisent.",
-        "Everything true about you, written once. Your CVs and letters draw from it.",
-      ),
+    title: () => t("tour.yourProfile"),
+    text: () => t("tour.everythingTrueAboutYouWritten"),
   },
   {
     targets: ["/applications"],
-    title: () => t("Vos candidatures", "Your applications"),
-    text: () =>
-      t(
-        "Chaque candidature, son statut et ce qui s'est passé. Le bouton Nouvelle candidature en ajoute une.",
-        "Each application, its status and what happened. The New application button adds one.",
-      ),
+    title: () => t("tour.yourApplications"),
+    text: () => t("tour.eachApplicationItsStatusAnd"),
   },
   {
     targets: ["/documents"],
-    title: () => t("CV et lettres", "CVs and letters"),
-    text: () =>
-      t(
-        "Un CV ou une lettre par candidature, adapté depuis votre profil et prêt à imprimer en PDF.",
-        "A CV or a letter for each application, adapted from your profile and ready to print as a PDF.",
-      ),
+    title: () => t("tour.cvsAndLetters"),
+    text: () => t("tour.aCvOrALetter"),
   },
   {
     targets: ["/"],
-    title: () => t("Aujourd'hui", "Today"),
-    text: () =>
-      t(
-        "Ce qui approche, ce qu'il reste à faire et les relances à envoyer.",
-        "What's coming, what's left to do and the follow-ups to send.",
-      ),
+    title: () => t("common.today"),
+    text: () => t("tour.whatsComingWhatsLeftTo"),
   },
   {
     targets: ["assistant"],
-    title: () => t("L'assistant", "The assistant"),
-    text: () =>
-      t(
-        "Demandez-lui quoi faire ensuite, le point sur votre semaine ou une relance à envoyer. Il lit vos candidatures, sans rien modifier.",
-        "Ask it what to do next, how your week went or for a follow-up to send. It reads your applications and changes nothing.",
-      ),
+    title: () => t("tour.theAssistant"),
+    text: () => t("tour.askItWhatToDo"),
   },
   {
     targets: ["/settings", "more"],
-    title: () => t("Votre sauvegarde", "Your backup"),
-    text: () =>
-      t(
-        "Tout reste dans ce navigateur. Dans Réglages, gardez-en une copie, ici ou ailleurs.",
-        "Everything stays in this browser. In Settings, keep a copy of it, here or elsewhere.",
-      ),
+    title: () => t("tour.yourBackup"),
+    text: () => t("tour.everythingStaysInThisBrowser"),
   },
 ];
 
@@ -117,6 +94,13 @@ export function startTour() {
   go(0);
 }
 
+if (typeof window !== "undefined") {
+  window.addEventListener("carnet:reset-tour", () => {
+    started = false;
+    go(null);
+  });
+}
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -124,15 +108,23 @@ const subscribe = (listener: () => void) => {
 
 export function Tour() {
   const store = useStore();
-  // After the analytics question: never two cards at once.
+  const pathname = usePathname();
+  // After the analytics question: never two cards at once. Wait for Today
+  // ("/") so finishing /welcome → /profile isn't interrupted mid-typing.
   const decided = useChoice(consent) !== null;
   const stop = useSyncExternalStore(subscribe, () => current);
   useEffect(() => {
-    if (started || !store.startedAt || !decided || readPref(PREF) === "done")
+    if (
+      started ||
+      pathname !== "/" ||
+      !store.startedAt ||
+      !decided ||
+      readPref(PREF) === "done"
+    )
       return;
     started = true;
     go(0);
-  }, [store.startedAt, decided]);
+  }, [pathname, store.startedAt, decided]);
   return stop === null ? null : <Card key={stop} index={stop} />;
 }
 
@@ -231,11 +223,11 @@ function Card({ index }: { index: number }) {
             {index + 1} / {stops.length}
           </span>
           <Button size="sm" variant="ghost" onClick={end}>
-            {t("Passer", "Skip")}
+            {t("tour.skip")}
           </Button>
           {index > 0 && (
             <Button size="sm" variant="ghost" onClick={() => go(index - 1)}>
-              {t("Retour", "Back")}
+              {t("tour.back")}
             </Button>
           )}
           <Button
@@ -244,7 +236,7 @@ function Card({ index }: { index: number }) {
             data-next
             onClick={() => (last ? end() : go(index + 1))}
           >
-            {last ? t("Terminer", "Done") : t("Suivant", "Next")}
+            {last ? t("tour.done") : t("tour.next")}
           </Button>
         </div>
       </div>

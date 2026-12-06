@@ -6,7 +6,7 @@
 import { useRef, useState, useTransition } from "react";
 import { DateField } from "~/components/date-field";
 import { Icon } from "~/components/icons";
-import { Dialog, toast, toastError } from "~/components/overlays";
+import { Dialog, toastError, undoToast } from "~/components/overlays";
 import {
   Button,
   ChannelSelect,
@@ -14,10 +14,11 @@ import {
   Field,
   Select,
 } from "~/components/ui";
-import { t } from "~/i18n";
-import { markSent, uploadFile } from "~/lib/actions";
+import { t, tPlural } from "~/i18n";
+import { markSent, restoreSent } from "~/lib/actions";
 import { addDays, describe, today } from "~/lib/dates";
-import { getStore, useStore } from "~/lib/store";
+import { putBlob } from "~/lib/files";
+import { useStore } from "~/lib/store";
 import type { Application } from "~/lib/types";
 import type { Attachment, DocCard, Templates } from "./application-view";
 
@@ -50,7 +51,7 @@ function PdfPicker({
             className="text-ink-3 underline-offset-2 hover:underline"
             onClick={() => onChange(null)}
           >
-            {t("retirer", "remove")}
+            {t("application.remove")}
           </button>
         </>
       ) : (
@@ -60,10 +61,7 @@ function PdfPicker({
           className="flex items-center gap-1 text-ink-2 underline-offset-2 hover:text-ink hover:underline"
         >
           <Icon name="upload" size="sm" />
-          {t(
-            "Joindre le PDF envoyé (facultatif)",
-            "Attach the PDF you sent (optional)",
-          )}
+          {t("application.attachThePdfYouSent")}
         </button>
       )}
     </span>
@@ -100,6 +98,7 @@ export function SendDialog({
     [newest("cv"), newest("letter")].filter((id): id is string => Boolean(id)),
   );
   const [pdfs, setPdfs] = useState<Record<string, File | null>>({});
+  const [templatePdf, setTemplatePdf] = useState<File | null>(null);
   const [template, setTemplate] = useState(
     hasCv ? "" : (cvTemplates[0]?.id ?? ""),
   );
@@ -117,41 +116,55 @@ export function SendDialog({
   const submit = () =>
     start(async () => {
       try {
-        markSent(application.id, {
+        // Validate & store any attached PDFs BEFORE freezing/mutating the store.
+        const documentPdfs: Record<
+          string,
+          { sha: string; size: number; mime: string }
+        > = {};
+        let added = 0;
+        for (const id of selected) {
+          const file = pdfs[id];
+          if (!file) continue;
+          if (file.size === 0) throw new Error(t("common.emptyFile"));
+          const { sha, size } = await putBlob(file);
+          documentPdfs[id] = {
+            sha,
+            size,
+            mime: file.type || "application/pdf",
+          };
+          added++;
+        }
+        if (template && templatePdf) {
+          if (templatePdf.size === 0) throw new Error(t("common.emptyFile"));
+          const { sha, size } = await putBlob(templatePdf);
+          documentPdfs.template = {
+            sha,
+            size,
+            mime: templatePdf.type || "application/pdf",
+          };
+          added++;
+        }
+        const snapshot = markSent(application.id, {
           date,
           channel,
           documentIds: selected,
           cvTemplateId: template || undefined,
+          documentPdfs,
           attachments: library.filter((a) => attachments.includes(a.sha)),
           remindOn: remind ? remindOn : "",
         });
-        let added = 0;
-        for (const id of selected) {
-          const file = pdfs[id];
-          const record = getStore().files.find(
-            (f) =>
-              f.documentId === id &&
-              f.applicationId === application.id &&
-              !f.sha,
-          );
-          if (!file || !record) continue;
-          await uploadFile({ file, fillId: record.id });
-          added++;
-        }
         onClose();
         const frozen = selected.length + (template ? 1 : 0);
-        toast(
+        const frozenLabel = tPlural("application.sentFrozen", frozen);
+        undoToast(
           frozen === 0
-            ? t("Candidature envoyée", "Application sent")
+            ? t("application.applicationSent")
             : added
-              ? t(
-                  `Candidature envoyée · ${frozen} document${frozen > 1 ? "s" : ""} figé${frozen > 1 ? "s" : ""}, ${added} PDF gardé${added > 1 ? "s" : ""}`,
-                  `Application sent · ${frozen} document${frozen > 1 ? "s" : ""} frozen, ${added} PDF${added > 1 ? "s" : ""} kept`,
-                )
-              : t(
-                  `Candidature envoyée · ${frozen} document${frozen > 1 ? "s" : ""} figé${frozen > 1 ? "s" : ""}`,
-                  `Application sent · ${frozen} document${frozen > 1 ? "s" : ""} frozen`,
-                ),
+              ? tPlural("application.sentFrozenPdfs", added, {
+                  frozen: frozenLabel,
+                })
+              : frozenLabel,
+          () => restoreSent(snapshot),
         );
       } catch (error) {
         toastError(error);
@@ -165,39 +178,34 @@ export function SendDialog({
       onClose={onClose}
       title={
         alreadySent
-          ? t("Joindre des documents envoyés", "Add sent documents")
-          : t("Marquer comme envoyée", "Mark as sent")
+          ? t("application.addSentDocuments")
+          : t("application.markAsSent")
       }
-      description={t(
-        "Les documents cochés sont figés : ils s'imprimeront toujours à l'identique.",
-        "Ticked documents are frozen: they will always print the same.",
-      )}
+      description={t("application.tickedDocumentsAreFrozenThey")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            {t("Annuler", "Cancel")}
+            {t("common.cancel")}
           </Button>
           <Button variant="primary" icon="send" busy={pending} onClick={submit}>
-            {alreadySent
-              ? t("Enregistrer", "Save")
-              : t("Marquer comme envoyée", "Mark as sent")}
+            {alreadySent ? t("common.save") : t("application.markAsSent")}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={t("Envoyée le", "Sent on")}>
+          <Field label={t("common.sentOn")}>
             <DateField value={date} onChange={setDate} prefer="past" />
           </Field>
-          <Field label={t("Par", "Through")}>
+          <Field label={t("common.through")}>
             <ChannelSelect value={channel} onChange={setChannel} />
           </Field>
         </div>
 
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-ink-2">
-            {t("Pièces envoyées", "What was sent")}
+            {t("application.whatWasSent")}
           </legend>
           <div className="flex flex-col gap-2.5 rounded-lg border border-line p-3">
             {unsent.map((doc) => (
@@ -225,28 +233,39 @@ export function SendDialog({
               </div>
             ))}
             {!hasCv && (
-              <div className="flex flex-wrap items-center gap-3">
-                <Checkbox
-                  checked={Boolean(template)}
-                  onChange={(on) =>
-                    setTemplate(on ? (cvTemplates[0]?.id ?? "") : "")
-                  }
-                  label="CV"
-                  disabled={cvTemplates.length === 0}
-                />
+              <div className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Checkbox
+                    checked={Boolean(template)}
+                    onChange={(on) =>
+                      setTemplate(on ? (cvTemplates[0]?.id ?? "") : "")
+                    }
+                    label="CV"
+                    disabled={cvTemplates.length === 0}
+                  />
+                  {cvTemplates.length === 0 ? (
+                    <span className="text-sm text-ink-3">
+                      {t("application.noCvTemplateYet")}
+                    </span>
+                  ) : (
+                    template && (
+                      <Select
+                        aria-label={t("application.whichCv")}
+                        value={template}
+                        onChange={(e) => setTemplate(e.target.value)}
+                        className="min-w-0 flex-1"
+                      >
+                        {cvTemplates.map((cv) => (
+                          <option key={cv.id} value={cv.id}>
+                            {cv.title} ({cv.lang.toUpperCase()})
+                          </option>
+                        ))}
+                      </Select>
+                    )
+                  )}
+                </div>
                 {template && (
-                  <Select
-                    aria-label={t("Quel CV ?", "Which CV?")}
-                    value={template}
-                    onChange={(e) => setTemplate(e.target.value)}
-                    className="min-w-0 flex-1"
-                  >
-                    {cvTemplates.map((cv) => (
-                      <option key={cv.id} value={cv.id}>
-                        {cv.title} ({cv.lang.toUpperCase()})
-                      </option>
-                    ))}
-                  </Select>
+                  <PdfPicker file={templatePdf} onChange={setTemplatePdf} />
                 )}
               </div>
             )}
@@ -262,16 +281,13 @@ export function SendDialog({
             ))}
             {unsent.length === 0 && hasCv && library.length === 0 && (
               <p className="text-ink-3">
-                {t("Aucun document à figer.", "No document to freeze.")}
+                {t("application.noDocumentToFreeze")}
               </p>
             )}
           </div>
           {!hasCv && template && (
             <p className="mt-1.5 text-sm text-ink-3">
-              {t(
-                "Une copie de ce CV est créée pour cette candidature, puis figée.",
-                "A copy of this CV is made for this application, then frozen.",
-              )}
+              {t("application.aCopyOfThisCv")}
             </p>
           )}
         </fieldset>
@@ -281,7 +297,7 @@ export function SendDialog({
           onChange={setRemind}
           label={
             <>
-              {t("Me rappeler de relancer le", "Remind me to follow up on")}{" "}
+              {t("application.remindMeToFollowUp")}{" "}
               <strong className="font-medium">
                 {describe(remindOn, false)}
               </strong>

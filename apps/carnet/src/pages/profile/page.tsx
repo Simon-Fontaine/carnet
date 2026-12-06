@@ -8,16 +8,18 @@ import { ascii } from "@carnet/core/names";
 import {
   type Link,
   type Profile,
-  type ProfileText,
   parseProfile,
+  profileLanguages,
   publicProfile,
 } from "@carnet/core/profile";
-import { tr } from "@carnet/core/text";
+import { docLangs, isLang, type Lang, tr } from "@carnet/core/text";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Icon } from "~/components/icons";
+import { displayLang } from "~/components/lang-select";
 import {
   attempt,
   MenuItem,
+  MenuSeparator,
   Popover,
   toast,
   undoToast,
@@ -28,11 +30,12 @@ import {
   Button,
   Card,
   IconButton,
+  Input,
   PageHeader,
-  Segmented,
+  Select,
 } from "~/components/ui";
-import { t, uiLang } from "~/i18n";
-import { createCv, saveProfile } from "~/lib/actions";
+import { t, tPlural, uiLang, useUiLang } from "~/i18n";
+import { createCv, editProfile, saveProfile } from "~/lib/actions";
 import { downloadBlob } from "~/lib/files";
 import { readPref, writePref } from "~/lib/prefs";
 import { getStore, useStore } from "~/lib/store";
@@ -63,81 +66,137 @@ import {
   untranslated,
 } from "./sections";
 
-/** Problems that would stop the profile from being exported or restored. */
-function issuesOf(profile: Profile): string[] {
-  // The name may stay empty while the profile is being written.
-  const result = parseProfile(
-    { ...profile, name: profile.name || "?" },
-    uiLang(),
-  );
-  return result.ok ? [] : result.issues;
-}
-
 let warnedAt = 0;
 const update: Update = (change) => {
-  const next = structuredClone(getStore().profile);
-  change(next);
-  const issues = issuesOf(next);
-  if (issues.length) {
-    if (Date.now() - warnedAt > 4000) {
-      warnedAt = Date.now();
-      toast(`${t("Pas enregistré :", "Not saved:")} ${issues[0]}`, {
-        tone: "error",
-      });
-    }
-    return;
+  const res = editProfile(change);
+  if (!res.ok && Date.now() - warnedAt > 4000) {
+    warnedAt = Date.now();
+    toast(`${t("profile.notSaved")} ${res.issue}`, {
+      tone: "error",
+    });
   }
-  saveProfile(next);
 };
 
 const WRITING_KEY = "carnet-profile-writing";
 
-/** Both languages when any text has both; otherwise the one most used. */
-function guessWriting(profile: Profile): Writing {
-  let fr = 0;
-  let en = 0;
-  let both = false;
-  const visit = (text: ProfileText | undefined) => {
-    if (!text || typeof text === "string") return;
-    if (text.fr && text.en) both = true;
-    else if (text.fr) fr++;
-    else if (text.en) en++;
+function useWriting(profile: Profile) {
+  const languages = profileLanguages(profile, uiLang());
+  const [shown, setShown] = useState<[Lang] | [Lang, Lang]>(() => {
+    const saved = readPref(WRITING_KEY);
+    if (saved) {
+      const parts = saved.split(",").filter((l) => languages.includes(l));
+      if (parts.length === 2 && parts[0] !== parts[1])
+        return [parts[0], parts[1]];
+      if (parts.length === 1) return [parts[0]];
+    }
+    return languages.length === 2
+      ? [languages[0], languages[1]]
+      : [languages[0]];
+  });
+
+  // Keep visible languages valid if the profile's language list changes.
+  const valid: [Lang] | [Lang, Lang] = (() => {
+    const kept = shown.filter((l) => languages.includes(l));
+    if (kept.length === 2 && kept[0] !== kept[1]) return [kept[0], kept[1]];
+    if (kept.length === 1) return [kept[0]];
+    return [languages[0]];
+  })();
+
+  const choose = (next: [Lang] | [Lang, Lang]) => {
+    setShown(next);
+    writePref(WRITING_KEY, next.join(","));
   };
-  visit(profile.headline);
-  visit(profile.summary);
-  for (const section of profile.sections) {
-    visit(section.title);
-    if (section.kind === "text") visit(section.text);
-    if (section.kind === "skills")
-      for (const group of section.groups) {
-        visit(group.name);
-        group.items.forEach(visit);
-      }
-    if (section.kind === "entries")
-      for (const entry of section.entries) {
-        visit(entry.title);
-        visit(entry.subtitle);
-        visit(entry.summary);
-        for (const h of entry.highlights ?? []) visit(h.text);
-      }
-  }
-  if (both) return "both";
-  if (fr || en) return en > fr ? "en" : "fr";
-  return uiLang();
+
+  const writing: Writing = { languages, shown: valid };
+  return { writing, choose };
 }
 
-function useWriting(profile: Profile) {
-  const [writing, setWriting] = useState<Writing>(() => {
-    const saved = readPref(WRITING_KEY);
-    return saved === "fr" || saved === "en" || saved === "both"
-      ? saved
-      : guessWriting(profile);
-  });
-  const choose = (next: Writing) => {
-    setWriting(next);
-    writePref(WRITING_KEY, next);
-  };
-  return [writing, choose] as const;
+/** Add a new language to the profile (built-in FR/EN/NL/DE or any BCP-47 code). */
+function AddLanguageMenu({
+  existing,
+  onAdd,
+}: {
+  existing: readonly Lang[];
+  onAdd: (lang: Lang) => void;
+}) {
+  const ui = useUiLang();
+  const [custom, setCustom] = useState("");
+  const [customOpen, setCustomOpen] = useState(false);
+  const candidates = docLangs.filter((l) => !existing.includes(l));
+  const normalized = custom.trim().toLowerCase().replace(/_/, "-");
+  const formatted = normalized.includes("-")
+    ? `${normalized.split("-")[0]}-${normalized.split("-")[1].toUpperCase()}`
+    : normalized;
+  const customValid = isLang(formatted) && !existing.includes(formatted);
+
+  return (
+    <Popover
+      align="start"
+      button={(props) => (
+        <Button size="sm" variant="ghost" icon="plus" {...props}>
+          {t("preset.languages.add")}
+        </Button>
+      )}
+    >
+      {(close) => (
+        <div className="min-w-44">
+          {candidates.map((code) => (
+            <MenuItem
+              key={code}
+              onSelect={() => {
+                close();
+                setCustomOpen(false);
+                onAdd(code);
+              }}
+            >
+              <span className="flex items-center gap-2">
+                <span className="w-7 text-xs font-semibold text-ink-3 uppercase">
+                  {code}
+                </span>
+                <span>{displayLang(code, ui)}</span>
+              </span>
+            </MenuItem>
+          ))}
+          {candidates.length > 0 && <MenuSeparator />}
+          {customOpen ? (
+            <form
+              className="flex items-center gap-1.5 px-2 py-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!customValid) return;
+                onAdd(formatted);
+                setCustom("");
+                setCustomOpen(false);
+                close();
+              }}
+            >
+              <Input
+                autoFocus
+                value={custom}
+                onChange={(e) => setCustom(e.target.value)}
+                placeholder="es, it, pt…"
+                aria-label={t("profile.languageCodeIso")}
+                className="h-7 w-24 text-sm"
+                maxLength={8}
+              />
+              <Button
+                size="sm"
+                variant="primary"
+                type="submit"
+                disabled={!customValid}
+              >
+                OK
+              </Button>
+            </form>
+          ) : (
+            <MenuItem icon="plus" onSelect={() => setCustomOpen(true)}>
+              {t("profile.otherLanguage")}
+            </MenuItem>
+          )}
+        </div>
+      )}
+    </Popover>
+  );
 }
 
 function exportProfile(profile: Profile, forWebsite: boolean) {
@@ -148,11 +207,8 @@ function exportProfile(profile: Profile, forWebsite: boolean) {
   if (!result.ok) {
     toast(
       profile.name.trim()
-        ? `${t("Export impossible :", "Can't export:")} ${result.issues[0]}`
-        : t(
-            "Ajoutez d'abord votre nom : un profil exporté en a besoin.",
-            "Add your name first: an exported profile needs one.",
-          ),
+        ? `${t("profile.cantExport")} ${result.issues[0]}`
+        : t("profile.addYourNameFirstAn"),
       { tone: "error" },
     );
     return;
@@ -163,7 +219,7 @@ function exportProfile(profile: Profile, forWebsite: boolean) {
   };
   const name = forWebsite
     ? "profile.json"
-    : `${ascii(profile.name) || "Profil"}_${t("Profil", "Profile")}.json`;
+    : `${ascii(profile.name) || "Profil"}_${t("nav.profile")}.json`;
   downloadBlob(
     new Blob([`${JSON.stringify(body, null, 2)}\n`], {
       type: "application/json",
@@ -178,7 +234,7 @@ function ExportMenu({ profile }: { profile: Profile }) {
       align="end"
       button={(props) => (
         <Button icon="download" {...props}>
-          {t("Exporter", "Export")}
+          {t("profile.export")}
         </Button>
       )}
     >
@@ -186,29 +242,23 @@ function ExportMenu({ profile }: { profile: Profile }) {
         <>
           <MenuItem
             icon="globe"
-            hint={t(
-              "profile.json, sans votre téléphone : pour votre site web",
-              "profile.json, without your phone: for your website",
-            )}
+            hint={t("profile.profileJsonWithoutYourPhone")}
             onSelect={() => {
               close();
               exportProfile(profile, true);
             }}
           >
-            {t("Pour un site web", "For a website")}
+            {t("profile.forAWebsite")}
           </MenuItem>
           <MenuItem
             icon="lock"
-            hint={t(
-              "Avec le téléphone : pour vous seul",
-              "With your phone: for you only",
-            )}
+            hint={t("profile.withYourPhoneForYou")}
             onSelect={() => {
               close();
               exportProfile(profile, false);
             }}
           >
-            {t("Profil complet", "Full profile")}
+            {t("profile.fullProfile")}
           </MenuItem>
         </>
       )}
@@ -262,10 +312,12 @@ function LinkRow({ link, index }: { link: Link; index: number }) {
     update((p) => {
       p.contact.links = (p.contact.links ?? []).filter((_, i) => i !== index);
     });
-    undoToast(t("Lien supprimé", "Link deleted"), () =>
+    undoToast(t("profile.linkDeleted"), () =>
       update((p) => {
         const links = p.contact.links ?? [];
-        links.splice(index, 0, link);
+        if (links.some((l) => l.url === link.url && l.label === link.label))
+          return;
+        links.splice(Math.min(index, links.length), 0, link);
         p.contact.links = links;
       }),
     );
@@ -277,10 +329,7 @@ function LinkRow({ link, index }: { link: Link; index: number }) {
           <input
             value={label}
             maxLength={60}
-            aria-label={t(
-              `Texte du lien ${index + 1}`,
-              `Link ${index + 1} text`,
-            )}
+            aria-label={t("profile.linkText", { value: index + 1 })}
             onChange={(e) => setLabel(e.target.value)}
             onBlur={commitLabel}
             className={box}
@@ -289,10 +338,7 @@ function LinkRow({ link, index }: { link: Link; index: number }) {
             type="text"
             inputMode="url"
             value={url}
-            aria-label={t(
-              `Adresse du lien ${index + 1}`,
-              `Link ${index + 1} address`,
-            )}
+            aria-label={t("profile.linkAddress", { value: index + 1 })}
             aria-invalid={error || undefined}
             onChange={(e) => setUrl(e.target.value)}
             onBlur={commitUrl}
@@ -302,20 +348,12 @@ function LinkRow({ link, index }: { link: Link; index: number }) {
         <IconButton
           icon="trash"
           size="sm"
-          label={t(
-            `Supprimer le lien ${link.label}`,
-            `Delete the link ${link.label}`,
-          )}
+          label={t("profile.deleteTheLink", { label: link.label })}
           onClick={remove}
         />
       </div>
       {error && (
-        <p className="text-sm text-red">
-          {t(
-            "Une adresse web, comme https://exemple.be : pas encore enregistrée.",
-            "A web address, like https://example.com: not saved yet.",
-          )}
-        </p>
+        <p className="text-sm text-red">{t("profile.aWebAddressLikeHttps")}</p>
       )}
     </div>
   );
@@ -340,12 +378,9 @@ function LinksField({ links }: { links: Link[] }) {
     <div>
       <FieldLabel
         htmlFor="new-link"
-        hint={t(
-          "LinkedIn, portfolio… Le texte est ce que montre le CV.",
-          "LinkedIn, portfolio… The text is what the CV shows.",
-        )}
+        hint={t("profile.linkedinPortfolioTheTextIs")}
       >
-        {t("Liens", "Links")}
+        {t("profile.links")}
       </FieldLabel>
       <div className="flex flex-col gap-2">
         {links.map((link, index) => (
@@ -375,16 +410,13 @@ function LinksField({ links }: { links: Link[] }) {
               className={`${box} ${error ? "border-red" : ""}`}
             />
             <Button type="submit" size="sm" icon="plus" disabled={!url.trim()}>
-              {t("Ajouter", "Add")}
+              {t("common.add")}
             </Button>
           </form>
         )}
         {error && (
           <p className="text-sm text-red">
-            {t(
-              "Une adresse web, comme https://exemple.be.",
-              "A web address, like https://example.com.",
-            )}
+            {t("profile.aWebAddressLikeHttps2")}
           </p>
         )}
       </div>
@@ -399,12 +431,43 @@ function jump(id: string) {
 }
 
 export default function ProfilePage() {
+  const ui = useUiLang();
   const store = useStore();
   const profile = store.profile;
-  const [writing, setWriting] = useWriting(profile);
+  const { writing, choose: setShown } = useWriting(profile);
   const [open, setOpen] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+
+  const addLanguage = (code: Lang) => {
+    const next = [...new Set([...writing.languages, code])];
+    update((p) => {
+      p.languages = next;
+    });
+    setShown([writing.shown[0], code]);
+  };
+
+  const removeLanguage = (code: Lang) => {
+    if (writing.languages.length <= 1) return;
+    const before = [...writing.languages];
+    const next = before.filter((l) => l !== code);
+    update((p) => {
+      p.languages = next;
+    });
+    const remaining = writing.shown.filter((l) => l !== code);
+    setShown(
+      remaining.length === 2
+        ? [remaining[0], remaining[1]]
+        : [remaining[0] ?? next[0]],
+    );
+    undoToast(
+      t("profile.removedFromProfileLanguages", { code: displayLang(code, ui) }),
+      () =>
+        update((p) => {
+          p.languages = before;
+        }),
+    );
+  };
   const hasCv = store.documents.some((d) => d.kind === "cv");
   // Something to export beyond a name: an entry, a skill group or a text.
   const hasContent = profile.sections.some((s) =>
@@ -412,7 +475,7 @@ export default function ProfilePage() {
       ? s.entries.length > 0
       : s.kind === "skills"
         ? s.groups.length > 0
-        : tr(s.text, "fr").trim() !== "",
+        : tr(s.text, writing.shown[0], writing.languages).trim() !== "",
   );
   const shown = shownIn(writing);
   const state: SectionState = { update, open, setOpen, fresh, setFresh };
@@ -426,17 +489,12 @@ export default function ProfilePage() {
     const before = getStore().profile;
     saveProfile({ ...next, photo: before.photo });
     setImporting(false);
-    undoToast(
-      t(
-        "Profil remplacé par celui de votre CV : relisez-le.",
-        "Profile replaced by your CV's: read it through.",
-      ),
-      () => saveProfile(before),
-    );
+    undoToast(t("profile.profileReplacedByYourCvs"), () => saveProfile(before));
   };
 
-  // Side by side: what is left to translate, and the way from one to the next.
-  const missing = writing === "both" ? untranslated(profile) : null;
+  // Multi-language: what is left to translate across the shown languages.
+  const missing =
+    writing.languages.length > 1 ? untranslated(profile, writing.shown) : null;
   const [visited, setVisited] = useState(0);
   const nextMissing = () => {
     const places = missing?.places ?? [];
@@ -457,11 +515,11 @@ export default function ProfilePage() {
   };
 
   const parts: [string, string][] = [
-    ["identity", t("Identité", "Identity")],
-    ["contact", t("Coordonnées", "Contact details")],
+    ["identity", t("profile.identity")],
+    ["contact", t("profile.contactDetails")],
     ...profile.sections.map((s): [string, string] => [
       `s-${s.id}`,
-      shown(s.title) || t("Sans titre", "Untitled"),
+      shown(s.title) || t("common.untitled"),
     ]),
   ];
 
@@ -469,11 +527,8 @@ export default function ProfilePage() {
     <Page>
       <WritingContext value={writing}>
         <PageHeader
-          title={t("Profil", "Profile")}
-          description={t(
-            "La base de tous vos CV : chacun choisit ce qu'il montre et peut reformuler sans changer le profil.",
-            "The basis of all your CVs: each one picks what it shows and can reword without changing the profile.",
-          )}
+          title={t("nav.profile")}
+          description={t("profile.theBasisOfAllYour")}
           actions={
             <>
               {!hasCv && (
@@ -484,14 +539,17 @@ export default function ProfilePage() {
                     attempt(() =>
                       navigate(
                         `/editor/${createCv({
-                          lang: writing === "both" ? uiLang() : writing,
-                          title: t("CV principal", "Main CV"),
+                          lang:
+                            writing.shown.length === 1
+                              ? writing.shown[0]
+                              : uiLang(),
+                          title: t("profile.mainCv"),
                         })}`,
                       ),
                     )
                   }
                 >
-                  {t("Créer un CV", "Create a CV")}
+                  {t("profile.createACv")}
                 </Button>
               )}
               <RestoreButton
@@ -502,7 +560,7 @@ export default function ProfilePage() {
                     align="end"
                     button={(props) => (
                       <Button icon="upload" busy={reading} {...props}>
-                        {t("Importer", "Import")}
+                        {t("common.import")}
                       </Button>
                     )}
                   >
@@ -510,32 +568,23 @@ export default function ProfilePage() {
                       <>
                         <MenuItem
                           icon="sparkles"
-                          hint={t(
-                            "Collez son texte : une IA le range dans votre profil, sans rien inventer",
-                            "Paste its text: an AI files it into your profile, without making anything up",
-                          )}
+                          hint={t("profile.pasteItsTextAnAi")}
                           onSelect={() => {
                             close();
                             setImporting(true);
                           }}
                         >
-                          {t("Depuis un CV existant", "From an existing CV")}
+                          {t("profile.fromAnExistingCv")}
                         </MenuItem>
                         <MenuItem
                           icon="upload"
-                          hint={t(
-                            "Un fichier .json exporté de Carnet",
-                            "A .json file exported from Carnet",
-                          )}
+                          hint={t("profile.aJsonFileExportedFrom")}
                           onSelect={() => {
                             close();
                             chooseFile();
                           }}
                         >
-                          {t(
-                            "Depuis un fichier de profil",
-                            "From a profile file",
-                          )}
+                          {t("profile.fromAProfileFile")}
                         </MenuItem>
                       </>
                     )}
@@ -547,9 +596,26 @@ export default function ProfilePage() {
           }
         />
 
+        <div className="mb-4 lg:hidden">
+          <Select
+            aria-label={t("profile.jumpToASection")}
+            value=""
+            onChange={(e) => {
+              if (e.target.value) jump(e.target.value);
+            }}
+          >
+            <option value="">{t("profile.jumpToASection2")}</option>
+            {parts.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </div>
+
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[12rem_minmax(0,1fr)]">
           <nav
-            aria-label={t("Parties du profil", "Profile parts")}
+            aria-label={t("profile.profileParts")}
             className="hidden lg:block"
           >
             <div className="sticky top-6 flex flex-col gap-0.5">
@@ -571,40 +637,107 @@ export default function ProfilePage() {
 
           <div className="flex min-w-0 flex-col gap-10">
             <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface px-4 py-3 shadow-sm">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+              <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className="text-sm font-medium text-ink-2"
+                  className="mr-1 text-sm font-medium text-ink-2"
                   aria-hidden="true"
                 >
-                  {t("Langue du profil", "Profile language")}
+                  {writing.languages.length > 1
+                    ? t("profile.profileLanguages")
+                    : t("profile.profileLanguage")}
                 </span>
-                <Segmented<Writing>
-                  size="sm"
-                  label={t("Langue du profil", "Profile language")}
-                  value={writing}
-                  onChange={setWriting}
-                  options={[
-                    { value: "fr", label: "Français", lang: "fr" },
-                    { value: "en", label: "English", lang: "en" },
-                    { value: "both", label: t("Les deux", "Both") },
-                  ]}
-                />
+                <fieldset
+                  aria-label={t("profile.profileLanguages")}
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {writing.languages.map((code) => {
+                    const active =
+                      writing.shown.length === 1 && writing.shown[0] === code;
+                    return (
+                      <span
+                        key={code}
+                        className="inline-flex items-center rounded-md border border-line bg-bg"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setShown([code])}
+                          className={
+                            active
+                              ? "h-7 rounded-l-md bg-accent-soft px-2.5 text-sm font-medium text-accent"
+                              : "h-7 rounded-l-md px-2.5 text-sm text-ink-2 hover:bg-hover hover:text-ink"
+                          }
+                        >
+                          {displayLang(code, ui)}
+                        </button>
+                        {writing.languages.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label={t("profile.remove", {
+                              code: displayLang(code, ui),
+                            })}
+                            onClick={() => removeLanguage(code)}
+                            className="flex h-7 w-6 items-center justify-center rounded-r-md text-ink-3 hover:bg-hover hover:text-ink"
+                          >
+                            <Icon name="x" size="xs" />
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
+                  {writing.languages.length === 2 && (
+                    <Button
+                      size="sm"
+                      variant={
+                        writing.shown.length === 2 ? "secondary" : "ghost"
+                      }
+                      aria-pressed={writing.shown.length === 2}
+                      className={
+                        writing.shown.length === 2
+                          ? "border-accent bg-accent-soft text-accent"
+                          : undefined
+                      }
+                      onClick={() =>
+                        setShown([writing.languages[0], writing.languages[1]])
+                      }
+                    >
+                      {t("profile.sideBySide")}
+                    </Button>
+                  )}
+                  {writing.languages.length > 2 && (
+                    <Select
+                      aria-label={t("profile.compareSideBySideWith")}
+                      value={writing.shown[1] ?? ""}
+                      onChange={(e) => {
+                        const target = e.target.value;
+                        setShown(
+                          target
+                            ? [writing.shown[0], target]
+                            : [writing.shown[0]],
+                        );
+                      }}
+                      className="h-7 w-auto text-sm"
+                    >
+                      <option value="">{t("profile.compareWith")}</option>
+                      {writing.languages
+                        .filter((l) => l !== writing.shown[0])
+                        .map((code) => (
+                          <option key={code} value={code}>
+                            {displayLang(code, ui)}
+                          </option>
+                        ))}
+                    </Select>
+                  )}
+                  <AddLanguageMenu
+                    existing={writing.languages}
+                    onAdd={addLanguage}
+                  />
+                </fieldset>
               </div>
               <p className="text-sm text-ink-3">
-                {writing === "both"
-                  ? t(
-                      "Chaque CV prend les textes de sa langue, et ceux de l'autre où il manque une traduction.",
-                      "Each CV takes the texts in its language, and the other language's where a translation is missing.",
-                    )
-                  : writing === "fr"
-                    ? t(
-                        "Un CV en anglais reprend ces textes en français : traduisez-les dans le CV, ou ici avec « Les deux ».",
-                        'An English CV reuses these French texts: translate them in the CV, or here with "Both".',
-                      )
-                    : t(
-                        "Un CV en français reprend ces textes en anglais : traduisez-les dans le CV, ou ici avec « Les deux ».",
-                        'A French CV reuses these English texts: translate them in the CV, or here with "Both".',
-                      )}
+                {writing.languages.length > 1
+                  ? t("profile.eachCvTakesTextsIn")
+                  : t("profile.aCvInAnotherLanguage")}
               </p>
               {missing &&
                 (missing.count ? (
@@ -614,12 +747,7 @@ export default function ProfilePage() {
                         aria-hidden="true"
                         className="size-2 rounded-full bg-amber"
                       />
-                      {missing.count > 1
-                        ? t(
-                            `${missing.count} textes à traduire`,
-                            `${missing.count} texts to translate`,
-                          )
-                        : t("1 texte à traduire", "1 text to translate")}
+                      {tPlural("profile.untranslatedCount", missing.count)}
                     </span>
                     <Button
                       size="sm"
@@ -627,24 +755,21 @@ export default function ProfilePage() {
                       icon="arrowRight"
                       onClick={nextMissing}
                     >
-                      {t("Aller au suivant", "Go to the next one")}
+                      {t("profile.goToTheNextOne")}
                     </Button>
                   </div>
                 ) : (
                   <p className="flex items-center gap-1.5 text-sm font-medium text-green">
                     <Icon name="check" size="sm" />
-                    {t("Tout est traduit.", "Everything is translated.")}
+                    {t("profile.everythingIsTranslated")}
                   </p>
                 ))}
             </div>
 
             <Card
               id="identity"
-              title={t("Identité", "Identity")}
-              description={t(
-                "En haut de chaque CV.",
-                "At the top of every CV.",
-              )}
+              title={t("profile.identity")}
+              description={t("profile.atTheTopOfEvery")}
             >
               <div className="flex flex-col gap-4">
                 <PhotoField
@@ -652,7 +777,7 @@ export default function ProfilePage() {
                   onChange={(photo) => update((p) => assign(p, "photo", photo))}
                 />
                 <PlainField
-                  label={t("Prénom et nom", "Full name")}
+                  label={t("profile.fullName")}
                   maxLength={100}
                   autoComplete="name"
                   value={profile.name}
@@ -663,11 +788,8 @@ export default function ProfilePage() {
                   }
                 />
                 <TextField
-                  label={t("Titre", "Headline")}
-                  hint={t(
-                    "sous votre nom, par ex. « Chargée de communication »",
-                    'under your name, e.g. "Communication officer"',
-                  )}
+                  label={t("profile.headline")}
+                  hint={t("profile.underYourNameEG")}
                   maxLength={200}
                   value={profile.headline}
                   onChange={(headline) =>
@@ -677,11 +799,8 @@ export default function ProfilePage() {
                   }
                 />
                 <TextField
-                  label={t("Présentation", "Summary")}
-                  hint={t(
-                    "quelques lignes ; chaque CV l'affiche ou non",
-                    "a few lines; each CV shows it or not",
-                  )}
+                  label={t("profile.summary")}
+                  hint={t("profile.aFewLinesEachCv")}
                   multiline
                   value={profile.summary}
                   onChange={(summary) =>
@@ -693,16 +812,13 @@ export default function ProfilePage() {
 
             <Card
               id="contact"
-              title={t("Coordonnées", "Contact details")}
-              description={t(
-                "Sous votre nom, sur vos CV et vos lettres.",
-                "Under your name, on your CVs and letters.",
-              )}
+              title={t("profile.contactDetails")}
+              description={t("profile.underYourNameOnYour")}
             >
               <div className="flex flex-col gap-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <PlainField
-                    label={t("E-mail", "Email")}
+                    label={t("common.email")}
                     type="email"
                     autoComplete="email"
                     maxLength={200}
@@ -714,11 +830,8 @@ export default function ProfilePage() {
                     }
                   />
                   <PlainField
-                    label={t("Téléphone", "Phone")}
-                    hint={t(
-                      "chaque CV l'affiche ou non",
-                      "each CV shows it or not",
-                    )}
+                    label={t("common.phone")}
+                    hint={t("profile.eachCvShowsItOr")}
                     type="tel"
                     autoComplete="tel"
                     maxLength={40}
@@ -732,7 +845,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="flex flex-col gap-4">
                   <TextField
-                    label={t("Ville", "City")}
+                    label={t("common.city")}
                     maxLength={80}
                     value={contact.location?.city}
                     onChange={(city) =>
@@ -746,7 +859,7 @@ export default function ProfilePage() {
                     }
                   />
                   <TextField
-                    label={t("Pays", "Country")}
+                    label={t("profile.country")}
                     maxLength={80}
                     value={contact.location?.country}
                     onChange={(country) =>
@@ -761,7 +874,7 @@ export default function ProfilePage() {
                   />
                 </div>
                 <UrlField
-                  label={t("Site web", "Website")}
+                  label={t("profile.website")}
                   value={contact.website}
                   onChange={(website) =>
                     update((p) => assign(p.contact, "website", website))
@@ -793,10 +906,7 @@ export default function ProfilePage() {
                 }}
               />
               <p className="text-sm text-ink-3">
-                {t(
-                  "Une nouvelle section reste masquée sur les CV existants.",
-                  "A new section stays hidden on existing CVs.",
-                )}
+                {t("profile.aNewSectionStaysHidden")}
               </p>
             </div>
           </div>

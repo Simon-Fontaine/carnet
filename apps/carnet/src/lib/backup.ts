@@ -13,6 +13,7 @@ import {
 } from "@carnet/core/profile";
 import { t, uiLang } from "~/i18n";
 import { today } from "./dates";
+import { idb } from "./db";
 import {
   collectGarbage,
   downloadBlob,
@@ -48,15 +49,13 @@ function folderOf(file: FileRecord, store: Store) {
     (a) => a.id === file.applicationId,
   );
   if (application)
-    return `${t("candidatures", "applications")}/${
-      application.appliedOn || t("en-preparation", "in-preparation")
+    return `${t("backup.applications")}/${
+      application.appliedOn || t("backup.inPreparation")
     } ${shortOrganisation(application.company) || "?"}`;
   const activity = store.activities.find((a) => a.id === file.activityId);
   if (activity)
-    return `${t("demarches", "activities")}/${activity.date} ${ascii(activity.title).slice(0, 40)}`;
-  return file.role === "library"
-    ? t("pieces-jointes", "attachments")
-    : "documents";
+    return `${t("backup.activities")}/${activity.date} ${ascii(activity.title).slice(0, 40)}`;
+  return file.role === "library" ? t("backup.attachments") : "documents";
 }
 
 /** Characters Windows refuses in a file name. */
@@ -90,8 +89,7 @@ export async function buildBackup(store: Store): Promise<Blob> {
   return zip(entries);
 }
 
-export const backupName = () =>
-  `${t("Carnet_sauvegarde", "Carnet_backup")}_${today()}.zip`;
+export const backupName = () => `${t("backup.carnetBackup")}_${today()}.zip`;
 
 /** Download a backup of everything; resets the reminder. */
 export async function downloadBackup() {
@@ -118,11 +116,7 @@ export type Incoming =
     }
   | { kind: "profile"; profile: Profile };
 
-const notCarnet = () =>
-  t(
-    "Ce fichier n'est ni une sauvegarde de Carnet, ni un carnet.json, ni un profil.",
-    "This file is not a Carnet backup, a carnet.json or a profile.",
-  );
+const notCarnet = () => t("backup.thisFileIsNotA");
 
 function parseJson(data: Uint8Array | string, name: string): unknown {
   try {
@@ -130,9 +124,7 @@ function parseJson(data: Uint8Array | string, name: string): unknown {
       typeof data === "string" ? data : new TextDecoder().decode(data),
     );
   } catch {
-    throw new ImportError([
-      t(`${name} n'est pas un JSON valide.`, `${name} is not valid JSON.`),
-    ]);
+    throw new ImportError([t("backup.isNotValidJson", { name })]);
   }
 }
 
@@ -189,14 +181,7 @@ function profileIncoming(raw: unknown): Incoming {
   const result = parseProfile(raw, uiLang());
   if (!result.ok)
     throw new ImportError(
-      result.newerVersion
-        ? [
-            t(
-              "Ce profil vient d'une version plus récente de Carnet. Rechargez la page pour mettre Carnet à jour.",
-              "This profile comes from a newer version of Carnet. Reload the page to update Carnet.",
-            ),
-          ]
-        : result.issues,
+      result.newerVersion ? [t("backup.thisProfileComesFromA")] : result.issues,
     );
   return {
     kind: "profile",
@@ -214,9 +199,7 @@ function find(entries: ZipEntry[], name: string) {
 /** Read a file chosen by the visitor: a backup ZIP or a JSON. Throws ImportError. */
 export async function readIncoming(file: File): Promise<Incoming> {
   if (file.size > 2_000_000_000)
-    throw new ImportError([
-      t("Ce fichier est trop volumineux.", "This file is too large."),
-    ]);
+    throw new ImportError([t("backup.thisFileIsTooLarge")]);
   const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   const isZip = head[0] === 0x50 && head[1] === 0x4b;
   if (!isZip) {
@@ -230,11 +213,8 @@ export async function readIncoming(file: File): Promise<Incoming> {
   } catch (error) {
     throw new ImportError([
       error instanceof ZipError && error.message === "compression"
-        ? t(
-            "Cette archive utilise une compression que Carnet ne lit pas.",
-            "This archive uses a compression Carnet cannot read.",
-          )
-        : t("Cette archive est endommagée.", "This archive is damaged."),
+        ? t("backup.thisArchiveUsesACompression")
+        : t("backup.thisArchiveIsDamaged"),
     ]);
   }
   const data = find(entries, "carnet.json");
@@ -262,15 +242,21 @@ export function readFolder(
  * Replace the data with what was read. Returns the state it replaced, so the
  * caller can offer to undo (its files stay until Carnet next starts).
  */
-export async function applyIncoming(incoming: Incoming): Promise<Store> {
+export async function applyIncoming(
+  incoming: Incoming,
+  options: { updatedAt?: string; sync?: boolean } = {},
+): Promise<Store> {
   const before = getStore();
   if (incoming.kind === "profile") {
-    await replaceStore({
-      ...before,
-      profile: { ...incoming.profile, updated: now() },
-      startedAt: before.startedAt || now(),
-      demo: false,
-    });
+    await replaceStore(
+      {
+        ...before,
+        profile: { ...incoming.profile, updated: now() },
+        startedAt: before.startedAt || now(),
+        demo: false,
+      },
+      options,
+    );
     return before;
   }
   for (const blob of incoming.blobs.values()) await putBlob(blob);
@@ -282,12 +268,30 @@ export async function applyIncoming(incoming: Incoming): Promise<Store> {
       record.sha = "";
       record.size = 0;
     }
-  await replaceStore({ ...store, startedAt: store.startedAt || now() });
+  await replaceStore(
+    { ...store, startedAt: store.startedAt || now() },
+    options,
+  );
+  // Clear cached context fingerprints on stored conversations so the assistant
+  // re-reads the restored dataset cleanly on its next turn.
+  for (const id of await idb.keys("chats").catch(() => [] as string[])) {
+    const chat = await idb
+      .get<Record<string, unknown>>("chats", id)
+      .catch(() => undefined);
+    if (chat && typeof chat === "object")
+      await idb.put("chats", id, { ...chat, sent: {} }).catch(() => {});
+  }
   return before;
 }
 
 /** Put back the state an import replaced, then forget unused files. */
-export async function undoIncoming(before: Store) {
-  await replaceStore(before);
+export async function undoIncoming(
+  before: Store,
+  options: { sync?: boolean } = {},
+) {
+  await replaceStore(before, {
+    updatedAt: before.updatedAt,
+    sync: options.sync,
+  });
   void collectGarbage(before);
 }

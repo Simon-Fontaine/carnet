@@ -13,9 +13,10 @@ import {
 } from "@carnet/core/cv";
 import type { RefObject } from "react";
 import { Icon } from "~/components/icons";
-import { toast, toastError } from "~/components/overlays";
+import { toastError, undoToast } from "~/components/overlays";
 import { t } from "~/i18n";
-import { adoptBullet, adoptWordings } from "~/lib/actions";
+import { adoptBullet, adoptWordings, saveProfile } from "~/lib/actions";
+import { getStore } from "~/lib/store";
 import type { CvDoc, Lang, Profile } from "~/lib/types";
 
 /** The text being edited on the page, and its block. */
@@ -77,19 +78,13 @@ export function TextToolbar({
   // A point of this CV becomes one of the entry's in the profile; an adapted
   // wording replaces the profile's.
   const adopt = () => {
+    const beforeProfile = structuredClone(getStore().profile);
+    const beforeDoc = structuredClone(doc);
     const point = /^([^:]+):([^:]+):b:(x-.+)$/.exec(field.key);
     if (point) {
       const [, section, entry, localId] = point;
       const id = adoptBullet(section, entry, lang, field.value);
-      if (!id)
-        return toastError(
-          new Error(
-            t(
-              "Ce point ne peut pas aller dans le profil.",
-              "This point can't go into the profile.",
-            ),
-          ),
-        );
+      if (!id) return toastError(new Error(t("editor.thisPointCantGoInto")));
       updateCv((d) => {
         const swapped = cvEdit.updateEntry(
           d,
@@ -110,23 +105,14 @@ export function TextToolbar({
         { key: field.key, lang, text: field.value },
       ]);
       if (missed.length)
-        return toastError(
-          new Error(
-            t(
-              "Ce texte ne peut pas aller dans le profil.",
-              "This text can't go into the profile.",
-            ),
-          ),
-        );
+        return toastError(new Error(t("editor.thisTextCantGoInto")));
       updateCv((d) => cvEdit.resetText(d, field.key, lang));
     }
     leave();
-    toast(
-      t(
-        "Repris dans le profil : vos prochains CV l'auront aussi",
-        "Saved to your profile: your next CVs will have it too",
-      ),
-    );
+    undoToast(t("editor.savedToYourProfileYour"), () => {
+      saveProfile(beforeProfile);
+      updateCv(() => beforeDoc);
+    });
   };
 
   return (
@@ -140,28 +126,25 @@ export function TextToolbar({
         <button
           type="button"
           className={btn}
-          title={t("Reprendre le texte du profil", "Reset to profile text")}
+          title={t("editor.resetToProfileText")}
           onClick={() => {
             updateCv((d) => cvEdit.resetText(d, field.key, lang));
             leave();
           }}
         >
           <Icon name="restore" size="xs" />
-          {t("Texte du profil", "Reset to profile")}
+          {t("editor.resetToProfile")}
         </button>
       )}
       {canAdopt && (
         <button
           type="button"
           className={btn}
-          title={t(
-            "Enregistrer cette formulation dans votre profil (pour vos prochains CV)",
-            "Save this wording to your profile (for your next CVs)",
-          )}
+          title={t("editor.saveThisWordingToYour")}
           onClick={adopt}
         >
           <Icon name="profile" size="xs" />
-          {t("Enregistrer dans le profil", "Save to profile")}
+          {t("editor.saveToProfile")}
         </button>
       )}
       {bullet && (
@@ -170,11 +153,8 @@ export function TextToolbar({
           className={cn(btn, "hover:bg-red-soft hover:text-red")}
           title={
             local
-              ? t("Supprimer ce point", "Delete this point")
-              : t(
-                  "Retirer ce point de ce CV (il reste dans le profil)",
-                  "Remove this point from this CV (it stays in the profile)",
-                )
+              ? t("editor.deleteThisPoint")
+              : t("editor.removeThisPointFromThis")
           }
           onClick={() => {
             updateCv((d) =>
@@ -184,7 +164,7 @@ export function TextToolbar({
           }}
         >
           <Icon name="x" size="xs" />
-          {local ? t("Supprimer", "Delete") : t("Retirer", "Remove")}
+          {local ? t("common.delete") : t("common.remove")}
         </button>
       )}
     </div>

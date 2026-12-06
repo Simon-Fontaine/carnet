@@ -3,8 +3,11 @@
  * SHA-256, written once and never modified. The store's FileRecords point to
  * them; blobs no record uses are removed when Carnet starts.
  */
+import { t } from "~/i18n";
 import { idb, OVERVIEW } from "./db";
 import type { FileRecord, Store } from "./types";
+
+const missingFile = () => new Error(t("files.thisFileIsNoLonger"));
 
 export async function sha256(data: ArrayBuffer | Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", data as BufferSource);
@@ -48,14 +51,14 @@ export function downloadBlob(blob: Blob, name: string) {
 
 export async function downloadFile(record: FileRecord) {
   const blob = await getBlob(record.sha);
-  if (!blob) throw new Error("missing");
+  if (!blob) throw missingFile();
   save(blob, record.name);
 }
 
 /** Open a PDF or a picture in a new tab; download anything else. */
 export async function openFile(record: FileRecord) {
   const blob = await getBlob(record.sha);
-  if (!blob) throw new Error("missing");
+  if (!blob) throw missingFile();
   const type = record.mime || blob.type;
   if (!viewable.test(type)) return save(blob, record.name);
   const url = URL.createObjectURL(new Blob([blob], { type }));

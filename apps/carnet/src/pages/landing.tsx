@@ -34,10 +34,15 @@ function Shot({
   eager?: boolean;
   className?: string;
 }) {
-  const variant = `${useUiLang()}-${useDark() ? "dark" : "light"}`;
-  // Offline, a picture never shown before isn't kept: no broken image.
-  const [missing, setMissing] = useState("");
-  if (missing === variant) return null;
+  const lang = useUiLang();
+  const theme = useDark() ? "dark" : "light";
+  const wanted = `${lang}-${theme}`;
+  const fallback = `en-${theme}`;
+  // Fall back to English if a future UI language lacks screenshots, and hide
+  // offline if neither screenshot has been cached yet.
+  const [failed, setFailed] = useState("");
+  const variant = failed === wanted && wanted !== fallback ? fallback : wanted;
+  if (failed === variant) return null;
   const src = (shot: string) => `/screens/${shot}-${variant}.webp`;
   return (
     <figure
@@ -62,7 +67,7 @@ function Shot({
           height={900}
           loading={eager ? "eager" : "lazy"}
           decoding="async"
-          onError={() => setMissing(variant)}
+          onError={() => setFailed(variant)}
           className="block h-auto w-full"
         />
       </picture>
@@ -134,9 +139,7 @@ export default function Landing() {
   };
 
   const way = started ? "/" : "/welcome";
-  const wayIn = started
-    ? t("Ouvrir Carnet", "Open Carnet")
-    : t("Commencer", "Get started");
+  const wayIn = started ? t("common.openCarnet") : t("common.getStarted");
 
   return (
     <PublicFrame
@@ -149,16 +152,10 @@ export default function Landing() {
       <section className={cn(container, "pt-10 pb-16 md:pt-20 md:pb-24")}>
         <div className="mx-auto max-w-3xl text-center">
           <h1 className="font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            {t(
-              "Votre recherche d'emploi, bien rangée.",
-              "Your job search, in good order.",
-            )}
+            {t("landing.yourJobSearchInGood")}
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-lg text-balance text-ink-2">
-            {t(
-              "Candidatures, démarches, CV et lettres adaptés à chaque offre, et le relevé à remettre : tout au même endroit.",
-              "Applications, activities, CVs and letters tailored to each offer, and the record to hand in: all in one place.",
-            )}
+            {t("landing.applicationsActivitiesCvsAndLetters")}
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <ButtonLink href={way} variant="primary" className={big}>
@@ -166,21 +163,18 @@ export default function Landing() {
             </ButtonLink>
             {!started && (
               <Button className={big} busy={busy} onClick={demo}>
-                {t("Essayer la démo", "Try the demo")}
+                {t("landing.tryTheDemo")}
               </Button>
             )}
           </div>
           <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-sm text-ink-3">
             <li className="inline-flex items-center gap-1.5">
               <Icon name="check" size="xs" />
-              {t("Gratuit, sans compte", "Free, no account")}
+              {t("landing.freeNoAccount")}
             </li>
             <li className="inline-flex items-center gap-1.5">
               <Icon name="lock" size="xs" />
-              {t(
-                "Vos données restent sur votre appareil",
-                "Your data stays on your device",
-              )}
+              {t("landing.yourDataStaysOnYour")}
             </li>
           </ul>
         </div>
@@ -188,10 +182,7 @@ export default function Landing() {
           name="today"
           phone
           eager
-          alt={t(
-            "La page Aujourd'hui de Carnet : les relances à faire, les candidatures en préparation et les démarches du mois (données fictives).",
-            "Carnet's Today page: follow-ups to do, applications being prepared and this month's activities (fictional data).",
-          )}
+          alt={t("landing.carnetsTodayPageFollowUps")}
           className="mx-auto mt-12 max-w-sm sm:max-w-none md:mt-16"
         />
       </section>
@@ -204,71 +195,29 @@ export default function Landing() {
           id="features"
           className="text-center font-display text-2xl font-semibold tracking-tight text-balance"
         >
-          {t(
-            "Tout ce qu'il faut, rien de plus",
-            "Everything you need, nothing more",
-          )}
+          {t("landing.everythingYouNeedNothingMore")}
         </h2>
         <ul className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
           <Feature
             icon="applications"
-            title={t("Chaque candidature suivie", "Every application followed")}
+            title={t("landing.everyApplicationFollowed")}
           >
-            {t(
-              "Où vous en êtes, ce qui attend une réponse, quand relancer.",
-              "Where you stand, what's waiting for an answer, when to follow up.",
-            )}
+            {t("landing.whereYouStandWhatsWaiting")}
           </Feature>
-          <Feature
-            icon="documents"
-            title={t("Un CV pour chaque offre", "A CV for each offer")}
-          >
-            {t(
-              "Un seul profil pour tous vos CV et lettres, en français ou en anglais. Des PDF nets, aux liens cliquables.",
-              "One profile for all your CVs and letters, in French or English. Clean PDFs with clickable links.",
-            )}
+          <Feature icon="documents" title={t("landing.aCvForEachOffer")}>
+            {t("landing.oneProfileForAllYour")}
           </Feature>
-          <Feature
-            icon="report"
-            title={t(
-              "Le relevé, prêt à remettre",
-              "The record, ready to hand in",
-            )}
-          >
-            {t(
-              "Vos candidatures et démarches sur la période choisie, en PDF ou en Excel.",
-              "Your applications and activities over the chosen period, as a PDF or an Excel file.",
-            )}
+          <Feature icon="report" title={t("landing.theRecordReadyToHand")}>
+            {t("landing.yourApplicationsAndActivitiesOver")}
           </Feature>
-          <Feature
-            icon="sparkles"
-            title={t(
-              "Un assistant, si vous voulez",
-              "An assistant, if you like",
-            )}
-          >
-            {t(
-              "Il adapte vos CV et lettres, dit quoi faire ensuite et rédige vos relances. Vous décidez de chaque modification.",
-              "It tailors your CVs and letters, says what to do next and drafts your follow-ups. You decide on every change.",
-            )}
+          <Feature icon="sparkles" title={t("landing.anAssistantIfYouLike")}>
+            {t("landing.itTailorsYourCvsAnd")}
           </Feature>
-          <Feature
-            icon="archive"
-            title={t("Les preuves au bon endroit", "Proof in the right place")}
-          >
-            {t(
-              "PDF envoyés et accusés de réception, joints à leur candidature. Un document envoyé ne change plus.",
-              "Sent PDFs and acknowledgements, attached to their application. A sent document never changes.",
-            )}
+          <Feature icon="archive" title={t("landing.proofInTheRightPlace")}>
+            {t("landing.sentPdfsAndAcknowledgementsAttached")}
           </Feature>
-          <Feature
-            icon="globe"
-            title={t("Partout, même hors ligne", "Anywhere, even offline")}
-          >
-            {t(
-              "Installable sur ordinateur et sur téléphone. L'éditeur de CV est fait pour un grand écran.",
-              "Installs on a computer or a phone. The CV editor is made for a larger screen.",
-            )}
+          <Feature icon="globe" title={t("landing.anywhereEvenOffline")}>
+            {t("landing.installsOnAComputerOr")}
           </Feature>
         </ul>
       </section>
@@ -281,40 +230,20 @@ export default function Landing() {
           id="closer"
           className="text-center font-display text-2xl font-semibold tracking-tight"
         >
-          {t("De plus près", "A closer look")}
+          {t("landing.aCloserLook")}
         </h2>
         <div className="mt-10 flex flex-col gap-14 md:gap-20">
           <Closer
-            title={t("Vous écrivez sur la page", "You write on the page")}
-            text={t(
-              "Le CV s'édite tel qu'il sera imprimé. L'assistant propose ses modifications en bleu ; vous décidez.",
-              "The CV is edited exactly as it will print. The assistant proposes its changes in blue; you decide.",
-            )}
-            shot={
-              <Shot
-                name="editor"
-                alt={t(
-                  "L'éditeur de CV : la page A4 au centre, l'assistant à droite, ses propositions en bleu sur la page (données fictives).",
-                  "The CV editor: the A4 page in the middle, the assistant on the right, its proposals in blue on the page (fictional data).",
-                )}
-              />
-            }
+            title={t("landing.youWriteOnThePage")}
+            text={t("landing.theCvIsEditedExactly")}
+            shot={<Shot name="editor" alt={t("landing.theCvEditorTheA4")} />}
           />
           <Closer
             flip
-            title={t("Le relevé en un clic", "The record in one click")}
-            text={t(
-              "Choisissez la période : candidatures, réponses et démarches sont prêtes à imprimer ou à enregistrer en PDF.",
-              "Pick the period: applications, answers and activities are ready to print or save as PDF.",
-            )}
+            title={t("landing.theRecordInOneClick")}
+            text={t("landing.pickThePeriodApplicationsAnswers")}
             shot={
-              <Shot
-                name="report"
-                alt={t(
-                  "Le relevé de recherche d'emploi, avec son en-tête, la liste des candidatures et celle des démarches (données fictives).",
-                  "The job search record, with its header, the list of applications and the list of activities (fictional data).",
-                )}
-              />
+              <Shot name="report" alt={t("landing.theJobSearchRecordWith")} />
             }
           />
         </div>
@@ -338,51 +267,31 @@ export default function Landing() {
               id="privacy"
               className="mt-4 font-display text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
             >
-              {t(
-                "Vos données restent sur votre appareil.",
-                "Your data stays on your device.",
-              )}
+              {t("landing.yourDataStaysOnYour2")}
             </h2>
             <Link
               href="/privacy"
               className="mt-4 inline-block font-medium text-accent underline-offset-2 hover:underline"
             >
-              {t(
-                "Lire la politique de confidentialité",
-                "Read the privacy policy",
-              )}
+              {t("landing.readThePrivacyPolicy")}
             </Link>
           </div>
           <ul className="flex flex-col gap-5 text-ink-2">
             <li>
               <strong className="text-ink">
-                {t("Pas de compte, pas de serveur.", "No account, no server.")}
+                {t("landing.noAccountNoServer")}
               </strong>{" "}
-              {t(
-                "Ce que vous saisissez reste dans votre navigateur, et nulle part ailleurs.",
-                "What you enter stays in your browser, and nowhere else.",
-              )}
+              {t("landing.whatYouEnterStaysIn")}
+            </li>
+            <li>
+              <strong className="text-ink">{t("landing.simpleBackups")}</strong>{" "}
+              {t("landing.aZipFileToDownload")}
             </li>
             <li>
               <strong className="text-ink">
-                {t("Des sauvegardes simples.", "Simple backups.")}
+                {t("landing.aiOnlyIfYouWant")}
               </strong>{" "}
-              {t(
-                "Un fichier .zip à télécharger, et Carnet vous le rappelle. Avec Chrome ou Edge, une sauvegarde automatique dans un dossier de votre choix.",
-                "A .zip file to download, and Carnet reminds you. With Chrome or Edge, an automatic backup to a folder of your choice.",
-              )}
-            </li>
-            <li>
-              <strong className="text-ink">
-                {t(
-                  "L'IA, seulement si vous le voulez.",
-                  "AI only if you want it.",
-                )}
-              </strong>{" "}
-              {t(
-                "Vos demandes partent alors directement vers le service que vous avez choisi.",
-                "Your requests then go straight to the service you chose.",
-              )}
+              {t("landing.yourRequestsThenGoStraight")}
             </li>
           </ul>
         </div>
@@ -391,8 +300,8 @@ export default function Landing() {
       <section className={cn(container, "py-16 text-center md:py-24")}>
         <h2 className="font-display text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
           {started
-            ? t("Votre carnet vous attend.", "Your notebook is waiting.")
-            : t("Prêt à commencer ?", "Ready to start?")}
+            ? t("landing.yourNotebookIsWaiting")
+            : t("landing.readyToStart")}
         </h2>
         <ButtonLink
           href={way}

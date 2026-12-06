@@ -19,11 +19,8 @@ export default function ActivitiesPage() {
   return (
     <Page>
       <PageHeader
-        title={t("Démarches", "Activities")}
-        description={t(
-          "Tout ce que vous faites pour trouver un emploi, en plus des candidatures.",
-          "Everything you do to find a job, besides applications.",
-        )}
+        title={t("nav.activities")}
+        description={t("activities.everythingYouDoToFind")}
       />
       <ActivitiesView
         activities={activities}

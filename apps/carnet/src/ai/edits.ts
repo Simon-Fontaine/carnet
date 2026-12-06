@@ -15,8 +15,9 @@ import {
   normalizeSections,
 } from "@carnet/core/cv";
 import type { Profile } from "@carnet/core/profile";
+import { LANG_CODE_RE, langName, tr } from "@carnet/core/text";
 import { z } from "zod";
-import { t } from "~/i18n";
+import { t, uiLang } from "~/i18n";
 import { cvView, letterView } from "~/lib/docs";
 import { newId } from "~/lib/store";
 import type { CvDoc, Doc, Lang, LetterDoc, Settings } from "~/lib/types";
@@ -67,7 +68,11 @@ export const editSchema = z.discriminatedUnion("op", [
     reason,
   }),
   z.object({ op: z.literal("remove_paragraph"), key, reason }),
-  z.object({ op: z.literal("set_lang"), lang: z.enum(["fr", "en"]), reason }),
+  z.object({
+    op: z.literal("set_lang"),
+    lang: z.string().regex(LANG_CODE_RE),
+    reason,
+  }),
 ]);
 export type Edit = z.infer<typeof editSchema>;
 
@@ -98,8 +103,8 @@ export const editJsonSchema = {
     },
     lang: {
       type: "string",
-      enum: ["fr", "en"],
-      description: "set_lang: the document's new language.",
+      description:
+        'set_lang: the document\'s new language code (e.g. "fr", "en", "nl", "de").',
     },
     reason: {
       type: "string",
@@ -398,30 +403,26 @@ function describe(
   source: Source,
   lang: Lang,
 ): { label: string; before: string } {
-  if (edit.op === "set_lang")
+  if (edit.op === "set_lang") {
+    const targetName = langName(edit.lang, uiLang());
     return {
-      label:
-        edit.lang === "en"
-          ? t("Passer le document en anglais", "Switch the document to English")
-          : t(
-              "Passer le document en français",
-              "Switch the document to French",
-            ),
+      label: t("ai.switchTheDocumentTo", { targetName }),
       before: "",
     };
+  }
   if (doc.kind === "letter") {
     const names: Record<string, string> = {
-      recipient: t("Destinataire", "Recipient"),
-      subject: t("Objet", "Subject"),
-      greeting: t("Formule d'appel", "Greeting"),
-      closing: t("Formule de politesse", "Closing"),
-      headline: t("Titre sous le nom", "Headline"),
+      recipient: t("ai.recipient"),
+      subject: t("ai.subject2"),
+      greeting: t("ai.greeting"),
+      closing: t("ai.closing"),
+      headline: t("ai.headline"),
     };
     if (edit.op === "add_paragraph")
-      return { label: t("Nouveau paragraphe", "New paragraph"), before: "" };
+      return { label: t("ai.newParagraph"), before: "" };
     if (edit.op === "reorder")
       return {
-        label: t("Ordre des paragraphes", "Order of the paragraphs"),
+        label: t("ai.orderOfTheParagraphs"),
         before: "",
       };
     const index = doc.paragraphs.findIndex(
@@ -431,16 +432,13 @@ function describe(
       "key" in edit ? (letterText(doc, edit.key, source) ?? "") : "";
     if (edit.op === "remove_paragraph")
       return {
-        label: t(
-          `Retirer le paragraphe ${index + 1}`,
-          `Remove paragraph ${index + 1}`,
-        ),
+        label: t("ai.removeParagraph", { value: index + 1 }),
         before,
       };
     return {
       label:
         index >= 0
-          ? t(`Paragraphe ${index + 1}`, `Paragraph ${index + 1}`)
+          ? t("ai.paragraph", { value: index + 1 })
           : (names[edit.key] ?? edit.key),
       before,
     };
@@ -458,20 +456,12 @@ function describe(
       const e = profileSection.entries.find((x) => x.id === entry);
       return (
         fieldByKey(view, `${section}:${entry}:title`)?.value ??
-        (e
-          ? typeof e.title === "string"
-            ? e.title
-            : (e.title[lang] ?? e.title.fr ?? e.title.en ?? "")
-          : "")
+        (e ? tr(e.title, lang) : "")
       );
     }
     if (profileSection.kind === "skills") {
       const g = profileSection.groups.find((x) => x.id === entry);
-      return g
-        ? typeof g.name === "string"
-          ? g.name
-          : (g.name[lang] ?? g.name.fr ?? g.name.en ?? "")
-        : "";
+      return g ? tr(g.name, lang) : "";
     }
     return "";
   })();
@@ -481,26 +471,26 @@ function describe(
       const field = fieldByKey(view, edit.key);
       const name =
         edit.key === "headline"
-          ? t("Titre sous le nom", "Headline")
+          ? t("ai.headline")
           : edit.key === "summary"
-            ? t("Présentation", "Summary")
+            ? t("ai.summary")
             : edit.key.startsWith("title:")
-              ? t("Titre de section", "Section title")
+              ? t("ai.sectionTitle")
               : /:b:/.test(edit.key)
-                ? t("Point", "Point")
+                ? t("ai.point")
                 : edit.key.endsWith(":text")
                   ? sectionTitle
                   : ((
                       {
-                        title: t("Intitulé", "Title"),
-                        subtitle: t("Organisation", "Organisation"),
-                        note: t("Précision", "Detail"),
-                        summary: t("Description", "Description"),
-                        tags: t("Outils", "Tools"),
-                        name: t("Groupe", "Group"),
-                        items: t("Éléments", "Items"),
+                        title: t("ai.title"),
+                        subtitle: t("ai.organisation"),
+                        note: t("ai.detail"),
+                        summary: t("common.description"),
+                        tags: t("common.tools"),
+                        name: t("ai.group"),
+                        items: t("preset.skills.groupItems"),
                       } as Record<string, string>
-                    )[splitKey(edit.key).field] ?? t("Texte", "Text"));
+                    )[splitKey(edit.key).field] ?? t("ai.text"));
       return {
         label:
           entryTitle && !edit.key.startsWith("title:")
@@ -511,24 +501,24 @@ function describe(
     }
     case "add_bullet":
       return {
-        label: `${t("Nouveau point", "New point")} · ${where}`,
+        label: `${t("ai.newPoint")} · ${where}`,
         before: "",
       };
     case "remove_bullet":
       return {
-        label: `${t("Retirer un point", "Remove a point")} · ${where}`,
+        label: `${t("ai.removeAPoint")} · ${where}`,
         before: fieldByKey(view, edit.key)?.value ?? "",
       };
     case "show":
-      return { label: `${t("Montrer", "Show")} · ${where}`, before: "" };
+      return { label: `${t("ai.show")} · ${where}`, before: "" };
     case "hide":
-      return { label: `${t("Masquer", "Hide")} · ${where}`, before: "" };
+      return { label: `${t("ai.hide")} · ${where}`, before: "" };
     case "reorder":
       return {
         label:
           edit.key === "sections"
-            ? t("Ordre des sections", "Order of the sections")
-            : `${t("Nouvel ordre", "New order")} · ${where}`,
+            ? t("ai.orderOfTheSections")
+            : `${t("ai.newOrder")} · ${where}`,
         before: "",
       };
     default:

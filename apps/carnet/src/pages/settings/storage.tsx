@@ -9,10 +9,10 @@ import { Icon } from "~/components/icons";
 import { Dialog, toast, toastError, undoToast } from "~/components/overlays";
 import { IncomingDetails, RestoreButton } from "~/components/restore";
 import { Badge, Button, Card, Checkbox } from "~/components/ui";
-import { t } from "~/i18n";
-import { downloadBackup, undoIncoming } from "~/lib/backup";
+import { t, tPlural } from "~/i18n";
+import { downloadBackup } from "~/lib/backup";
 import { compact, relative } from "~/lib/dates";
-import { eraseEverything } from "~/lib/db";
+import { broadcast, eraseEverything } from "~/lib/db";
 import { askPersistence, useMeta } from "~/lib/meta";
 import { browserName } from "~/lib/print";
 import { useStore } from "~/lib/store";
@@ -26,20 +26,18 @@ import {
   syncNow,
   syncSupported,
   takeFolderVersion,
+  undoFolderRestore,
 } from "~/lib/sync";
 import { Link } from "~/router";
 
 const when = (iso: string) =>
   iso ? `${compact(iso.slice(0, 10))} (${relative(iso.slice(0, 10))})` : "";
 
-const plural = (n: number, fr: [string, string], en: [string, string]) =>
-  `${n} ${t(n > 1 ? fr[1] : fr[0], n === 1 ? en[0] : en[1])}`;
-
 /** Download a backup: the one way to keep everything, or to move it. */
 async function backUp() {
   try {
     await downloadBackup();
-    toast(t("Sauvegarde téléchargée", "Backup downloaded"));
+    toast(t("settings.backupDownloaded"));
   } catch (error) {
     toastError(error);
   }
@@ -59,22 +57,10 @@ function Contents() {
   return (
     <p className="text-sm text-ink-2">
       {[
-        plural(
-          store.applications.length,
-          ["candidature", "candidatures"],
-          ["application", "applications"],
-        ),
-        plural(
-          store.activities.length,
-          ["démarche", "démarches"],
-          ["activity", "activities"],
-        ),
-        plural(
-          store.documents.length,
-          ["document", "documents"],
-          ["document", "documents"],
-        ),
-        plural(files, ["fichier", "fichiers"], ["file", "files"]),
+        tPlural("common.count.applications", store.applications.length),
+        tPlural("common.count.activities", store.activities.length),
+        tPlural("common.count.documents", store.documents.length),
+        tPlural("common.count.files", files),
       ].join(" · ")}
       {usage !== null && (
         <span className="text-ink-3"> · {formatSize(usage)}</span>
@@ -91,19 +77,13 @@ function Protection() {
     return (
       <p className="flex items-center gap-1.5 text-sm text-ink-2">
         <Icon name="check" size="sm" className="shrink-0 text-green" />
-        {t(
-          "Le navigateur ne videra pas Carnet pour faire de la place.",
-          "The browser won't empty Carnet to free up space.",
-        )}
+        {t("settings.theBrowserWontEmptyCarnet")}
       </p>
     );
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
       <span className="text-ink-2">
-        {t(
-          "Le navigateur peut vider Carnet s'il manque de place.",
-          "The browser may empty Carnet when space runs low.",
-        )}
+        {t("settings.theBrowserMayEmptyCarnet")}
       </span>
       <Button
         size="sm"
@@ -114,19 +94,13 @@ function Protection() {
             if (!granted)
               toast(
                 granted === null
-                  ? t(
-                      "Ce navigateur ne le permet pas.",
-                      "This browser doesn't allow it.",
-                    )
-                  : t(
-                      "Le navigateur refuse pour l'instant. Il accepte souvent une fois Carnet en favori ou installé.",
-                      "The browser says no for now. It often agrees once Carnet is bookmarked or installed.",
-                    ),
+                  ? t("settings.thisBrowserDoesntAllowIt")
+                  : t("settings.theBrowserSaysNoFor"),
               );
           })
         }
       >
-        {t("L'en empêcher", "Prevent it")}
+        {t("settings.preventIt")}
       </Button>
     </div>
   );
@@ -159,10 +133,7 @@ function SyncFolder() {
     else {
       await connectFolder(result, "browser");
       toast(
-        t(
-          `Carnet enregistre tout dans « ${result.handle.name} ».`,
-          `Carnet saves everything to "${result.handle.name}".`,
-        ),
+        t("settings.carnetSavesEverythingTo", { name: result.handle.name }),
       );
     }
   });
@@ -174,16 +145,10 @@ function SyncFolder() {
       setPicked(null);
       if (before)
         undoToast(
-          t("Données du dossier reprises.", "The folder's data was restored."),
-          () => void undoIncoming(before).catch(toastError),
+          t("settings.theFoldersDataWasRestored"),
+          () => void undoFolderRestore(before).catch(toastError),
         );
-      else
-        toast(
-          t(
-            "Dossier mis à jour avec les données de ce navigateur.",
-            "Folder updated with this browser's data.",
-          ),
-        );
+      else toast(t("settings.folderUpdatedWithThisBrowsers"));
     });
 
   const state = meta.syncState;
@@ -191,33 +156,23 @@ function SyncFolder() {
     <div className="flex flex-col gap-3">
       {state === "off" ? (
         <p className="text-sm text-ink-2">
-          {t(
-            "Carnet enregistre tout dans un dossier de votre choix, après chaque modification. Dans OneDrive, Dropbox ou iCloud Drive, vos données vous suivent sur vos autres ordinateurs.",
-            "Carnet saves everything to a folder you choose, after each change. In OneDrive, Dropbox or iCloud Drive, your data follows you to your other computers.",
-          )}
+          {t("settings.carnetSavesEverythingToA")}
         </p>
       ) : (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Icon name="folder" className="text-ink-3" />
           <span className="font-medium">{meta.syncName}</span>
-          {state === "on" && <Badge tone="green">{t("Actif", "On")}</Badge>}
+          {state === "on" && <Badge tone="green">{t("settings.on")}</Badge>}
           {state === "permission" && (
-            <Badge tone="amber">{t("Accès à redonner", "Access needed")}</Badge>
+            <Badge tone="amber">{t("settings.accessNeeded")}</Badge>
           )}
           {state === "conflict" && (
-            <Badge tone="amber">
-              {t("Modifié ailleurs", "Changed elsewhere")}
-            </Badge>
+            <Badge tone="amber">{t("settings.changedElsewhere")}</Badge>
           )}
-          {state === "error" && (
-            <Badge tone="red">{t("Erreur", "Error")}</Badge>
-          )}
+          {state === "error" && <Badge tone="red">{t("settings.error")}</Badge>}
           {meta.lastSyncAt && (
             <span className="text-sm text-ink-3">
-              {t(
-                `Dernier enregistrement : ${when(meta.lastSyncAt)}`,
-                `Last saved: ${when(meta.lastSyncAt)}`,
-              )}
+              {t("settings.lastSaved", { lastSyncAt: when(meta.lastSyncAt) })}
             </span>
           )}
         </div>
@@ -229,36 +184,47 @@ function SyncFolder() {
         {state === "permission" && (
           <Button
             busy={busy === "reconnect"}
-            onClick={run("reconnect", reconnect)}
+            onClick={run("reconnect", async () => {
+              if (!(await reconnect()))
+                toast(t("settings.accessNotAllowed"), {
+                  tone: "error",
+                });
+            })}
           >
-            {t("Reconnecter", "Reconnect")}
+            {t("settings.reconnect")}
           </Button>
         )}
         {state === "conflict" && (
           <>
             <Button
               busy={busy === "take"}
-              onClick={run("take", takeFolderVersion)}
+              onClick={run("take", async () => {
+                const before = await takeFolderVersion();
+                undoToast(
+                  t("settings.theFoldersDataWasRestored"),
+                  () => void undoFolderRestore(before).catch(toastError),
+                );
+              })}
             >
-              {t("Reprendre les données du dossier", "Use the folder's data")}
+              {t("settings.useTheFoldersData")}
             </Button>
             <Button
               busy={busy === "keepBrowser"}
               onClick={run("keepBrowser", keepBrowserVersion)}
             >
-              {t("Garder celles de ce navigateur", "Keep this browser's")}
+              {t("settings.keepThisBrowsers")}
             </Button>
           </>
         )}
         {state === "error" && (
           <Button busy={busy === "retry"} onClick={run("retry", syncNow)}>
-            {t("Réessayer", "Try again")}
+            {t("settings.tryAgain")}
           </Button>
         )}
         <Button icon="folder" busy={busy === "choose"} onClick={choose}>
           {state === "off"
-            ? t("Choisir un dossier", "Choose a folder")
-            : t("Changer de dossier", "Change folder")}
+            ? t("settings.chooseAFolder")
+            : t("settings.changeFolder")}
         </Button>
         {state !== "off" && (
           <Button
@@ -266,7 +232,7 @@ function SyncFolder() {
             busy={busy === "stop"}
             onClick={run("stop", stopSync)}
           >
-            {t("Arrêter", "Stop")}
+            {t("common.stop")}
           </Button>
         )}
       </div>
@@ -274,25 +240,22 @@ function SyncFolder() {
       <Dialog
         open={Boolean(picked)}
         onClose={() => setPicked(null)}
-        title={t(
-          "Ce dossier contient déjà des données",
-          "This folder already holds data",
-        )}
+        title={t("settings.thisFolderAlreadyHoldsData")}
         width="md"
         footer={
           <>
             <Button variant="ghost" onClick={() => setPicked(null)}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
             <Button busy={busy === "browser"} onClick={keep("browser")}>
-              {t("Écraser avec ce navigateur", "Overwrite with this browser")}
+              {t("settings.overwriteWithThisBrowser")}
             </Button>
             <Button
               variant="primary"
               busy={busy === "folder"}
               onClick={keep("folder")}
             >
-              {t("Reprendre le dossier", "Use the folder")}
+              {t("settings.useTheFolder")}
             </Button>
           </>
         }
@@ -301,10 +264,7 @@ function SyncFolder() {
           <div className="flex flex-col gap-3">
             <IncomingDetails incoming={picked.existing} />
             <p className="text-sm text-ink-2">
-              {t(
-                "« Reprendre le dossier » remplace les données de ce navigateur par celles du dossier. « Écraser » fait l'inverse.",
-                '"Use the folder" replaces this browser\'s data with the folder\'s. "Overwrite" does the opposite.',
-              )}
+              {t("settings.useTheFolderReplacesThis")}
             </p>
           </div>
         )}
@@ -321,11 +281,8 @@ export function DataCard() {
   return (
     <Card
       id="backup"
-      title={t("Vos données", "Your data")}
-      description={t(
-        "Tout est dans ce navigateur, sur cet appareil : personne d'autre ne le voit.",
-        "Everything is in this browser, on this device: no one else sees it.",
-      )}
+      title={t("settings.yourData")}
+      description={t("settings.everythingIsInThisBrowser")}
     >
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-3">
@@ -338,26 +295,16 @@ export function DataCard() {
               className="mt-0.5 shrink-0 text-amber"
             />
             <span>
-              {t(
-                "Effacer les données de navigation efface aussi Carnet : sans sauvegarde, tout est perdu.",
-                "Clearing your browsing data also clears Carnet: without a backup, everything is lost.",
-              )}
-              {safari &&
-                ` ${t(
-                  "Safari efface aussi un site pas ouvert depuis 7 jours, sauf s'il est dans le Dock ou sur l'écran d'accueil.",
-                  "Safari also clears a site not opened for 7 days, unless it is in the Dock or on the Home Screen.",
-                )}`}
+              {t("settings.clearingYourBrowsingDataAlso")}
+              {safari && ` ${t("settings.safariAlsoClearsASite")}`}
             </span>
           </p>
         </div>
 
         <section className="flex flex-col gap-3 border-t border-line pt-5">
-          <h3 className="font-medium">{t("Sauvegarde", "Backup")}</h3>
+          <h3 className="font-medium">{t("settings.backup")}</h3>
           <p className="text-sm text-ink-2">
-            {t(
-              "Un seul fichier avec tout, à garder ailleurs (clé USB, cloud). Pour passer sur un autre appareil, restaurez-le là-bas.",
-              "One file with everything, to keep somewhere else (a USB stick, the cloud). To move to another device, restore it there.",
-            )}
+            {t("settings.oneFileWithEverythingTo")}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -366,41 +313,35 @@ export function DataCard() {
               busy={pending}
               onClick={() => start(backUp)}
             >
-              {t("Télécharger une sauvegarde", "Download a backup")}
+              {t("common.downloadBackup")}
             </Button>
             <RestoreButton />
           </div>
           <p className="text-sm text-ink-3">
             {meta.lastBackupAt
-              ? t(
-                  `Dernière sauvegarde : ${when(meta.lastBackupAt)}.`,
-                  `Last backup: ${when(meta.lastBackupAt)}.`,
-                )
-              : t("Aucune sauvegarde pour l'instant.", "No backup yet.")}
+              ? t("settings.lastBackup", {
+                  lastBackupAt: when(meta.lastBackupAt),
+                })
+              : t("settings.noBackupYet")}
           </p>
         </section>
 
         {syncSupported() && (
           <section className="flex flex-col gap-3 border-t border-line pt-5">
-            <h3 className="font-medium">
-              {t("Sauvegarde automatique", "Automatic backup")}
-            </h3>
+            <h3 className="font-medium">{t("settings.automaticBackup")}</h3>
             <SyncFolder />
           </section>
         )}
 
         <p className="border-t border-line pt-5 text-sm text-ink-3">
-          {t(
-            "Votre profil seul, pour un site web ou un autre outil, s'exporte depuis la page ",
-            "Your profile alone, for a website or another tool, exports from the ",
-          )}
+          {t("settings.yourProfileAloneForA")}
           <Link
             href="/profile"
             className="text-accent underline-offset-2 hover:underline"
           >
-            {t("Profil", "Profile")}
+            {t("nav.profile")}
           </Link>
-          {t(".", " page.")}
+          {t("settings.page")}
         </p>
       </div>
     </Card>
@@ -418,11 +359,8 @@ export function EraseCard() {
   };
   return (
     <Card
-      title={t("Tout effacer", "Erase everything")}
-      description={t(
-        "Supprime tout Carnet de ce navigateur, clés de l'assistant comprises. Vos sauvegardes ne sont pas touchées.",
-        "Removes all of Carnet from this browser, assistant keys included. Your backups aren't touched.",
-      )}
+      title={t("settings.eraseEverything")}
+      description={t("settings.removesAllOfCarnetFrom")}
     >
       <Button
         variant="danger"
@@ -432,20 +370,17 @@ export function EraseCard() {
           setOpen(true);
         }}
       >
-        {t("Tout effacer…", "Erase everything…")}
+        {t("settings.eraseEverything2")}
       </Button>
       <Dialog
         open={open}
         onClose={close}
-        title={t(
-          "Tout effacer de ce navigateur ?",
-          "Erase everything from this browser?",
-        )}
+        title={t("settings.eraseEverythingFromThisBrowser")}
         width="sm"
         footer={
           <>
             <Button variant="ghost" onClick={close}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -457,6 +392,7 @@ export function EraseCard() {
                   try {
                     await stopSync();
                     await eraseEverything();
+                    broadcast({ type: "erased" });
                     try {
                       sessionStorage.clear();
                     } catch {}
@@ -470,7 +406,7 @@ export function EraseCard() {
                 })
               }
             >
-              {t("Tout effacer", "Erase everything")}
+              {t("settings.eraseEverything")}
             </Button>
           </>
         }
@@ -483,15 +419,12 @@ export function EraseCard() {
             className="self-start"
             onClick={() => startBackup(backUp)}
           >
-            {t("Télécharger une sauvegarde d'abord", "Download a backup first")}
+            {t("settings.downloadABackupFirst")}
           </Button>
           <Checkbox
             checked={sure}
             onChange={setSure}
-            label={t(
-              "J'ai une sauvegarde, ou je veux vraiment tout perdre.",
-              "I have a backup, or I really want to lose everything.",
-            )}
+            label={t("settings.iHaveABackupOr")}
           />
         </div>
       </Dialog>

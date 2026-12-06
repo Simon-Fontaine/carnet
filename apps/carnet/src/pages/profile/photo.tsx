@@ -62,13 +62,7 @@ export function PhotoField({
     try {
       onChange(await squarePhoto(file));
     } catch {
-      toast(
-        t(
-          "Cette image ne peut pas être lue. Essayez une photo JPEG ou PNG.",
-          "This picture can't be read. Try a JPEG or PNG photo.",
-        ),
-        { tone: "error" },
-      );
+      toast(t("profile.thisPictureCantBeRead"), { tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -80,11 +74,11 @@ export function PhotoField({
         {value ? (
           <img
             src={value}
-            alt={t("Votre photo", "Your photo")}
+            alt={t("profile.yourPhoto")}
             className="size-full object-cover"
           />
         ) : (
-          t("Pas de photo", "No photo")
+          t("profile.noPhoto")
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-2">
@@ -106,9 +100,7 @@ export function PhotoField({
             busy={busy}
             onClick={() => input.current?.click()}
           >
-            {value
-              ? t("Changer de photo", "Change photo")
-              : t("Ajouter une photo", "Add a photo")}
+            {value ? t("profile.changePhoto") : t("profile.addAPhoto")}
           </Button>
           {value && (
             <Button
@@ -118,20 +110,15 @@ export function PhotoField({
               onClick={() => {
                 const before = value;
                 onChange(undefined);
-                undoToast(t("Photo retirée", "Photo removed"), () =>
-                  onChange(before),
-                );
+                undoToast(t("profile.photoRemoved"), () => onChange(before));
               }}
             >
-              {t("Retirer", "Remove")}
+              {t("common.remove")}
             </Button>
           )}
         </div>
         <p className="text-sm text-ink-3">
-          {t(
-            "Facultative, recadrée en carré. Elle n'apparaît que sur les CV où vous l'activez.",
-            "Optional, cropped square. It only shows on the CVs where you switch it on.",
-          )}
+          {t("profile.optionalCroppedSquareItOnly")}
         </p>
       </div>
     </div>

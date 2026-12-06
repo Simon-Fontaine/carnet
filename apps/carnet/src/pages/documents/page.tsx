@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon } from "~/components/icons";
 import {
   attempt,
+  ConfirmDialog,
   Dialog,
   MenuItem,
   MenuSeparator,
@@ -52,15 +53,15 @@ function RenameDocDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={t("Renommer le document", "Rename document")}
+      title={t("documents.renameDocument")}
       width="sm"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            {t("Annuler", "Cancel")}
+            {t("common.cancel")}
           </Button>
           <Button variant="primary" disabled={!title.trim()} onClick={save}>
-            {t("Enregistrer", "Save")}
+            {t("common.save")}
           </Button>
         </>
       }
@@ -70,7 +71,7 @@ function RenameDocDialog({
         value={title}
         className="w-full"
         onChange={(e) => setTitle(e.target.value)}
-        aria-label={t("Titre", "Title")}
+        aria-label={t("documents.title")}
         onKeyDown={(e) => e.key === "Enter" && title.trim() && save()}
       />
     </Dialog>
@@ -87,6 +88,14 @@ function TemplateCard({
   kindLabel: string;
 }) {
   const [renaming, setRenaming] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const remove = () =>
+    attempt(() => {
+      const removed = deleteDoc(doc.id);
+      undoToast(t("documents.deleted", { title: removed.doc.title }), () =>
+        restoreDoc(removed),
+      );
+    });
   return (
     <div className="group relative flex min-w-0 flex-col gap-2.5">
       <Link
@@ -103,10 +112,7 @@ function TemplateCard({
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-ink-3">
             {doc.sentAt && (
               <Badge tone="grey">
-                {t(
-                  `Envoyé ${compact(doc.sentAt)}`,
-                  `Sent ${compact(doc.sentAt)}`,
-                )}
+                {t("documents.sent", { sentAt: compact(doc.sentAt) })}
               </Badge>
             )}
             <span>
@@ -120,7 +126,7 @@ function TemplateCard({
             <IconButton
               icon="more"
               size="sm"
-              label={t(`Actions : ${doc.title}`, `Actions: ${doc.title}`)}
+              label={t("documents.actions", { title: doc.title })}
               className="-mt-0.5 -mr-1 shrink-0"
               {...props}
             />
@@ -135,7 +141,7 @@ function TemplateCard({
                   setRenaming(true);
                 }}
               >
-                {t("Renommer", "Rename")}
+                {t("common.rename")}
               </MenuItem>
               <MenuItem
                 icon="copy"
@@ -143,21 +149,21 @@ function TemplateCard({
                   close();
                   attempt(() => {
                     const id = duplicateDoc(doc.id);
-                    toast(t("Copie créée", "Copy created"));
+                    toast(t("documents.copyCreated"));
                     navigate(`/editor/${id}`);
                   });
                 }}
               >
-                {t("Dupliquer", "Duplicate")}
+                {t("documents.duplicate")}
               </MenuItem>
               <MenuItem
                 icon="print"
                 onSelect={() => {
                   close();
-                  navigate(`/print/${doc.id}`);
+                  navigate(`/print/${doc.id}?from=documents`);
                 }}
               >
-                {t("Imprimer / PDF", "Print / PDF")}
+                {t("common.printPdf")}
               </MenuItem>
               <MenuSeparator />
               <MenuItem
@@ -165,19 +171,11 @@ function TemplateCard({
                 danger
                 onSelect={() => {
                   close();
-                  attempt(() => {
-                    const removed = deleteDoc(doc.id);
-                    undoToast(
-                      t(
-                        `« ${removed.title} » supprimé`,
-                        `"${removed.title}" deleted`,
-                      ),
-                      () => restoreDoc(removed),
-                    );
-                  });
+                  if (doc.sentAt) setConfirmDelete(true);
+                  else remove();
                 }}
               >
-                {t("Supprimer", "Delete")}
+                {t("common.delete")}
               </MenuItem>
             </>
           )}
@@ -188,6 +186,15 @@ function TemplateCard({
         doc={doc}
         open={renaming}
         onClose={() => setRenaming(false)}
+      />
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={t("documents.deleteThisSentDocument")}
+        message={t("documents.wasFrozenWhenSentDeleting", { title: doc.title })}
+        confirmLabel={t("common.delete")}
+        danger
+        onConfirm={remove}
       />
     </div>
   );
@@ -222,22 +229,25 @@ export default function DocumentsPage() {
     });
   const library = store.files.filter((f) => f.role === "library");
   const kindName = (kind: "cv" | "letter") =>
-    kind === "cv" ? "CV" : t("Lettre", "Letter");
+    kind === "cv" ? "CV" : t("documents.letter");
 
   return (
     <Page>
       <PageHeader
-        title={t("Documents", "Documents")}
-        description={t(
-          "Un modèle sert de point de départ ; chaque candidature reçoit sa propre copie, figée à l'envoi.",
-          "A template is a starting point; each application gets its own copy, frozen when sent.",
-        )}
+        title={t("nav.documents")}
+        description={t("documents.aTemplateIsAStarting")}
         actions={
           <DocumentsActions
             // Before the first CV, the empty list below offers to create it.
-            newCv={templates.length > 0}
-            cvTemplates={templates
+            newCv={store.documents.some((d) => d.kind === "cv")}
+            cvTemplates={store.documents
               .filter((d) => d.kind === "cv")
+              .sort(
+                (a, b) =>
+                  Number(Boolean(a.applicationId)) -
+                    Number(Boolean(b.applicationId)) ||
+                  b.updatedAt.localeCompare(a.updatedAt),
+              )
               .map((d) => ({ id: d.id, title: d.title }))}
             letters={store.documents
               .filter((d) => d.kind === "letter")
@@ -249,12 +259,12 @@ export default function DocumentsPage() {
 
       <section className="mb-12">
         <h2 className="mb-3 text-md font-semibold">
-          {t("Modèles", "Templates")}
+          {t("documents.templates")}
         </h2>
         {templates.length === 0 ? (
           <Empty
             icon="documents"
-            title={t("Pas encore de modèle", "No template yet")}
+            title={t("documents.noTemplateYet")}
             action={
               <Button
                 variant="primary"
@@ -264,20 +274,17 @@ export default function DocumentsPage() {
                     navigate(
                       `/editor/${createCv({
                         lang: uiLang(),
-                        title: t("CV principal", "Main CV"),
+                        title: t("documents.mainCv"),
                       })}`,
                     ),
                   )
                 }
               >
-                {t("Créer mon premier CV", "Create my first CV")}
+                {t("documents.createMyFirstCv")}
               </Button>
             }
           >
-            {t(
-              "Créez un premier CV à partir de votre profil : il servira de point de départ pour chaque candidature.",
-              "Create a first CV from your profile: it will be the starting point for each application.",
-            )}
+            {t("documents.createAFirstCvFrom")}
           </Empty>
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-5 sm:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]">
@@ -295,16 +302,10 @@ export default function DocumentsPage() {
 
       <section className="mb-12">
         <h2 className="mb-3 text-md font-semibold">
-          {t("Par candidature", "By application")}
+          {t("documents.byApplication")}
         </h2>
         {byApplication.length === 0 ? (
-          <Empty
-            compact
-            title={t(
-              "Les CV et lettres créés depuis une candidature apparaîtront ici.",
-              "CVs and letters made from an application will appear here.",
-            )}
-          />
+          <Empty compact title={t("documents.cvsAndLettersMadeFrom")} />
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
             {byApplication.map(({ application, docs }) => (
@@ -327,7 +328,7 @@ export default function DocumentsPage() {
                   {docs.map((doc) => (
                     <Link
                       key={doc.id}
-                      href={`/editor/${doc.id}`}
+                      href={`/editor/${doc.id}?from=documents`}
                       className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm transition-colors hover:border-line-strong hover:bg-bg"
                     >
                       <Icon
@@ -344,14 +345,19 @@ export default function DocumentsPage() {
                 </div>
                 <div className="shrink-0 text-sm text-ink-3 sm:w-32 sm:text-right">
                   {application.appliedOn
-                    ? t(
-                        `envoyée le ${compact(application.appliedOn)}`,
-                        `sent on ${compact(application.appliedOn)}`,
-                      )
-                    : t(
-                        `modifiée ${relative((docs[0]?.updatedAt ?? application.updatedAt).slice(0, 10))}`,
-                        `edited ${relative((docs[0]?.updatedAt ?? application.updatedAt).slice(0, 10))}`,
-                      )}
+                    ? t("documents.sentOn", {
+                        appliedOn: compact(application.appliedOn),
+                      })
+                    : t("documents.edited", {
+                        d: relative(
+                          (
+                            docs
+                              .map((d) => d.updatedAt)
+                              .sort()
+                              .at(-1) ?? application.updatedAt
+                          ).slice(0, 10),
+                        ),
+                      })}
                 </div>
               </li>
             ))}

@@ -13,14 +13,16 @@ import {
   type Place,
   type Profile,
   type ProfileText,
+  profileLanguages,
   type Section,
   type SkillGroup,
   type SkillsSection,
 } from "@carnet/core/profile";
 import { tr } from "@carnet/core/text";
-import { type ReactNode, useContext, useId } from "react";
+import { type ReactNode, useContext, useId, useState } from "react";
 import { Icon } from "~/components/icons";
 import {
+  ConfirmDialog,
   MenuItem,
   MenuLabel,
   MenuSeparator,
@@ -29,11 +31,17 @@ import {
 } from "~/components/overlays";
 import { type HandleProps, SortableList } from "~/components/sortable";
 import { Button, IconButton } from "~/components/ui";
-import { type Pair, pick, t, uiLang } from "~/i18n";
+import { t, uiLang } from "~/i18n";
+import {
+  presetOf,
+  presetTitle,
+  type SectionPreset,
+  sectionPresets,
+} from "~/lib/section-presets";
 import {
   BulletsField,
   ItemsField,
-  lacking,
+  missingLangs,
   PeriodFields,
   TagsField,
   TextField,
@@ -66,7 +74,11 @@ export function placeOf(
 
 /** The text as the editor shows it in a title or a list. */
 export const shownIn = (writing: Writing) => (text: ProfileText | undefined) =>
-  tr(text, writing === "both" ? uiLang() : writing);
+  tr(
+    text,
+    writing.shown.includes(uiLang()) ? uiLang() : writing.shown[0],
+    writing.languages,
+  );
 
 const entryTexts = (e: Entry) => [
   e.title,
@@ -78,8 +90,10 @@ const entryTexts = (e: Entry) => [
   ...(e.highlights ?? []).map((h) => h.text),
 ];
 const groupTexts = (g: SkillGroup) => [g.name, ...g.items];
-const untranslatedIn = (texts: (ProfileText | undefined)[]) =>
-  texts.some((text) => lacking(text) !== null);
+const untranslatedIn = (
+  texts: (ProfileText | undefined)[],
+  targets: readonly string[],
+) => texts.some((text) => missingLangs(text, targets).length > 0);
 
 /** Where texts still lack a language: what to open, and where to look. */
 export interface Untranslated {
@@ -92,8 +106,8 @@ export interface Untranslated {
   rename?: string;
 }
 
-/** The texts written in one language only, side by side: how many, and where. */
-export function untranslated(profile: Profile) {
+/** The texts missing a translation across `targets` (the profile's active languages). */
+export function untranslated(profile: Profile, targets: readonly string[]) {
   const places: Untranslated[] = [];
   let count = 0;
   let order = 0;
@@ -102,7 +116,9 @@ export function untranslated(profile: Profile) {
     place: Omit<Untranslated, "order">,
   ) => {
     order++;
-    const missing = texts.filter((text) => lacking(text) !== null).length;
+    const missing = texts.filter(
+      (text) => missingLangs(text, targets).length > 0,
+    ).length;
     if (!missing) return;
     count += missing;
     places.push({ ...place, order });
@@ -129,110 +145,9 @@ export function untranslated(profile: Profile) {
   return { places, count };
 }
 
-interface Preset {
-  id: string;
-  kind: Section["kind"];
-  name: Pair;
-  add?: Pair;
-  /** What an entry's title and subtitle are, in this kind of section. */
-  labels?: { title: Pair; subtitle: Pair; note?: Pair };
-  repository?: boolean;
-  /** Skill groups: what the group's name and items are. */
-  group?: { name: Pair; items: Pair };
-}
-
-const presets: Preset[] = [
-  {
-    id: "experience",
-    kind: "entries",
-    name: { fr: "Expérience professionnelle", en: "Work Experience" },
-    add: { fr: "Ajouter une expérience", en: "Add an experience" },
-    labels: {
-      title: { fr: "Poste", en: "Job title" },
-      subtitle: { fr: "Employeur", en: "Employer" },
-    },
-  },
-  {
-    id: "education",
-    kind: "entries",
-    name: { fr: "Formation", en: "Education" },
-    add: { fr: "Ajouter une formation", en: "Add a course" },
-    labels: {
-      title: { fr: "Diplôme ou formation", en: "Degree or course" },
-      subtitle: { fr: "École ou organisme", en: "School or provider" },
-    },
-  },
-  {
-    id: "projects",
-    kind: "entries",
-    name: { fr: "Projets", en: "Projects" },
-    add: { fr: "Ajouter un projet", en: "Add a project" },
-    labels: {
-      title: { fr: "Nom du projet", en: "Project name" },
-      subtitle: {
-        fr: "Cadre (entreprise, cours…)",
-        en: "Setting (company, course…)",
-      },
-      note: { fr: "Contexte", en: "Context" },
-    },
-    repository: true,
-  },
-  {
-    id: "volunteering",
-    kind: "entries",
-    name: { fr: "Bénévolat", en: "Volunteering" },
-    add: { fr: "Ajouter un engagement", en: "Add a role" },
-    labels: {
-      title: { fr: "Rôle", en: "Role" },
-      subtitle: { fr: "Association", en: "Organisation" },
-    },
-  },
-  {
-    id: "certifications",
-    kind: "entries",
-    name: { fr: "Certifications", en: "Certifications" },
-    add: { fr: "Ajouter une certification", en: "Add a certification" },
-    labels: {
-      title: { fr: "Certification", en: "Certification" },
-      subtitle: { fr: "Délivrée par", en: "Issued by" },
-    },
-  },
-  {
-    id: "skills",
-    kind: "skills",
-    name: { fr: "Compétences", en: "Skills" },
-    group: {
-      name: { fr: "Nom du groupe", en: "Group name" },
-      items: { fr: "Éléments", en: "Items" },
-    },
-  },
-  {
-    id: "languages",
-    kind: "skills",
-    name: { fr: "Langues", en: "Languages" },
-    add: { fr: "Ajouter une langue", en: "Add a language" },
-    group: {
-      name: { fr: "Langue", en: "Language" },
-      items: { fr: "Niveau, certificat…", en: "Level, certificate…" },
-    },
-  },
-  {
-    id: "interests",
-    kind: "text",
-    name: { fr: "Centres d'intérêt", en: "Interests" },
-  },
-];
-
-const presetOf = (section: Section) =>
-  presets.find(
-    (p) =>
-      p.kind === section.kind &&
-      (section.id === p.id || section.id.startsWith(`${p.id}-`)),
-  );
-
-const genericLabels: NonNullable<Preset["labels"]> = {
-  title: { fr: "Intitulé", en: "Title" },
-  subtitle: { fr: "Organisation", en: "Organisation" },
+const genericLabels: NonNullable<SectionPreset["labels"]> = {
+  title: "preset.generic.title",
+  subtitle: "preset.generic.subtitle",
 };
 
 function ItemCard({
@@ -268,7 +183,7 @@ function ItemCard({
       <div className="group/row flex items-center gap-2 px-3 py-2">
         <span
           {...handle}
-          title={t("Glisser pour réordonner", "Drag to reorder")}
+          title={t("profile.dragToReorder")}
           className="cursor-grab touch-none rounded-xs p-1 text-ink-3 opacity-50 group-hover/row:opacity-100 focus-visible:opacity-100"
         >
           <Icon name="grip" size="sm" />
@@ -284,7 +199,7 @@ function ItemCard({
             <span className="block truncate font-medium">
               {title || (
                 <em className="font-normal text-ink-3">
-                  {t("Sans titre", "Untitled")}
+                  {t("common.untitled")}
                 </em>
               )}
             </span>
@@ -296,7 +211,7 @@ function ItemCard({
           </span>
           {untranslated && (
             <span className="shrink-0 rounded-full bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">
-              {t("À traduire", "To translate")}
+              {t("profile.toTranslate2")}
             </span>
           )}
           <Icon
@@ -335,14 +250,14 @@ function CardFooter({
       <IconButton
         icon="moveUp"
         size="sm"
-        label={t("Monter", "Move up")}
+        label={t("profile.moveUp")}
         disabled={index === 0}
         onClick={() => onMove(index - 1)}
       />
       <IconButton
         icon="moveDown"
         size="sm"
-        label={t("Descendre", "Move down")}
+        label={t("profile.moveDown")}
         disabled={index === count - 1}
         onClick={() => onMove(index + 1)}
       />
@@ -353,7 +268,7 @@ function CardFooter({
         className="ml-auto"
         onClick={onRemove}
       >
-        {t("Supprimer", "Delete")}
+        {t("common.delete")}
       </Button>
     </div>
   );
@@ -367,7 +282,7 @@ const month = (value: string) =>
 function periodLabel(period: Period | undefined) {
   if (!period) return "";
   if (!period.end) return month(period.start);
-  return `${month(period.start)} – ${period.end === "present" ? t("aujourd'hui", "present") : month(period.end)}`;
+  return `${month(period.start)} – ${period.end === "present" ? t("profile.present") : month(period.end)}`;
 }
 
 function Nothing({ children }: { children: ReactNode }) {
@@ -400,7 +315,7 @@ function EntryFields({
   autoFocus,
 }: {
   entry: Entry;
-  preset: Preset | undefined;
+  preset: SectionPreset | undefined;
   change: (recipe: (entry: Entry) => void) => void;
   autoFocus: boolean;
 }) {
@@ -408,7 +323,7 @@ function EntryFields({
   return (
     <>
       <TextField
-        label={pick(labels.title)}
+        label={t(labels.title)}
         value={entry.title}
         autoFocus={autoFocus}
         onChange={(title) =>
@@ -418,29 +333,26 @@ function EntryFields({
         }
       />
       <TextField
-        label={pick(labels.note ?? { fr: "Précision", en: "Detail" })}
-        hint={t(
-          "en italique après l'intitulé, par ex. « Stage »",
-          'in italics after the title, e.g. "Internship"',
-        )}
+        label={t(labels.note ?? "preset.generic.note")}
+        hint={t("profile.inItalicsAfterTheTitle")}
         value={entry.note}
         onChange={(note) => change((e) => assign(e, "note", note))}
       />
       <TextField
-        label={pick(labels.subtitle)}
+        label={t(labels.subtitle)}
         value={entry.subtitle}
         onChange={(subtitle) => change((e) => assign(e, "subtitle", subtitle))}
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <UrlField
-          label={t("Lien", "Link")}
-          hint={t("sur le nom de l'organisation", "on the organisation's name")}
+          label={t("profile.link")}
+          hint={t("profile.onTheOrganisationsName")}
           value={entry.url}
           onChange={(url) => change((e) => assign(e, "url", url))}
         />
         {(preset?.repository || entry.repository) && (
           <UrlField
-            label={t("Code source", "Source code")}
+            label={t("privacy.source.heading")}
             value={entry.repository}
             onChange={(url) => change((e) => assign(e, "repository", url))}
           />
@@ -452,7 +364,7 @@ function EntryFields({
       />
       <div className="flex flex-col gap-4">
         <TextField
-          label={t("Ville", "City")}
+          label={t("common.city")}
           maxLength={80}
           value={entry.location?.city}
           onChange={(city) =>
@@ -462,7 +374,7 @@ function EntryFields({
           }
         />
         <TextField
-          label={t("Pays", "Country")}
+          label={t("profile.country")}
           maxLength={80}
           value={entry.location?.country}
           onChange={(country) =>
@@ -473,7 +385,7 @@ function EntryFields({
         />
       </div>
       <TextField
-        label={t("Description", "Description")}
+        label={t("common.description")}
         multiline
         value={entry.summary}
         onChange={(summary) => change((e) => assign(e, "summary", summary))}
@@ -485,8 +397,8 @@ function EntryFields({
         }
       />
       <TagsField
-        label={t("Outils et technologies", "Tools and technologies")}
-        hint={t("en italique sous l'intitulé", "in italics under the title")}
+        label={t("profile.toolsAndTechnologies")}
+        hint={t("profile.inItalicsUnderTheTitle")}
         value={entry.tags}
         onChange={(tags) => change((e) => assign(e, "tags", tags))}
       />
@@ -524,26 +436,19 @@ function EntriesBody({
       const s = findEntries(p, sid);
       if (s) s.entries = s.entries.filter((e) => e.id !== entry.id);
     });
-    undoToast(
-      t("Élément supprimé du profil", "Item deleted from the profile"),
-      () =>
-        update((p) => {
-          const s = findEntries(p, sid);
-          if (s && !s.entries.some((e) => e.id === entry.id))
-            s.entries.splice(index, 0, entry);
-        }),
+    undoToast(t("profile.itemDeletedFromTheProfile"), () =>
+      update((p) => {
+        const s = findEntries(p, sid);
+        if (s && !s.entries.some((e) => e.id === entry.id))
+          s.entries.splice(index, 0, entry);
+      }),
     );
   };
 
   return (
     <div className="flex flex-col">
       {entries.length === 0 && (
-        <Nothing>
-          {t(
-            "Rien pour l'instant. Ajoutez le plus récent en premier.",
-            "Nothing yet. Add the most recent first.",
-          )}
-        </Nothing>
+        <Nothing>{t("profile.nothingYetAddTheMost")}</Nothing>
       )}
       <SortableList items={entries} getId={(e) => e.id} onMove={reorder}>
         {(entry, handle) => {
@@ -559,7 +464,8 @@ function EntriesBody({
                   .join(" · ")}
                 handle={handle}
                 untranslated={
-                  writing === "both" && untranslatedIn(entryTexts(entry))
+                  writing.languages.length > 1 &&
+                  untranslatedIn(entryTexts(entry), writing.shown)
                 }
                 open={open === key}
                 onToggle={() => {
@@ -603,8 +509,8 @@ function SkillsBody({
   const writing = useContext(WritingContext);
   const shown = shownIn(writing);
   const labels = presetOf(section)?.group ?? {
-    name: { fr: "Nom du groupe", en: "Group name" },
-    items: { fr: "Éléments", en: "Items" },
+    name: "preset.skills.groupName" as const,
+    items: "preset.skills.groupItems" as const,
   };
   const sid = section.id;
   const groups = section.groups;
@@ -626,26 +532,19 @@ function SkillsBody({
       const s = findGroups(p, sid);
       if (s) s.groups = s.groups.filter((g) => g.id !== group.id);
     });
-    undoToast(
-      t("Groupe supprimé du profil", "Group deleted from the profile"),
-      () =>
-        update((p) => {
-          const s = findGroups(p, sid);
-          if (s && !s.groups.some((g) => g.id === group.id))
-            s.groups.splice(index, 0, group);
-        }),
+    undoToast(t("profile.groupDeletedFromTheProfile"), () =>
+      update((p) => {
+        const s = findGroups(p, sid);
+        if (s && !s.groups.some((g) => g.id === group.id))
+          s.groups.splice(index, 0, group);
+      }),
     );
   };
 
   return (
     <div className="flex flex-col">
       {groups.length === 0 && (
-        <Nothing>
-          {t(
-            "Rien pour l'instant. Sur le CV, chaque groupe fait une ligne : « Outils : Canva, Excel ».",
-            'Nothing yet. On the CV, each group is one line: "Tools: Canva, Excel".',
-          )}
-        </Nothing>
+        <Nothing>{t("profile.nothingYetOnTheCv")}</Nothing>
       )}
       <SortableList items={groups} getId={(g) => g.id} onMove={reorder}>
         {(group, handle) => {
@@ -659,7 +558,8 @@ function SkillsBody({
                 subtitle={group.items.map(shown).join(", ")}
                 handle={handle}
                 untranslated={
-                  writing === "both" && untranslatedIn(groupTexts(group))
+                  writing.languages.length > 1 &&
+                  untranslatedIn(groupTexts(group), writing.shown)
                 }
                 open={open === key}
                 onToggle={() => {
@@ -668,7 +568,7 @@ function SkillsBody({
                 }}
               >
                 <TextField
-                  label={pick(labels.name)}
+                  label={t(labels.name)}
                   value={group.name}
                   autoFocus={fresh === key}
                   onChange={(name) =>
@@ -678,7 +578,7 @@ function SkillsBody({
                   }
                 />
                 <ItemsField
-                  label={pick(labels.items)}
+                  label={t(labels.items)}
                   value={group.items}
                   onChange={(items) =>
                     change(group.id, (g) => {
@@ -717,11 +617,22 @@ export function SectionBlock({
   setRenaming: (on: boolean) => void;
 }) {
   const writing = useContext(WritingContext);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const shown = shownIn(writing);
   const { update, setOpen, setFresh } = state;
   const sid = section.id;
   const preset = presetOf(section);
   const title = shown(section.title);
+  const hasContent =
+    section.kind === "entries"
+      ? section.entries.length > 0
+      : section.kind === "skills"
+        ? section.groups.length > 0
+        : Boolean(
+            typeof section.text === "string"
+              ? section.text.trim()
+              : Object.values(section.text).some((v) => v?.trim()),
+          );
 
   const moveTo = (to: number) =>
     update((p) => {
@@ -731,13 +642,11 @@ export function SectionBlock({
     update((p) => {
       p.sections = p.sections.filter((s) => s.id !== sid);
     });
-    undoToast(
-      t(`Section « ${title} » supprimée`, `Section "${title}" deleted`),
-      () =>
-        update((p) => {
-          if (!p.sections.some((s) => s.id === sid))
-            p.sections.splice(index, 0, section);
-        }),
+    undoToast(t("profile.sectionDeleted", { title }), () =>
+      update((p) => {
+        if (!p.sections.some((s) => s.id === sid))
+          p.sections.splice(index, 0, section);
+      }),
     );
   };
   const addItem = () => {
@@ -770,27 +679,24 @@ export function SectionBlock({
       <div className="mb-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 id={`h-${sid}`} className="truncate text-lg font-semibold">
-            {title || t("Section sans titre", "Untitled section")}
+            {title || t("profile.untitledSection")}
           </h2>
           <p className="text-sm text-ink-3">
             {section.kind === "entries"
-              ? t("Une liste d'éléments datés.", "A list of dated items.")
+              ? t("profile.aListOfDatedItems")
               : section.kind === "skills"
-                ? t(
-                    "Des groupes d'éléments, une ligne chacun.",
-                    "Groups of items, one line each.",
-                  )
-                : t("Un paragraphe.", "A paragraph.")}
+                ? t("profile.groupsOfItemsOneLine")
+                : t("profile.aParagraph")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {section.kind !== "text" && (
             <Button size="sm" icon="plus" disabled={full} onClick={addItem}>
               {preset?.add
-                ? pick(preset.add)
+                ? t(preset.add)
                 : section.kind === "skills"
-                  ? t("Ajouter un groupe", "Add a group")
-                  : t("Ajouter", "Add")}
+                  ? t("profile.addAGroup")
+                  : t("common.add")}
             </Button>
           )}
           <Popover
@@ -798,7 +704,7 @@ export function SectionBlock({
             button={(props) => (
               <IconButton
                 icon="more"
-                label={t(`Actions : ${title}`, `Actions: ${title}`)}
+                label={t("profile.actions", { title })}
                 {...props}
               />
             )}
@@ -812,7 +718,7 @@ export function SectionBlock({
                     setRenaming(true);
                   }}
                 >
-                  {t("Renommer", "Rename")}
+                  {t("common.rename")}
                 </MenuItem>
                 <MenuItem
                   icon="moveUp"
@@ -822,7 +728,7 @@ export function SectionBlock({
                     moveTo(index - 1);
                   }}
                 >
-                  {t("Monter", "Move up")}
+                  {t("profile.moveUp")}
                 </MenuItem>
                 <MenuItem
                   icon="moveDown"
@@ -832,7 +738,7 @@ export function SectionBlock({
                     moveTo(index + 1);
                   }}
                 >
-                  {t("Descendre", "Move down")}
+                  {t("profile.moveDown")}
                 </MenuItem>
                 <MenuSeparator />
                 <MenuItem
@@ -840,10 +746,11 @@ export function SectionBlock({
                   danger
                   onSelect={() => {
                     close();
-                    remove();
+                    if (hasContent) setConfirmDelete(true);
+                    else remove();
                   }}
                 >
-                  {t("Supprimer la section", "Delete the section")}
+                  {t("profile.deleteTheSection")}
                 </MenuItem>
               </>
             )}
@@ -857,11 +764,8 @@ export function SectionBlock({
           className="mb-3 flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-sm"
         >
           <TextField
-            label={t("Titre de la section", "Section title")}
-            hint={t(
-              "tel qu'il s'affiche sur vos CV",
-              "as it shows on your CVs",
-            )}
+            label={t("profile.sectionTitle")}
+            hint={t("profile.asItShowsOnYour")}
             maxLength={120}
             autoFocus
             value={section.title}
@@ -878,7 +782,7 @@ export function SectionBlock({
             className="self-start"
             onClick={() => setRenaming(false)}
           >
-            {t("Terminé", "Done")}
+            {t("profile.done")}
           </Button>
         </div>
       )}
@@ -892,7 +796,7 @@ export function SectionBlock({
       {section.kind === "text" && (
         <div className="rounded-lg border border-line bg-surface p-4 shadow-sm">
           <TextField
-            label={t("Texte", "Text")}
+            label={t("profile.text")}
             hideLabel
             multiline
             value={section.text}
@@ -905,6 +809,17 @@ export function SectionBlock({
           />
         </div>
       )}
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={t("profile.deleteThisSection")}
+        message={t("profile.deleteSectionConfirm", {
+          title: title || t("profile.untitledSection"),
+        })}
+        confirmLabel={t("common.delete")}
+        danger
+        onConfirm={remove}
+      />
     </section>
   );
 }
@@ -920,8 +835,8 @@ export function AddSection({
   onAdded: (id: string, rename: boolean) => void;
 }) {
   const taken = profile.sections.map((s) => s.id);
-  const available = presets.filter(
-    (p) => !profile.sections.some((s) => presetOf(s) === p),
+  const available = sectionPresets.filter(
+    (p) => !profile.sections.some((s) => presetOf(s)?.id === p.id),
   );
   const add = (kind: Section["kind"], title: ProfileText, base?: string) => {
     const id = base && !taken.includes(base) ? base : newId(taken);
@@ -936,64 +851,64 @@ export function AddSection({
     });
     onAdded(id, !base);
   };
-  const custom = { fr: "Nouvelle section", en: "New section" };
+  const custom: ProfileText = {
+    fr: "Nouvelle section",
+    en: "New section",
+    nl: "Nieuwe sectie",
+    de: "Neuer Abschnitt",
+  };
+  const activeLangs = profileLanguages(profile);
   return (
     <Popover
       button={(props) => (
         <Button icon="plus" disabled={profile.sections.length >= 20} {...props}>
-          {t("Ajouter une section", "Add a section")}
+          {t("profile.addASection")}
         </Button>
       )}
     >
       {(close) => (
         <>
           {available.length > 0 && (
-            <MenuLabel>{t("Sections courantes", "Common sections")}</MenuLabel>
+            <MenuLabel>{t("profile.commonSections")}</MenuLabel>
           )}
           {available.map((p) => (
             <MenuItem
               key={p.id}
               onSelect={() => {
                 close();
-                add(p.kind, { ...p.name }, p.id);
+                add(p.kind, presetTitle(p, activeLangs), p.id);
               }}
             >
-              {pick(p.name)}
+              {t(p.name)}
             </MenuItem>
           ))}
           {available.length > 0 && <MenuSeparator />}
           <MenuItem
-            hint={t(
-              "Des éléments datés, avec lieu et points",
-              "Dated items, with place and points",
-            )}
+            hint={t("profile.datedItemsWithPlaceAnd")}
             onSelect={() => {
               close();
               add("entries", custom);
             }}
           >
-            {t("Liste libre", "Custom list")}
+            {t("profile.customList")}
           </MenuItem>
           <MenuItem
-            hint={t(
-              "Des lignes « nom : éléments »",
-              'Lines like "name: items"',
-            )}
+            hint={t("profile.linesLikeNameItems")}
             onSelect={() => {
               close();
               add("skills", custom);
             }}
           >
-            {t("Groupes d'éléments", "Groups of items")}
+            {t("profile.groupsOfItems")}
           </MenuItem>
           <MenuItem
-            hint={t("Un paragraphe", "A paragraph")}
+            hint={t("profile.aParagraph2")}
             onSelect={() => {
               close();
               add("text", custom);
             }}
           >
-            {t("Texte libre", "Free text")}
+            {t("profile.freeText")}
           </MenuItem>
         </>
       )}

@@ -1,6 +1,6 @@
 /** Dates, places and addresses as printed on documents and on the portfolio. */
 import type { Period, Place } from "./schema.ts";
-import { capitalize, type Lang, tr } from "./text.ts";
+import { capitalize, type Lang, primaryLang, tr } from "./text.ts";
 
 type DateStyle = "numeric" | "long";
 
@@ -56,7 +56,10 @@ export function displayUrl(url: string) {
     .replace(/\/$/, "");
 }
 
-/** The date of a letter: "1er décembre 2026", "December 1, 2026". */
+/**
+ * The date of a letter, formatted naturally for its language:
+ * "1er décembre 2026", "December 1, 2026", "1 december 2026", "1. Dezember 2026".
+ */
 export function letterDate(value: string, lang: Lang): string {
   const m = /^~?(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(value);
   if (!m) return "";
@@ -64,13 +67,29 @@ export function letterDate(value: string, lang: Lang): string {
   const month = m[2] ? Number(m[2]) : 0;
   const day = m[3] ? Number(m[3]) : 0;
   if (!month) return String(year);
-  const name = new Intl.DateTimeFormat(lang, {
-    month: "long",
-    timeZone: "UTC",
-  }).format(Date.UTC(year, month - 1, 1));
-  if (lang === "en") return day ? `${name} ${day}, ${year}` : `${name} ${year}`;
-  if (!day) return `${name} ${year}`;
-  return `${day === 1 ? "1er" : day} ${name} ${year}`;
+  const base = primaryLang(lang);
+  const date = Date.UTC(year, month - 1, day || 1);
+  if (base === "fr" || base === "en" || base === "nl" || base === "de") {
+    const name = new Intl.DateTimeFormat(lang, {
+      month: "long",
+      timeZone: "UTC",
+    }).format(Date.UTC(year, month - 1, 1));
+    if (!day) return `${name} ${year}`;
+    if (base === "en") return `${name} ${day}, ${year}`;
+    if (base === "fr") return `${day === 1 ? "1er" : day} ${name} ${year}`;
+    if (base === "de") return `${day}. ${name} ${year}`;
+    return `${day} ${name} ${year}`;
+  }
+  try {
+    return new Intl.DateTimeFormat(lang, {
+      ...(day ? { day: "numeric" } : {}),
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date);
+  } catch {
+    return `${year}-${String(month).padStart(2, "0")}${day ? `-${String(day).padStart(2, "0")}` : ""}`;
+  }
 }
 
 /** Only addresses a document may link to: web pages, e-mail, phone. */
