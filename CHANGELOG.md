@@ -3,6 +3,21 @@
 Newest first. Versions follow [semantic versioning](https://semver.org): a
 feature bumps the minor version (v1.1.0), a fix the patch version (v1.0.1).
 
+## v1.0.2 – 2026-12-06
+
+### Carnet (`apps/carnet`)
+
+- Updated the AI model catalog and pricing across all four providers:
+  - **Google Gemini:** added Gemini 4 Hydrogen, Gemini 4 Neon and Gemini 4
+    Carbon alongside Gemini 3.5 Flash-Lite and Gemini 3.8 Flash.
+  - **Anthropic:** added Claude Fable 5.2 alongside Haiku 5.5, Sonnet 5.5 and
+    Opus 5.5.
+  - **OpenAI:** added GPT-6.2 Astra alongside GPT-6 Luna, GPT-6.1 Terra and
+    GPT-6.2 Sol.
+  - **OpenRouter:** added Mistral Large 4, Gemini 4 Hydrogen, GPT-6.2 Sol,
+    Gemini 4 Neon and Claude Opus 5.5 (and updated Mistral Small to Mistral
+    Small 4).
+
 ## v1.0.1 – 2026-12-06
 
 ### Carnet (`apps/carnet`)
