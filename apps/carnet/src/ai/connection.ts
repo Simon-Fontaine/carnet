@@ -143,7 +143,7 @@ export function keyProblem(provider: ProviderId, key: string): string | null {
       label: providers[owner].label,
       value: providers[provider].label,
     });
-  if (!owner || /\s/.test(key) || key.length < 20)
+  if (/\s/.test(key) || key.length < 20)
     return t("ai.thisIsntACompleteKey", { label: providers[provider].label });
   return null;
 }

@@ -3,6 +3,23 @@
 Newest first. Versions follow [semantic versioning](https://semver.org): a
 feature bumps the minor version (v1.1.0), a fix the patch version (v1.0.1).
 
+## v1.0.1 – 2026-12-06
+
+### Carnet (`apps/carnet`)
+
+- Accept Google Gemini's new `AQ.` API keys (alongside legacy `AIza` keys) in
+  Settings and stop rejecting unfamiliar key prefixes before testing them with
+  the provider.
+- Support editing an entry's tool/technology list (`set_entry_tags`) and
+  removing a bullet (`remove_highlight`) through `propose_profile_edits`, with
+  per-operation schema guidance and field-path Zod validation errors.
+- Guarantee the assistant never ends a turn with an empty reply when tool
+  validation retries exhaust, a model returns empty content, or a request is
+  refused, while preserving balanced tool replay for follow-up turns.
+- Include the current user prompt when checking unknown terms on profile edits,
+  and accept both `output_text` and `text` message parts from Responses API
+  providers.
+
 ## v1.0.0 – 2026-12-06
 
 First public release: **Carnet**

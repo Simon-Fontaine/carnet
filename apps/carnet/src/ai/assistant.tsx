@@ -313,7 +313,7 @@ function UnifiedChat({
     }));
   };
 
-  const handle = (call: ToolCall): Handled => {
+  const handle = (call: ToolCall, currentPrompt = ""): Handled => {
     const currentStore = getStore();
     if (call.name === "propose_edits") {
       const obj =
@@ -445,9 +445,13 @@ function UnifiedChat({
     }
 
     if (call.name === "propose_profile_edits") {
-      const said = (conversation?.items ?? [])
-        .filter((i) => i.kind === "user")
-        .map((i) => i.text)
+      const said = [
+        ...(conversation?.items ?? [])
+          .filter((i) => i.kind === "user")
+          .map((i) => i.text),
+        currentPrompt,
+      ]
+        .filter(Boolean)
         .join("\n");
       const { proposals, errors } = validateProfileBatch(
         call.input,
@@ -581,7 +585,7 @@ function UnifiedChat({
       tools: unifiedToolSpecs,
       readUrls: providers[target.provider].readsUrls && URL_RE.test(text),
       handle: (call) => {
-        const handled = handle(call);
+        const handled = handle(call, text);
         if (handled.batch && !handled.batch.documentId)
           proposedDoc += handled.batch.proposals.length;
         else if (

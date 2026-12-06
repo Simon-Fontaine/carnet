@@ -154,7 +154,7 @@ export const providers: Record<ProviderId, ProviderInfo> = {
       },
     ],
     keyUrl: "https://aistudio.google.com/apikey",
-    keyPattern: /^AIza/,
+    keyPattern: /^(?:AIza|AQ\.)/,
     readsUrls: true,
     origin: "https://generativelanguage.googleapis.com",
   },

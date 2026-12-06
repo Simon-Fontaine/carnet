@@ -365,6 +365,13 @@ export interface LocalActionOverrides {
   place?: string;
 }
 
+function describeZodError(error: z.ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return "invalid";
+  const path = issue.path.length ? `${issue.path.join(".")}: ` : "";
+  return `${path}${issue.message}`;
+}
+
 export function validateActionBatch(
   input: unknown,
   store: Store,
@@ -388,9 +395,7 @@ export function validateActionBatch(
   raw.forEach((item, index) => {
     const parsed = appActionSchema.safeParse(item);
     if (!parsed.success) {
-      errors.push(
-        `Action #${index + 1}: ${parsed.error.issues[0]?.message ?? "invalid"}`,
-      );
+      errors.push(`Action #${index + 1}: ${describeZodError(parsed.error)}`);
       return;
     }
     const action = parsed.data;
@@ -800,6 +805,14 @@ export const profileEditSchema = z.discriminatedUnion("op", [
     reason: reasonField,
   }),
   z.object({
+    op: z.literal("set_entry_tags"),
+    sectionId: z.string().min(1).max(64),
+    entryId: z.string().min(1).max(64),
+    tags: z.array(z.string().min(1).max(40)).max(20),
+    lang: z.string().regex(LANG_CODE_RE).optional(),
+    reason: reasonField,
+  }),
+  z.object({
     op: z.literal("add_entry"),
     sectionId: z.string().min(1).max(64),
     lang: z.string().regex(LANG_CODE_RE),
@@ -827,6 +840,14 @@ export const profileEditSchema = z.discriminatedUnion("op", [
     highlightId: z.string().min(1).max(64),
     lang: z.string().regex(LANG_CODE_RE),
     text: z.string().min(1).max(500),
+    reason: reasonField,
+  }),
+  z.object({
+    op: z.literal("remove_highlight"),
+    sectionId: z.string().min(1).max(64),
+    entryId: z.string().min(1).max(64),
+    highlightId: z.string().min(1).max(64),
+    lang: z.string().regex(LANG_CODE_RE).optional(),
     reason: reasonField,
   }),
   z.object({
@@ -887,14 +908,14 @@ export function validateProfileBatch(
     const parsed = profileEditSchema.safeParse(item);
     if (!parsed.success) {
       errors.push(
-        `Profile edit #${index + 1}: ${parsed.error.issues[0]?.message ?? "invalid"}`,
+        `Profile edit #${index + 1}: ${describeZodError(parsed.error)}`,
       );
       return;
     }
     const edit = parsed.data;
     const id = `${prefix}-${index}`;
     const reason = edit.reason?.trim() ?? "";
-    const langTag = langName(edit.lang, uiLang());
+    const langTag = edit.lang ? langName(edit.lang, uiLang()) : "";
 
     switch (edit.op) {
       case "set_headline": {
@@ -942,6 +963,29 @@ export function validateProfileBatch(
           before,
           after: edit.text,
           unknown: newTerms(edit.text, corpus),
+          reason,
+        });
+        break;
+      }
+      case "set_entry_tags": {
+        const sec = profile.sections.find((s) => s.id === edit.sectionId);
+        const entry =
+          sec?.kind === "entries"
+            ? sec.entries.find((e) => e.id === edit.entryId)
+            : undefined;
+        if (!entry) {
+          errors.push(`No entry "${edit.entryId}" in "${edit.sectionId}".`);
+          return;
+        }
+        const before = (entry.tags ?? []).join(", ");
+        const after = edit.tags.join(", ");
+        proposals.push({
+          id,
+          edit,
+          label: `${tr(entry.title, uiLang()) || edit.entryId} · ${t("profile.toolsAndTechnologies")}`,
+          before,
+          after,
+          unknown: newTerms(after, corpus),
           reason,
         });
         break;
@@ -1018,6 +1062,29 @@ export function validateProfileBatch(
         });
         break;
       }
+      case "remove_highlight": {
+        const sec = profile.sections.find((s) => s.id === edit.sectionId);
+        const entry =
+          sec?.kind === "entries"
+            ? sec.entries.find((e) => e.id === edit.entryId)
+            : undefined;
+        const hl = entry?.highlights?.find((h) => h.id === edit.highlightId);
+        if (!entry || !hl) {
+          errors.push(`No highlight "${edit.highlightId}".`);
+          return;
+        }
+        const before = tr(hl.text, edit.lang ?? uiLang());
+        proposals.push({
+          id,
+          edit,
+          label: `${tr(entry.title, uiLang()) || edit.entryId} · ${t("ai.removeAPoint")}`,
+          before,
+          after: "",
+          unknown: [],
+          reason,
+        });
+        break;
+      }
       case "set_skill_group": {
         const sec = profile.sections.find((s) => s.id === edit.sectionId);
         if (sec?.kind !== "skills") {
@@ -1080,7 +1147,7 @@ export function applyProfileProposal(proposal: ProfileProposal): {
   const edit = proposal.edit;
   const res = editProfile((profile) => {
     const langs = profileLanguages(profile);
-    ensureProfileLang(profile, edit.lang);
+    if (edit.lang) ensureProfileLang(profile, edit.lang);
     switch (edit.op) {
       case "set_headline":
         profile.headline = withLang(
@@ -1108,6 +1175,16 @@ export function applyProfileProposal(proposal: ProfileProposal): {
         const next = withLang(entry[edit.field], edit.lang, edit.text, langs);
         if (edit.field === "title") entry.title = next;
         else entry[edit.field] = next;
+        break;
+      }
+      case "set_entry_tags": {
+        const sec = profile.sections.find((s) => s.id === edit.sectionId);
+        const entry =
+          sec?.kind === "entries"
+            ? sec.entries.find((e) => e.id === edit.entryId)
+            : undefined;
+        if (!entry) return;
+        entry.tags = edit.tags.length ? edit.tags : undefined;
         break;
       }
       case "add_entry": {
@@ -1154,6 +1231,19 @@ export function applyProfileProposal(proposal: ProfileProposal): {
         const hl = entry?.highlights?.find((h) => h.id === edit.highlightId);
         if (!hl) return;
         hl.text = withLang(hl.text, edit.lang, edit.text, langs);
+        break;
+      }
+      case "remove_highlight": {
+        const sec = profile.sections.find((s) => s.id === edit.sectionId);
+        const entry =
+          sec?.kind === "entries"
+            ? sec.entries.find((e) => e.id === edit.entryId)
+            : undefined;
+        if (!entry?.highlights) return;
+        entry.highlights = entry.highlights.filter(
+          (h) => h.id !== edit.highlightId,
+        );
+        if (!entry.highlights.length) delete entry.highlights;
         break;
       }
       case "set_skill_group": {
@@ -1228,7 +1318,7 @@ export function validateCreateDoc(
   const parsed = createDocSchema.safeParse(input);
   if (!parsed.success) {
     return {
-      error: `Invalid create_document arguments: ${parsed.error.issues[0]?.message ?? "invalid"}`,
+      error: `Invalid create_document arguments: ${describeZodError(parsed.error)}`,
     };
   }
   const spec = parsed.data;
@@ -1445,13 +1535,14 @@ export const proposeActionsSpec: ToolSpec = {
 export const proposeProfileEditsSpec: ToolSpec = {
   name: "propose_profile_edits",
   description:
-    "Propose targeted, language-aware updates to the person's master profile (headline, summary, entries, highlights, skill groups, text sections). Never touches name, contact details or photo. Shown in a review card before saving.",
+    "Propose targeted, language-aware updates to the person's master profile (headline, summary, entry texts, entry tool/technology tags, highlights, skill groups, text sections). Call get_profile first for exact sectionId, entryId, highlightId and groupId values. Never touches name, contact details or photo. Shown in a review card before saving.",
   schema: {
     type: "object",
     properties: {
       edits: {
         type: "array",
-        description: "At most 10 profile edits.",
+        description:
+          "At most 10 profile edits. Required fields per op: set_headline {lang, text}; set_summary {lang, text}; set_entry_text {sectionId, entryId, field, lang, text}; set_entry_tags {sectionId, entryId, tags}; add_entry {sectionId, lang, title, ...}; add_highlight {sectionId, entryId, lang, text}; update_highlight {sectionId, entryId, highlightId, lang, text}; remove_highlight {sectionId, entryId, highlightId}; set_skill_group {sectionId, groupId?, lang, name, items}; set_section_text {sectionId, lang, text}.",
         items: {
           type: "object",
           properties: {
@@ -1461,24 +1552,43 @@ export const proposeProfileEditsSpec: ToolSpec = {
                 "set_headline",
                 "set_summary",
                 "set_entry_text",
+                "set_entry_tags",
                 "add_entry",
                 "add_highlight",
                 "update_highlight",
+                "remove_highlight",
                 "set_skill_group",
                 "set_section_text",
               ],
             },
             lang: {
               type: "string",
-              description: 'Language code, e.g. "fr", "en", "nl", "de".',
+              description:
+                'Language code, e.g. "fr", "en", "nl", "de". Required for text ops; omit for set_entry_tags / remove_highlight.',
             },
-            sectionId: { type: "string" },
-            entryId: { type: "string" },
-            highlightId: { type: "string" },
-            groupId: { type: "string" },
+            sectionId: {
+              type: "string",
+              description: "Profile section id from get_profile.",
+            },
+            entryId: {
+              type: "string",
+              description: "Entry id inside sectionId from get_profile.",
+            },
+            highlightId: {
+              type: "string",
+              description:
+                "Highlight/bullet id inside entryId from get_profile (for update_highlight / remove_highlight).",
+            },
+            groupId: {
+              type: "string",
+              description:
+                "Skill group id from get_profile (omit to add a new skill group).",
+            },
             field: {
               type: "string",
               enum: ["title", "subtitle", "note", "summary"],
+              description:
+                "For set_entry_text only (use set_entry_tags for tags).",
             },
             text: { type: "string" },
             title: { type: "string" },
@@ -1492,13 +1602,18 @@ export const proposeProfileEditsSpec: ToolSpec = {
                 end: { type: "string" },
               },
             },
-            tags: { type: "array", items: { type: "string" } },
+            tags: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                "Full replacement list of tools/technologies on the entry (for set_entry_tags or add_entry).",
+            },
             highlights: { type: "array", items: { type: "string" } },
             name: { type: "string" },
             items: { type: "array", items: { type: "string" } },
             reason: { type: "string" },
           },
-          required: ["op", "lang"],
+          required: ["op"],
         },
       },
     },

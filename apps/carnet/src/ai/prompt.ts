@@ -20,7 +20,7 @@ import type { ToolSpec } from "./tools";
 export type { ToolSpec };
 
 /** Increment whenever system instructions or available tools change materially. */
-export const PROMPT_VERSION = 2;
+export const PROMPT_VERSION = 3;
 
 const cvOps = `Document edit operations for a CV ("op" inside propose_edits):
 - set_text {key, text}: reword one text of this CV (headline, section title, entry title/subtitle/note/summary/tags, bullet, skill group name/items, text section). Only this CV changes, never the profile.

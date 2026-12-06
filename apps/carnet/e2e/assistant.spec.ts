@@ -70,6 +70,13 @@ test("Anthropic: offer, proposals, decisions, history, paste mode", async ({
     await expect(
       openai.getByText("ressemble à une clé Anthropic"),
     ).toBeVisible();
+    await openai
+      .getByLabel("Clé API OpenAI")
+      .fill(`AQ.Ab8RN6${"y".repeat(35)}`);
+    await openai.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(
+      openai.getByText("ressemble à une clé Google Gemini"),
+    ).toBeVisible();
     const anthropic = providerRow(page, "Anthropic (Claude)");
     await anthropic
       .getByLabel("Clé API Anthropic (Claude)")
@@ -267,7 +274,7 @@ for (const { provider, name, key, replayed } of [
   {
     provider: "gemini",
     name: "Google Gemini",
-    key: `AIza${"x".repeat(35)}`,
+    key: `AQ.Ab8RN6${"x".repeat(35)}`,
     // The tool's result goes back with the model's thought signature.
     replayed: ["function_result", "c2lnbmF0dXJl"],
   },
@@ -450,6 +457,57 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
     await aside.getByRole("radio", { name: "Recherche" }).click();
     await expect(
       aside.getByText("Réponse après nouvelle tentative."),
+    ).toBeVisible();
+  });
+
+  await test.step("profile tag edits via Review Card, and failed proposals show an error", async () => {
+    await page.goto("/profile");
+    await settled(page);
+    const profileDrawer = page.getByRole("complementary", {
+      name: "Assistant",
+    });
+    if ((await profileDrawer.count()) === 0) {
+      await page
+        .getByRole("button", { name: "Assistant", exact: true })
+        .click();
+    }
+    await profileDrawer
+      .getByLabel("Message à l'assistant")
+      .fill("Retire Mailchimp des outils de Atelier Corail.");
+    await profileDrawer.getByRole("button", { name: "Envoyer" }).click();
+    await expect(
+      profileDrawer.getByText("Profil consulté").first(),
+    ).toBeVisible();
+    await profileDrawer
+      .getByRole("button", { name: /^Accepter\s*:\s*Chargé de communication/ })
+      .click();
+    await expect
+      .poll(async () => {
+        const store = await readStore(page);
+        const exp = store.profile.sections.find((s) => s.id === "experience");
+        const corail =
+          exp?.kind === "entries"
+            ? exp.entries.find((e) => e.id === "corail")
+            : undefined;
+        return corail?.tags;
+      })
+      .toEqual(["Canva", "InDesign", "Meta Business Suite"]);
+
+    // Exhausted invalid proposals show a clear error instead of a blank turn,
+    // and the next message still succeeds cleanly.
+    await profileDrawer
+      .getByLabel("Message à l'assistant")
+      .fill("simuler proposition invalide");
+    await profileDrawer.getByRole("button", { name: "Envoyer" }).click();
+    await expect(
+      profileDrawer.getByText(
+        /L'assistant n'a pas réussi à formuler sa proposition/,
+      ),
+    ).toBeVisible();
+    await profileDrawer.getByLabel("Message à l'assistant").fill("Merci !");
+    await profileDrawer.getByRole("button", { name: "Envoyer" }).click();
+    await expect(
+      profileDrawer.getByText("Bien noté. Autre chose à revoir ?"),
     ).toBeVisible();
   });
 
