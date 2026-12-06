@@ -292,8 +292,13 @@ for (const { provider, name, key, replayed } of [
     await row.getByLabel(`Clé API ${name}`).fill(key);
     await row.getByRole("button", { name: "Enregistrer" }).click();
     await expect(row.getByText("Utilisé")).toBeVisible();
+    if (provider === "gemini") {
+      await row.getByLabel("Modèle").selectOption("gemini-4-neon");
+    }
     const { body } = await exchange(page, calls, provider);
     for (const part of replayed) expect(body).toContain(part);
+    if (provider === "gemini")
+      expect(body).toContain('"model":"gemini-4-neon"');
   });
 }
 
