@@ -24,7 +24,7 @@ export function InlineField({
   label,
   value,
   onSave,
-  placeholder = t("Ajouter", "Add"),
+  placeholder = t("common.add"),
   multiline,
   type = "text",
   display,
@@ -118,11 +118,8 @@ export function InlineField({
           title={
             hint ??
             (label
-              ? t(
-                  `Modifier : ${label.toLowerCase()}`,
-                  `Edit: ${label.toLowerCase()}`,
-                )
-              : t("Modifier", "Edit"))
+              ? t("inlineField.edit", { value: label.toLowerCase() })
+              : t("common.edit"))
           }
           className={cn(
             box,

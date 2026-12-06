@@ -22,7 +22,7 @@ import { navigate } from "~/router";
 /** "en français", "in English", "in Dutch"… */
 const inLang = (lang: Lang) => {
   const name = langName(lang, uiLang());
-  return t(`en ${name}`, `in ${name}`);
+  return t("documents.in", { name });
 };
 
 export function DocumentsActions({
@@ -48,26 +48,20 @@ export function DocumentsActions({
         align="end"
         button={(props) => (
           <Button icon="plus" {...props}>
-            {t("Nouvelle lettre", "New letter")}
+            {t("documents.newLetter")}
           </Button>
         )}
       >
         {(close) => (
           <div className="max-h-80 overflow-y-auto">
             <MenuItem
-              hint={t(
-                "Pour une candidature, partez plutôt de sa page",
-                "For an application, start from its page instead",
-              )}
+              hint={t("documents.forAnApplicationStartFrom")}
               onSelect={() => {
                 close();
                 open(() => createLetter({ lang: defaultLang }));
               }}
             >
-              {t(
-                `Lettre vierge ${inLang(defaultLang)}`,
-                `Blank letter ${inLang(defaultLang)}`,
-              )}
+              {t("documents.blankLetter", { defaultLang: inLang(defaultLang) })}
             </MenuItem>
             {extraLangs.map((lang) => (
               <MenuItem
@@ -77,17 +71,14 @@ export function DocumentsActions({
                   open(() => createLetter({ lang }));
                 }}
               >
-                {t(
-                  `Lettre vierge ${inLang(lang)}`,
-                  `Blank letter ${inLang(lang)}`,
-                )}
+                {t("documents.blankLetter2", { lang: inLang(lang) })}
               </MenuItem>
             ))}
             {letters.length > 0 && (
               <>
                 <MenuSeparator />
                 <MenuLabel>
-                  {t("Repartir d'une lettre", "Start from a letter")}
+                  {t("documents.startFromALetter")}
                 </MenuLabel>
                 {letters.map((letter) => (
                   <MenuItem
@@ -110,14 +101,14 @@ export function DocumentsActions({
           align="end"
           button={(props) => (
             <Button variant="primary" icon="plus" {...props}>
-              {t("Nouveau CV", "New CV")}
+              {t("common.newCv")}
             </Button>
           )}
         >
           {(close) => (
             <>
               {cvTemplates.length > 0 && (
-                <MenuLabel>{t("À partir de", "Starting from")}</MenuLabel>
+                <MenuLabel>{t("documents.startingFrom")}</MenuLabel>
               )}
               {cvTemplates.map((cv) => (
                 <MenuItem
@@ -127,10 +118,7 @@ export function DocumentsActions({
                     open(() =>
                       createCv({
                         fromId: cv.id,
-                        title: t(
-                          `${cv.title} (variante)`,
-                          `${cv.title} (variant)`,
-                        ),
+                        title: t("documents.variant", { title: cv.title }),
                       }),
                     );
                   }}
@@ -140,24 +128,18 @@ export function DocumentsActions({
               ))}
               {cvTemplates.length > 0 && <MenuSeparator />}
               <MenuItem
-                hint={t(
-                  "Tout votre profil, à trier ensuite",
-                  "Your whole profile, to sort afterwards",
-                )}
+                hint={t("documents.yourWholeProfileToSort")}
                 onSelect={() => {
                   close();
                   open(() =>
                     createCv({
                       lang: defaultLang,
-                      title: t("Nouveau CV", "New CV"),
+                      title: t("common.newCv"),
                     }),
                   );
                 }}
               >
-                {t(
-                  `CV complet ${inLang(defaultLang)}`,
-                  `Full CV ${inLang(defaultLang)}`,
-                )}
+                {t("documents.fullCv", { defaultLang: inLang(defaultLang) })}
               </MenuItem>
               {extraLangs.map((lang) => (
                 <MenuItem
@@ -172,7 +154,7 @@ export function DocumentsActions({
                     );
                   }}
                 >
-                  {t(`CV complet ${inLang(lang)}`, `Full CV ${inLang(lang)}`)}
+                  {t("documents.fullCv2", { lang: inLang(lang) })}
                 </MenuItem>
               ))}
             </>
@@ -191,13 +173,10 @@ export function LibrarySection({ files }: { files: FileRecord[] }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-md font-semibold">
-            {t("Pièces jointes réutilisables", "Reusable attachments")}
+            {t("documents.reusableAttachments")}
           </h2>
           <p className="text-sm text-ink-3">
-            {t(
-              "Proposées à chaque envoi : diplôme, attestation, lettre de recommandation…",
-              "Offered at each send: diploma, certificate, reference letter…",
-            )}
+            {t("documents.offeredAtEachSendDiploma")}
           </p>
         </div>
         <input
@@ -211,7 +190,7 @@ export function LibrarySection({ files }: { files: FileRecord[] }) {
             start(async () => {
               try {
                 await uploadFile({ file, role: "library" });
-                toast(t("Pièce jointe ajoutée", "Attachment added"));
+                toast(t("documents.attachmentAdded"));
               } catch (error) {
                 toastError(error);
               }
@@ -223,7 +202,7 @@ export function LibrarySection({ files }: { files: FileRecord[] }) {
           busy={pending}
           onClick={() => input.current?.click()}
         >
-          {t("Ajouter", "Add")}
+          {t("common.add")}
         </Button>
       </div>
       {files.length ? (
@@ -233,10 +212,7 @@ export function LibrarySection({ files }: { files: FileRecord[] }) {
       ) : (
         <Empty
           compact
-          title={t(
-            "Aucune pièce jointe pour l'instant.",
-            "No attachments yet.",
-          )}
+          title={t("documents.noAttachmentsYet")}
         />
       )}
     </section>

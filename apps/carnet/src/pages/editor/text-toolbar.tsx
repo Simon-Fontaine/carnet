@@ -87,10 +87,7 @@ export function TextToolbar({
       if (!id)
         return toastError(
           new Error(
-            t(
-              "Ce point ne peut pas aller dans le profil.",
-              "This point can't go into the profile.",
-            ),
+            t("editor.thisPointCantGoInto"),
           ),
         );
       updateCv((d) => {
@@ -115,20 +112,14 @@ export function TextToolbar({
       if (missed.length)
         return toastError(
           new Error(
-            t(
-              "Ce texte ne peut pas aller dans le profil.",
-              "This text can't go into the profile.",
-            ),
+            t("editor.thisTextCantGoInto"),
           ),
         );
       updateCv((d) => cvEdit.resetText(d, field.key, lang));
     }
     leave();
     undoToast(
-      t(
-        "Repris dans le profil : vos prochains CV l'auront aussi",
-        "Saved to your profile: your next CVs will have it too",
-      ),
+      t("editor.savedToYourProfileYour"),
       () => {
         saveProfile(beforeProfile);
         updateCv(() => beforeDoc);
@@ -147,28 +138,25 @@ export function TextToolbar({
         <button
           type="button"
           className={btn}
-          title={t("Reprendre le texte du profil", "Reset to profile text")}
+          title={t("editor.resetToProfileText")}
           onClick={() => {
             updateCv((d) => cvEdit.resetText(d, field.key, lang));
             leave();
           }}
         >
           <Icon name="restore" size="xs" />
-          {t("Texte du profil", "Reset to profile")}
+          {t("editor.resetToProfile")}
         </button>
       )}
       {canAdopt && (
         <button
           type="button"
           className={btn}
-          title={t(
-            "Enregistrer cette formulation dans votre profil (pour vos prochains CV)",
-            "Save this wording to your profile (for your next CVs)",
-          )}
+          title={t("editor.saveThisWordingToYour")}
           onClick={adopt}
         >
           <Icon name="profile" size="xs" />
-          {t("Enregistrer dans le profil", "Save to profile")}
+          {t("editor.saveToProfile")}
         </button>
       )}
       {bullet && (
@@ -177,11 +165,8 @@ export function TextToolbar({
           className={cn(btn, "hover:bg-red-soft hover:text-red")}
           title={
             local
-              ? t("Supprimer ce point", "Delete this point")
-              : t(
-                  "Retirer ce point de ce CV (il reste dans le profil)",
-                  "Remove this point from this CV (it stays in the profile)",
-                )
+              ? t("editor.deleteThisPoint")
+              : t("editor.removeThisPointFromThis")
           }
           onClick={() => {
             updateCv((d) =>
@@ -191,7 +176,7 @@ export function TextToolbar({
           }}
         >
           <Icon name="x" size="xs" />
-          {local ? t("Supprimer", "Delete") : t("Retirer", "Remove")}
+          {local ? t("common.delete") : t("common.remove")}
         </button>
       )}
     </div>

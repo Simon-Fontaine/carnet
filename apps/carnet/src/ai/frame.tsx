@@ -61,32 +61,20 @@ export function Notice({ target }: { target: Target }) {
   return (
     <div className="rounded-lg border border-line bg-sunken/60 p-3 text-sm">
       <p className="font-medium text-ink">
-        {t("Avant de commencer", "Before you start")}
+        {t("ai.beforeYouStart")}
       </p>
       <ul className="mt-1.5 list-disc space-y-1 pl-4 text-ink-2">
         <li>
-          {t(
-            `Vos messages et ce dont l'assistant a besoin (candidatures, documents, profil, sans votre nom, vos coordonnées ni votre photo) partent directement de votre navigateur vers ${name}, sans passer par Carnet.`,
-            `Your messages and what the assistant needs (applications, documents, profile, without your name, contact details or photo) go straight from your browser to ${name}, never through Carnet.`,
-          )}
+          {t("ai.yourMessagesAndWhatThe", { name })}
         </li>
         <li>
-          {t(
-            `${name} les traite selon ses propres conditions, et c'est votre compte qui paie`,
-            `${name} handles them under its own terms, and your account pays`,
-          )}
+          {t("ai.handlesThemUnderItsOwn", { name })}
           {price
-            ? t(
-                ` : ${price} par message avec ${modelLabel(target.provider, target.model)}.`,
-                `: ${price} per message with ${modelLabel(target.provider, target.model)}.`,
-              )
+            ? t("ai.perMessageWith", { price, model: modelLabel(target.provider, target.model) })
             : "."}
         </li>
         <li>
-          {t(
-            "L'assistant propose, vous décidez. Relisez toujours ce qu'il écrit.",
-            "The assistant proposes, you decide. Always read what it writes.",
-          )}
+          {t("ai.theAssistantProposesYouDecide")}
         </li>
       </ul>
       <Button
@@ -94,7 +82,7 @@ export function Notice({ target }: { target: Target }) {
         className="mt-3"
         onClick={() => setPrefs({ noticeSeen: true })}
       >
-        {t("J'ai compris", "Got it")}
+        {t("ai.gotIt")}
       </Button>
     </div>
   );
@@ -104,10 +92,7 @@ function Connect({ onPaste }: { onPaste: () => void }) {
   return (
     <div className="flex flex-col gap-3 p-4">
       <p className="text-ink-2">
-        {t(
-          "Connectez une IA pour discuter avec l'assistant. Vos données vont directement de votre navigateur au service choisi, sans passer par Carnet.",
-          "Connect an AI to talk with the assistant. Your data goes straight from your browser to the service you choose, never through Carnet.",
-        )}
+        {t("ai.connectAnAiToTalk")}
       </p>
       <Button
         variant="primary"
@@ -115,22 +100,16 @@ function Connect({ onPaste }: { onPaste: () => void }) {
           void startOpenRouter("saved", location.pathname).catch(toastError)
         }
       >
-        {t("Se connecter avec OpenRouter", "Sign in with OpenRouter")}
+        {t("ai.signInWithOpenrouter")}
       </Button>
       <p className="text-sm text-ink-3">
-        {t(
-          "Un seul compte pour Claude, GPT, Gemini ou Mistral, payé à l'usage. Ou bien :",
-          "One account for Claude, GPT, Gemini or Mistral, paid as you go. Or:",
-        )}
+        {t("ai.oneAccountForClaudeGpt")}
       </p>
       <ButtonLink href="/settings#assistant">
-        {t(
-          "Utiliser une clé Anthropic, OpenAI ou Gemini",
-          "Use an Anthropic, OpenAI or Gemini key",
-        )}
+        {t("ai.useAnAnthropicOpenaiOr")}
       </ButtonLink>
       <Button variant="ghost" icon="copy" onClick={onPaste}>
-        {t("Sans connexion : copier-coller", "No connection: copy and paste")}
+        {t("ai.noConnectionCopyAndPaste")}
       </Button>
     </div>
   );
@@ -168,16 +147,13 @@ export function AssistantFrame({
     <header className="flex items-center gap-2 border-b border-line py-2 pr-2 pl-4">
       <Icon name="sparkles" className="text-accent" />
       <div className="min-w-0 flex-1">
-        <h2 className="font-semibold">{t("Assistant", "Assistant")}</h2>
+        <h2 className="font-semibold">{t("nav.assistant")}</h2>
         <p className="truncate text-xs text-ink-3">
           {pasting
-            ? t(
-                "Copier-coller avec une autre IA",
-                "Copy and paste with another AI",
-              )
+            ? t("ai.copyAndPasteWithAnother")
             : active
               ? `${modelLabel(active.provider, active.model)} · ${providers[active.provider].label}`
-              : t("Pas encore connecté", "Not connected yet")}
+              : t("ai.notConnectedYet")}
         </p>
       </div>
       <Popover
@@ -185,7 +161,7 @@ export function AssistantFrame({
         button={(p) => (
           <IconButton
             icon="more"
-            label={t("Options de l'assistant", "Assistant options")}
+            label={t("ai.assistantOptions")}
             {...p}
           />
         )}
@@ -201,11 +177,8 @@ export function AssistantFrame({
               }}
             >
               {pasting
-                ? t("Revenir à la conversation", "Back to the conversation")
-                : t(
-                    "Copier-coller avec une autre IA",
-                    "Copy and paste with another AI",
-                  )}
+                ? t("ai.backToConversation")
+                : t("ai.copyAndPasteWithAnother")}
             </MenuItem>
             <MenuSeparator />
             <MenuItem
@@ -215,14 +188,14 @@ export function AssistantFrame({
                 navigate("/settings#assistant");
               }}
             >
-              {t("Réglages de l'assistant", "Assistant settings")}
+              {t("ai.assistantSettings")}
             </MenuItem>
           </>
         )}
       </Popover>
       <IconButton
         icon="x"
-        label={t("Fermer l'assistant", "Close the assistant")}
+        label={t("ai.closeTheAssistant")}
         onClick={onClose}
       />
     </header>
@@ -325,7 +298,7 @@ export function useChat(id: string, system: () => string, target: Target) {
     const before = conversation;
     void deleteConversation(before.id);
     setConversation(newConversation(before.id, instructions.current()));
-    undoToast(t("Nouvelle conversation", "New conversation"), () => {
+    undoToast(t("ai.newConversation"), () => {
       setConversation(before);
       void saveConversation(before);
     });
@@ -341,7 +314,7 @@ export function useChat(id: string, system: () => string, target: Target) {
         restart();
       }}
     >
-      {t("Nouvelle conversation", "New conversation")}
+      {t("ai.newConversation")}
     </MenuItem>
   );
 
@@ -541,17 +514,17 @@ export function Composer({
           }}
           maxLength={4000}
           disabled={disabled}
-          aria-label={t("Message à l'assistant", "Message to the assistant")}
+          aria-label={t("ai.messageToTheAssistant")}
           placeholder={placeholder}
           className="max-h-40 min-h-10 flex-1"
         />
         {busy ? (
-          <IconButton icon="x" label={t("Arrêter", "Stop")} onClick={stop} />
+          <IconButton icon="x" label={t("common.stop")} onClick={stop} />
         ) : (
           <IconButton
             icon="arrowUp"
             type="submit"
-            label={t("Envoyer", "Send")}
+            label={t("ai.send")}
             disabled={!input.trim() || disabled}
             className="bg-accent text-accent-ink hover:bg-accent-hover hover:text-accent-ink"
           />
@@ -560,7 +533,7 @@ export function Composer({
       <p className="mt-1.5 text-xs text-ink-3">
         {modelLabel(target.provider, target.model)} ·{" "}
         {providers[target.provider].label}
-        {price && t(` · ${price} par message`, ` · ${price} per message`)}
+        {price && t("ai.perMessage", { price })}
       </p>
     </form>
   );

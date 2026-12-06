@@ -5,7 +5,7 @@
  */
 import { reportFileName } from "@carnet/core/names";
 import { lowerFirst, NBSP, typeset } from "@carnet/core/text";
-import { t, uiLang } from "~/i18n";
+import { type PluralKey, t, tIn, tPlural, tPluralIn, uiLang } from "~/i18n";
 import { addDays, endOf, short, sortKey, startOf, today } from "./dates";
 import { needsOutcome, shownStatus } from "./insights";
 import {
@@ -17,167 +17,119 @@ import {
   type UiLang,
 } from "./types";
 import {
-  activityInfo,
+  activityLabel,
   channelLabel,
-  eventInfo,
-  kindInfo,
-  labelIn,
-  statusInfo,
+  eventLabel,
+  kindLabel,
+  statusLabel,
 } from "./vocab";
 
-/** What the printed report says, per language. */
-export const reportText = {
-  fr: {
-    title: "Relevé de recherche d'emploi",
+const summaryStatusKey: Record<ShownStatus, PluralKey> = {
+  preparing: "report.doc.status.preparing",
+  sent: "report.doc.status.sent",
+  in_process: "report.doc.status.in_process",
+  on_hold: "report.doc.status.on_hold",
+  offer: "report.doc.status.offer",
+  rejected: "report.doc.status.rejected",
+  no_response: "report.doc.status.no_response",
+  withdrawn: "report.doc.status.withdrawn",
+  undelivered: "report.doc.status.undelivered",
+};
+
+/** What the printed report says, backed by the UI locale catalog. */
+export function reportText(lang: UiLang) {
+  const s = (
+    key: Parameters<typeof tIn>[1],
+    params?: Parameters<typeof tIn>[2],
+  ) => tIn(lang, key, params);
+  const p = (
+    key: PluralKey,
+    count: number,
+    params?: Parameters<typeof tPluralIn>[3],
+  ) => tPluralIn(lang, key, count, params);
+
+  return {
+    title: s("report.doc.title"),
     fileKind: (organisation: string) =>
       organisation
-        ? `Releve ${organisation.replace(/^Le /, "")}`
-        : "Releve recherche emploi",
-    organisation: "Organisme",
-    registration: "Numéro d'inscription",
-    colon: `${NBSP}: `,
+        ? s("report.doc.fileKindOrg", {
+            organisation:
+              lang === "fr" ? organisation.replace(/^Le /, "") : organisation,
+          })
+        : s("report.doc.fileKindDefault"),
+    organisation: s("report.doc.organisation"),
+    registration: s("report.doc.registration"),
+    colon: lang === "fr" ? `${NBSP}: ` : ": ",
     since: (organisation: string, date: string) =>
       organisation
-        ? `Inscription : ${organisation}, depuis le ${date}`
-        : `Inscription depuis le ${date}`,
+        ? s("report.doc.sinceOrg", { organisation, date })
+        : s("report.doc.sinceDate", { date }),
     period: (from: string, to: string, made: string) =>
-      `Période du ${from} au ${to} · établi le ${made}`,
-    applications: "Candidatures",
-    activities: "Autres démarches",
-    summarySheet: "Résumé",
-    pagePrefix: "Page ",
-    none: "Aucune candidature envoyée pendant cette période.",
-    noActivity: "Aucune autre démarche pendant cette période.",
-    noAnswer: "Pas de réponse à ce jour",
-    ref: "Réf.",
+      s("report.doc.period", { from, to, made }),
+    applications: s("report.doc.applications"),
+    activities: s("report.doc.activities"),
+    summarySheet: s("report.doc.summarySheet"),
+    pagePrefix: s("report.doc.pagePrefix"),
+    none: s("report.doc.none"),
+    noActivity: s("report.doc.noActivity"),
+    noAnswer: s("report.doc.noAnswer"),
+    ref: s("report.doc.ref"),
     columns: {
-      n: "N°",
-      date: "Date",
-      company: "Entreprise",
-      position: "Poste",
-      how: "Type, canal, envoi",
-      status: "Statut",
-      follow: "Suivi",
-      organisation: "Organisme",
-      activity: "Démarche",
-      detail: "Détail",
-      outcome: "Suite, résultat",
-      location: "Lieu",
-      contact: "Contact",
-      reference: "Référence",
-      kind: "Type",
-      channel: "Canal",
-      sent: "Envoyé",
-      link: "Lien de l'offre",
+      n: s("report.doc.col.n"),
+      date: s("report.doc.col.date"),
+      company: s("report.doc.col.company"),
+      position: s("report.doc.col.position"),
+      how: s("report.doc.col.how"),
+      status: s("report.doc.col.status"),
+      follow: s("report.doc.col.follow"),
+      organisation: s("report.doc.col.organisation"),
+      activity: s("report.doc.col.activity"),
+      detail: s("report.doc.col.detail"),
+      outcome: s("report.doc.col.outcome"),
+      location: s("report.doc.col.location"),
+      contact: s("report.doc.col.contact"),
+      reference: s("report.doc.col.reference"),
+      kind: s("report.doc.col.kind"),
+      channel: s("report.doc.col.channel"),
+      sent: s("report.doc.col.sent"),
+      link: s("report.doc.col.link"),
     },
-    sentFiles: { cv: "CV", letter: "lettre de motivation" },
-    summary: (s: Summary) => {
-      const plural = (n: number, one: string, many: string) =>
-        `${n} ${n > 1 ? many : one}`;
-      const silent = `sans réponse depuis plus de ${s.noResponseDays} jours`;
-      const statusText: Record<ShownStatus, [string, string]> = {
-        preparing: ["en préparation", "en préparation"],
-        sent: ["en attente de réponse", "en attente de réponse"],
-        in_process: [
-          "en cours (test ou entretien)",
-          "en cours (test ou entretien)",
-        ],
-        on_hold: ["en suspens", "en suspens"],
-        offer: ["offre reçue", "offres reçues"],
-        rejected: ["refusée", "refusées"],
-        no_response: [silent, silent],
-        withdrawn: ["abandonnée", "abandonnées"],
-        undelivered: [
-          "non transmise (erreur technique)",
-          "non transmises (erreur technique)",
-        ],
-      };
-      if (s.total === 0)
+    sentFiles: {
+      cv: s("report.doc.sentCv"),
+      letter: s("report.doc.sentLetter"),
+    },
+    summary: (sum: Summary) => {
+      if (sum.total === 0)
         return [
-          "Aucune candidature envoyée pendant cette période",
-          plural(s.activities, "autre démarche", "autres démarches"),
+          s("report.doc.summaryNone"),
+          p("report.doc.count.activities", sum.activities),
         ];
+      const answered = p("report.doc.count.answered", sum.answered);
+      const answeredLine = sum.met
+        ? s("report.doc.summaryAnswersWithMet", {
+            answered,
+            met: p("report.doc.count.met", sum.met),
+          })
+        : s("report.doc.summaryAnswers", { answered });
+      const list = sum.statuses
+        .map(([status, n]) =>
+          p(summaryStatusKey[status], n, { days: sum.noResponseDays }),
+        )
+        .join(", ");
       return [
-        `${plural(s.total, "candidature envoyée", "candidatures envoyées")} (réponse à une offre : ${s.byKind.offer}, spontanée : ${s.byKind.spontaneous}, agence d'intérim : ${s.byKind.agency})`,
-        `${plural(s.answered, "réponse reçue", "réponses reçues")} de l'employeur${s.met ? `, dont ${plural(s.met, "candidature avec test ou entretien", "candidatures avec test ou entretien")}` : ""}`,
-        `Statut actuel : ${s.statuses
-          .map(([status, n]) => `${n} ${statusText[status][n > 1 ? 1 : 0]}`)
-          .join(", ")}`,
-        plural(s.activities, "autre démarche", "autres démarches"),
+        s("report.doc.summaryKinds", {
+          total: p("report.doc.count.sent", sum.total),
+          offer: sum.byKind.offer,
+          spontaneous: sum.byKind.spontaneous,
+          agency: sum.byKind.agency,
+        }),
+        answeredLine,
+        s("report.doc.summaryStatus", { list }),
+        p("report.doc.count.activities", sum.activities),
       ];
     },
-  },
-  en: {
-    title: "Job search record",
-    fileKind: (organisation: string) =>
-      organisation ? `Job search record ${organisation}` : "Job search record",
-    organisation: "Employment service",
-    registration: "Registration number",
-    colon: ": ",
-    since: (organisation: string, date: string) =>
-      organisation
-        ? `Registered with ${organisation} since ${date}`
-        : `Registered since ${date}`,
-    period: (from: string, to: string, made: string) =>
-      `Period from ${from} to ${to} · made on ${made}`,
-    applications: "Applications",
-    activities: "Other job-search activities",
-    summarySheet: "Summary",
-    pagePrefix: "Page ",
-    none: "No application sent during this period.",
-    noActivity: "No other activity during this period.",
-    noAnswer: "No answer so far",
-    ref: "Ref.",
-    columns: {
-      n: "No.",
-      date: "Date",
-      company: "Company",
-      position: "Position",
-      how: "Type, channel, sent",
-      status: "Status",
-      follow: "Follow-up",
-      organisation: "Organisation",
-      activity: "Activity",
-      detail: "Details",
-      outcome: "Outcome",
-      location: "Location",
-      contact: "Contact",
-      reference: "Reference",
-      kind: "Type",
-      channel: "Channel",
-      sent: "Sent",
-      link: "Offer link",
-    },
-    sentFiles: { cv: "CV", letter: "cover letter" },
-    summary: (s: Summary) => {
-      const plural = (n: number, one: string, many: string) =>
-        `${n} ${n === 1 ? one : many}`;
-      const silent = `no answer for more than ${s.noResponseDays} days`;
-      const statusText: Record<ShownStatus, string> = {
-        preparing: "being prepared",
-        sent: "waiting for an answer",
-        in_process: "in progress (test or interview)",
-        on_hold: "on hold",
-        offer: "offer received",
-        rejected: "rejected",
-        no_response: silent,
-        withdrawn: "withdrawn",
-        undelivered: "not delivered (technical error)",
-      };
-      if (s.total === 0)
-        return [
-          "No application sent during this period",
-          plural(s.activities, "other activity", "other activities"),
-        ];
-      return [
-        `${plural(s.total, "application sent", "applications sent")} (replies to an offer: ${s.byKind.offer}, speculative: ${s.byKind.spontaneous}, temping agency: ${s.byKind.agency})`,
-        `${plural(s.answered, "answer", "answers")} from employers${s.met ? `, including ${plural(s.met, "application with a test or interview", "applications with a test or interview")}` : ""}`,
-        `Current status: ${s.statuses.map(([status, n]) => `${n} ${statusText[status]}`).join(", ")}`,
-        plural(s.activities, "other activity", "other activities"),
-      ];
-    },
-  },
-} satisfies Record<UiLang, unknown>;
+  };
+}
 
 interface Summary {
   total: number;
@@ -249,7 +201,7 @@ export function buildReport(store: Store, from: string, to: string): Report {
   const settings = store.settings.report;
   const organisation = settings.organisation.trim();
   const lang = uiLang();
-  const text = reportText[lang];
+  const text = reportText(lang);
   /** What the person typed gets the report's spacing too (French). */
   const fix = (value: string) => typeset(value, lang);
   const applications = store.applications
@@ -279,23 +231,19 @@ export function buildReport(store: Store, from: string, to: string): Report {
       position: fix(a.position),
       reference: a.reference,
       offerUrl: a.offerUrl,
-      kind: labelIn(kindInfo[a.kind], "label", lang),
+      kind: kindLabel(a.kind, lang),
       channel: fix(channelLabel(a.channel, lang)),
       sent: fix(
         [...new Set(sent)].join(", ").replace(/^./, (c) => c.toUpperCase()),
       ),
-      status: labelIn(
-        statusInfo[shownStatus(a, store.settings, to)],
-        "label",
-        lang,
-      ),
+      status: statusLabel(shownStatus(a, store.settings, to), lang),
       events: [...a.events]
         .filter((e) => startOf(e.date) <= to)
         .sort((x, y) => sortKey(x.date).localeCompare(sortKey(y.date)))
         .map((e) => ({
           date: short(e.date),
           text: fix(
-            `${e.note || labelIn(eventInfo[e.kind], "label", lang)}${e.place ? ` (${e.place})` : ""}`,
+            `${e.note || eventLabel(e.kind, lang)}${e.place ? ` (${e.place})` : ""}`,
           ),
         })),
     };
@@ -306,7 +254,7 @@ export function buildReport(store: Store, from: string, to: string): Report {
     .sort((a, b) => sortKey(a.date).localeCompare(sortKey(b.date)))
     .map((a) => ({
       date: short(a.date),
-      kind: labelIn(activityInfo[a.kind], "label", lang),
+      kind: activityLabel(a.kind, lang),
       organisation: fix(a.organisation),
       title: fix(a.title),
       detail: fix(a.detail),
@@ -372,7 +320,7 @@ export function buildReport(store: Store, from: string, to: string): Report {
 
 /** The report's file name: "Prenom_Nom_Releve_recherche_emploi_2026-08-04_2026-12-02.pdf". */
 export function reportFile(report: Report, ext: "pdf" | "xlsx") {
-  const kind = reportText[report.lang].fileKind(report.organisation);
+  const kind = reportText(report.lang).fileKind(report.organisation);
   return reportFileName(report.name, kind, report.from, report.to, ext);
 }
 
@@ -382,34 +330,19 @@ export function reportChecks(store: Store, from: string, to: string) {
   for (const a of store.activities)
     if (inPeriod(a.date, from, to) && needsOutcome(a))
       checks.push({
-        text: t(
-          `Suite à noter : ${a.title} (${short(a.date)})`,
-          `Outcome to note: ${a.title} (${short(a.date)})`,
-        ),
+        text: t("report.outcomeToNote", { title: a.title, date: short(a.date) }),
         href: `/activities#${a.id}`,
       });
   for (const a of store.applications)
     if (a.appliedOn && inPeriod(a.appliedOn, from, to) && !a.channel)
       checks.push({
-        text: t(
-          `Canal manquant : ${a.company}`,
-          `Channel missing: ${a.company}`,
-        ),
+        text: t("report.channelMissing", { company: a.company }),
         href: `/applications/${a.id}`,
       });
   const preparing = store.applications.filter((a) => a.status === "preparing");
   if (preparing.length)
     checks.push({
-      text:
-        preparing.length > 1
-          ? t(
-              `${preparing.length} candidatures en préparation n'apparaissent pas (pas encore envoyées)`,
-              `${preparing.length} applications being prepared are not listed (not sent yet)`,
-            )
-          : t(
-              "1 candidature en préparation n'apparaît pas (pas encore envoyée)",
-              "1 application being prepared is not listed (not sent yet)",
-            ),
+      text: tPlural("report.checks.preparing", preparing.length),
       href: "/applications",
     });
   if (
@@ -417,10 +350,7 @@ export function reportChecks(store: Store, from: string, to: string) {
     !store.settings.report.registration.trim()
   )
     checks.push({
-      text: t(
-        "Numéro d'inscription absent de l'en-tête",
-        "Registration number missing from the header",
-      ),
+      text: t("report.registrationNumberMissingFromThe"),
       href: "/report#header",
     });
   return checks;

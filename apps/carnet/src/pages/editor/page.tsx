@@ -10,10 +10,7 @@ export default function EditorPage({ id }: { id: string }) {
   if (!doc)
     return (
       <NotFound
-        message={t(
-          "Ce document n'existe plus : il a peut-être été supprimé.",
-          "This document no longer exists: it may have been deleted.",
-        )}
+        message={t("editor.thisDocumentNoLongerExists")}
       />
     );
   // A new key per document: the editor's history belongs to one document.

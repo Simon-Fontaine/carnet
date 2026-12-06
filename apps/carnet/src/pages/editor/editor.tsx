@@ -28,7 +28,7 @@ import { Editable, editableClass, focusField } from "~/components/editable";
 import { Icon } from "~/components/icons";
 import { toast } from "~/components/overlays";
 import { Button, Spinner } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, tPlural } from "~/i18n";
 import { cvView, letterView } from "~/lib/docs";
 import { subjectFor } from "~/lib/letter";
 import { usePhone } from "~/lib/media";
@@ -155,18 +155,7 @@ export function Editor({ initial }: { initial: Doc }) {
     const before = announce.current;
     if (before === null || document.fonts.status !== "loaded") return;
     announce.current = null;
-    if (next.pages !== before)
-      toast(
-        next.pages === 1
-          ? t(
-              "Le document tient maintenant sur une page.",
-              "The document now fits on one page.",
-            )
-          : t(
-              `Le document fait maintenant ${next.pages} pages.`,
-              `The document now takes ${next.pages} pages.`,
-            ),
-      );
+    if (next.pages !== before) toast(tPlural("editor.fitsOnPages", next.pages));
   };
 
   const onText = (field: Field, value: string) => {
@@ -250,16 +239,13 @@ export function Editor({ initial }: { initial: Doc }) {
           lang,
           renderText,
           placeholders: {
-            headline: t("Titre", "Headline"),
-            newBullet: t(
-              "Nouveau point (ce CV seulement)",
-              "New point (this CV only)",
-            ),
-            recipient: t("Destinataire", "Recipient"),
-            placeDate: t("Lieu, date", "Place, date"),
-            subject: t("Objet de la lettre", "Subject of the letter"),
+            headline: t("editor.headline"),
+            newBullet: t("editor.newPointThisCvOnly"),
+            recipient: t("editor.recipient"),
+            placeDate: t("editor.placeDate"),
+            subject: t("editor.subjectOfTheLetter"),
             greeting: labelsFor(lang).greeting,
-            paragraph: t("Écrivez ici…", "Write here…"),
+            paragraph: t("editor.writeHere"),
             closing: labelsFor(lang).closing,
           },
           onBulletEnter: (block, bulletId, before, after) => {
@@ -299,10 +285,7 @@ export function Editor({ initial }: { initial: Doc }) {
             );
             if (!isLocal(bulletId))
               toast(
-                t(
-                  "Point retiré de ce CV (il reste dans le profil)",
-                  "Point removed from this CV (it stays in the profile)",
-                ),
+                t("editor.pointRemovedFromThisCv"),
               );
           },
           onParagraphEnter: (id, before, after) => {
@@ -377,10 +360,7 @@ export function Editor({ initial }: { initial: Doc }) {
     });
     if (doc.kind === "letter" && next !== lang)
       toast(
-        t(
-          "Pensez à traduire vos paragraphes (l'assistant peut le faire)",
-          "Remember to translate your paragraphs (the assistant can)",
-        ),
+        t("editor.rememberToTranslateYourParagraphs"),
       );
   };
 
@@ -410,13 +390,10 @@ export function Editor({ initial }: { initial: Doc }) {
           className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong bg-surface/70 px-4 py-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-accent hover:bg-surface hover:text-ink"
         >
           <Icon name="plus" size="sm" className="text-accent" />
-          {t("Ajouter une section ou un élément", "Add section or entry")}
+          {t("editor.addSectionOrEntry")}
           {hiddenCount > 0 && (
             <span className="rounded-full bg-sunken px-2 py-0.5 text-xs text-ink-3 tabular-nums">
-              {t(
-                `${hiddenCount} masqué${hiddenCount > 1 ? "s" : ""}`,
-                `${hiddenCount} hidden`,
-              )}
+              {tPlural("editor.hiddenCount", hiddenCount)}
             </span>
           )}
         </button>
@@ -435,7 +412,7 @@ export function Editor({ initial }: { initial: Doc }) {
               focusField(`p:${id}`, 0);
             }}
           >
-            {t("Ajouter un paragraphe", "Add a paragraph")}
+            {t("editor.addAParagraph")}
           </Button>
           <Button
             size="sm"
@@ -443,7 +420,7 @@ export function Editor({ initial }: { initial: Doc }) {
             icon="copy"
             onClick={() => setLeftOpen(true)}
           >
-            {t("Réutiliser un paragraphe", "Reuse a paragraph")}
+            {t("editor.reuseAParagraph")}
             {paragraphs.length > 0 && (
               <span className="text-xs text-ink-3 tabular-nums">
                 ({paragraphs.length})
@@ -472,10 +449,7 @@ export function Editor({ initial }: { initial: Doc }) {
 
       {phone && !readOnly && (
         <div className="border-b border-line bg-sunken px-4 py-2 text-center text-sm text-ink-2">
-          {t(
-            "Sur un téléphone, le document s'affiche tel qu'il s'imprime. Pour le modifier, utilisez un écran plus large.",
-            "On a phone, the document shows as it prints. To edit it, use a wider screen.",
-          )}
+          {t("editor.onAPhoneTheDocument")}
         </div>
       )}
 

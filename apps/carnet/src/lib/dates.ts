@@ -240,11 +240,11 @@ export function parseDate(
     const [y, mo, d] = [Number(m[1]), Number(m[2]), m[3] ? Number(m[3]) : 0];
     if (d) {
       if (!validDay(y, mo, d))
-        return { ok: false, error: t("Date impossible", "Impossible date") };
+        return { ok: false, error: t("common.impossibleDate") };
       return done(`${y}-${pad(mo)}-${pad(d)}`);
     }
     if (mo < 1 || mo > 12)
-      return { ok: false, error: t("Mois impossible", "Impossible month") };
+      return { ok: false, error: t("dates.impossibleMonth") };
     return done(`${y}-${pad(mo)}`);
   }
 
@@ -255,7 +255,7 @@ export function parseDate(
   if (m) {
     const mo = Number(m[1]);
     if (mo < 1 || mo > 12)
-      return { ok: false, error: t("Mois impossible", "Impossible month") };
+      return { ok: false, error: t("dates.impossibleMonth") };
     return done(`${m[2]}-${pad(mo)}`);
   }
 
@@ -266,7 +266,7 @@ export function parseDate(
     let y = m[3] ? Number(m[3]) : guessYear(mo, d, ref, prefer);
     if (y < 100) y += 2000;
     if (!validDay(y, mo, d))
-      return { ok: false, error: t("Date impossible", "Impossible date") };
+      return { ok: false, error: t("common.impossibleDate") };
     return done(`${y}-${pad(mo)}-${pad(d)}`);
   }
 
@@ -284,17 +284,17 @@ export function parseDate(
       if (!found)
         return {
           ok: false,
-          error: t("Date non reconnue", "Date not recognised"),
+          error: t("dates.dateNotRecognised"),
         };
       month = found[1];
     }
   }
   if (!month)
-    return { ok: false, error: t("Date non reconnue", "Date not recognised") };
+    return { ok: false, error: t("dates.dateNotRecognised") };
   if (day) {
     const y = year || guessYear(month, day, ref, prefer);
     if (!validDay(y, month, day))
-      return { ok: false, error: t("Date impossible", "Impossible date") };
+      return { ok: false, error: t("common.impossibleDate") };
     return done(`${y}-${pad(month)}-${pad(day)}`);
   }
   const y = year || guessYear(month, 15, ref, prefer);
@@ -413,8 +413,8 @@ export function onDate(value: string, withWeekday = false): string {
   if (!p) return "";
   const text = describe(value, withWeekday);
   if (p.approx) return text;
-  if (!p.day) return t(`en ${text}`, `in ${text}`);
-  return t(`le ${text}`, `on ${text}`);
+  if (!p.day) return t("dates.in", { text });
+  return t("dates.on", { text });
 }
 
 /** "Novembre 2026" for month headings. */

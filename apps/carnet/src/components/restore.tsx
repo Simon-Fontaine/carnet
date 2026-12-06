@@ -4,7 +4,7 @@
  * Used by Réglages and by the welcome page.
  */
 import { type ReactNode, useRef, useState, useTransition } from "react";
-import { t } from "~/i18n";
+import { t, tPlural } from "~/i18n";
 import {
   applyIncoming,
   downloadBackup,
@@ -21,33 +21,15 @@ import { Icon } from "./icons";
 import { Dialog, toast, toastError, undoToast } from "./overlays";
 import { Button } from "./ui";
 
-const count = (n: number, fr: [string, string], en: [string, string]) =>
-  `${n} ${t(n > 1 ? fr[1] : fr[0], n === 1 ? en[0] : en[1])}`;
-
 export function describeIncoming(incoming: Incoming): string {
   if (incoming.kind === "profile")
-    return t(
-      `Le profil de ${incoming.profile.name}. Il remplace votre profil ; vos candidatures et documents ne changent pas.`,
-      `${incoming.profile.name}'s profile. It replaces your profile; your applications and documents don't change.`,
-    );
+    return t("restore.sProfileItReplacesYour", { name: incoming.profile.name });
   const s = incoming.store;
   return [
-    count(
-      s.applications.length,
-      ["candidature", "candidatures"],
-      ["application", "applications"],
-    ),
-    count(
-      s.activities.length,
-      ["démarche", "démarches"],
-      ["activity", "activities"],
-    ),
-    count(
-      s.documents.length,
-      ["document", "documents"],
-      ["document", "documents"],
-    ),
-    count(incoming.blobs.size, ["fichier", "fichiers"], ["file", "files"]),
+    tPlural("common.count.applications", s.applications.length),
+    tPlural("common.count.activities", s.activities.length),
+    tPlural("common.count.documents", s.documents.length),
+    tPlural("common.count.files", incoming.blobs.size),
   ].join(", ");
 }
 
@@ -56,19 +38,11 @@ export function IncomingDetails({ incoming }: { incoming: Incoming }) {
   const notes: string[] = [];
   if (incoming.kind === "data") {
     if (incoming.missing)
-      notes.push(
-        t(
-          `${incoming.missing} fichier${incoming.missing > 1 ? "s" : ""} mentionné${incoming.missing > 1 ? "s" : ""} manque${incoming.missing > 1 ? "nt" : ""} : ${incoming.missing > 1 ? "ils seront" : "il sera"} à ajouter de nouveau.`,
-          `${incoming.missing} file${incoming.missing > 1 ? "s" : ""} mentioned ${incoming.missing > 1 ? "are" : "is"} missing: ${incoming.missing > 1 ? "they" : "it"} will need adding again.`,
-        ),
-      );
+      notes.push(tPlural("restore.missingFiles", incoming.missing));
     notes.push(...incoming.notes);
     if (incoming.store.updatedAt)
       notes.push(
-        t(
-          `Dernière modification : ${compact(incoming.store.updatedAt.slice(0, 10))}.`,
-          `Last change: ${compact(incoming.store.updatedAt.slice(0, 10))}.`,
-        ),
+        t("restore.lastChange", { compact: compact(incoming.store.updatedAt.slice(0, 10)) }),
       );
   }
   return (
@@ -87,7 +61,7 @@ export function IncomingDetails({ incoming }: { incoming: Incoming }) {
 
 /** "Restaurer une sauvegarde": a button, a file picker and the confirmation. */
 export function RestoreButton({
-  label = t("Restaurer une sauvegarde", "Restore a backup"),
+  label = t("restore.restoreABackup"),
   variant = "secondary",
   after = "/",
   profileOnly = false,
@@ -119,10 +93,7 @@ export function RestoreButton({
         const read = await readIncoming(file);
         if (profileOnly && read.kind !== "profile") {
           toast(
-            t(
-              "Ce fichier est une sauvegarde complète de Carnet. Pour tout restaurer, passez par Réglages → Vos données.",
-              "This file is a full Carnet backup. To restore everything, go to Settings → Your data.",
-            ),
+            t("restore.thisFileIsAFull"),
             { tone: "error", duration: 10_000 },
           );
           return;
@@ -132,10 +103,7 @@ export function RestoreButton({
         if (error instanceof ImportError)
           toast(
             <span>
-              {t(
-                "Impossible de restaurer ce fichier : ",
-                "This file can't be restored: ",
-              )}
+              {t("restore.thisFileCantBeRestored")}
               {error.issues.slice(0, 3).join(" · ")}
             </span>,
             { tone: "error", duration: 12_000 },
@@ -155,8 +123,8 @@ export function RestoreButton({
         navigate(kind === "profile" && after === "/" ? "/profile" : after);
         undoToast(
           kind === "profile"
-            ? t("Profil importé", "Profile imported")
-            : t("Sauvegarde restaurée", "Backup restored"),
+            ? t("restore.profileImported")
+            : t("restore.backupRestored"),
           () => void undoIncoming(before).catch(toastError),
         );
       } catch (error) {
@@ -198,19 +166,19 @@ export function RestoreButton({
         onClose={() => setIncoming(null)}
         title={
           incoming?.kind === "profile"
-            ? t("Importer ce profil ?", "Import this profile?")
-            : t("Restaurer cette sauvegarde ?", "Restore this backup?")
+            ? t("restore.importThisProfile")
+            : t("restore.restoreThisBackup")
         }
         width="sm"
         footer={
           <>
             <Button variant="ghost" onClick={() => setIncoming(null)}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
             <Button variant="primary" busy={applying} onClick={apply}>
               {incoming?.kind === "profile"
-                ? t("Importer", "Import")
-                : t("Restaurer", "Restore")}
+                ? t("common.import")
+                : t("common.restore")}
             </Button>
           </>
         }
@@ -226,10 +194,7 @@ export function RestoreButton({
                     size="sm"
                     className="mt-0.5 shrink-0 text-amber"
                   />
-                  {t(
-                    "Tout ce qui est dans ce navigateur sera remplacé.",
-                    "Everything in this browser will be replaced.",
-                  )}
+                  {t("restore.everythingInThisBrowserWill")}
                 </p>
                 <Button
                   size="sm"
@@ -237,10 +202,7 @@ export function RestoreButton({
                   onClick={() => downloadBackup().catch(toastError)}
                   className="self-start"
                 >
-                  {t(
-                    "Sauvegarder l'état actuel d'abord",
-                    "Back up the current state first",
-                  )}
+                  {t("restore.backUpTheCurrentState")}
                 </Button>
               </div>
             )}

@@ -127,11 +127,8 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
       close();
       toast(
         applied
-          ? t("Candidature enregistrée", "Application saved")
-          : t(
-              "Candidature créée, en préparation",
-              "Application created, being prepared",
-            ),
+          ? t("newApplication.applicationSaved")
+          : t("newApplication.applicationCreatedBeingPrepared"),
       );
       navigate(`/applications/${id}`);
     });
@@ -141,18 +138,15 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
       sheet
       open={open}
       onClose={close}
-      title={t("Nouvelle candidature", "New application")}
-      description={t(
-        "L'essentiel suffit : le reste se complète ensuite.",
-        "The essentials are enough: the rest can be filled in later.",
-      )}
+      title={t("common.newApplication")}
+      description={t("newApplication.theEssentialsAreEnoughThe")}
       footer={
         <>
           <Button variant="ghost" onClick={close}>
-            {t("Annuler", "Cancel")}
+            {t("common.cancel")}
           </Button>
           <Button variant="primary" disabled={!company.trim()} onClick={submit}>
-            {sent ? t("Enregistrer", "Save") : t("Créer", "Create")}
+            {sent ? t("common.save") : t("newApplication.create")}
           </Button>
         </>
       }
@@ -165,12 +159,12 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
         }}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={t("Entreprise", "Company")}>
+          <Field label={t("report.doc.col.company")}>
             <Input
               autoFocus
               value={company}
               list="known-companies"
-              placeholder={t("Nom usuel", "Usual name")}
+              placeholder={t("newApplication.usualName")}
               onChange={(e) => setCompany(e.target.value)}
             />
             <datalist id="known-companies">
@@ -179,15 +173,15 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
               ))}
             </datalist>
           </Field>
-          <Field label={t("Poste", "Position")} optional>
+          <Field label={t("report.doc.col.position")} optional>
             <Input
               value={position}
-              placeholder={t("Intitulé de l'offre", "Job title")}
+              placeholder={t("newApplication.jobTitle")}
               onChange={(e) => setPosition(e.target.value)}
             />
           </Field>
         </div>
-        <Field label={t("Lien de l'offre", "Link to the offer")} optional>
+        <Field label={t("newApplication.linkToTheOffer")} optional>
           <Input
             value={offerUrl}
             type="text"
@@ -198,18 +192,18 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
         </Field>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Segmented
-            label={t("Type de candidature", "Application type")}
+            label={t("newApplication.applicationType")}
             value={kind}
             onChange={setKind}
             options={[
-              { value: "offer", label: t("Offre", "Offer") },
-              { value: "spontaneous", label: t("Spontanée", "Speculative") },
-              { value: "agency", label: t("Agence", "Agency") },
+              { value: "offer", label: t("vocab.kind.offer.short") },
+              { value: "spontaneous", label: t("vocab.kind.spontaneous.short") },
+              { value: "agency", label: t("newApplication.agency") },
             ]}
           />
           <LangPicker
             compact
-            label={t("Langue de la candidature", "Application language")}
+            label={t("newApplication.applicationLanguage")}
             value={lang}
             options={profileLanguages(store.profile)}
             onChange={setLang}
@@ -219,18 +213,18 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
           <Checkbox
             checked={sent}
             onChange={setSent}
-            label={t("Je l'ai déjà envoyée", "I already sent it")}
+            label={t("newApplication.iAlreadySentIt")}
           />
           {sent && (
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label={t("Envoyée le", "Sent on")}>
+              <Field label={t("common.sentOn")}>
                 <DateField
                   value={appliedOn}
                   onChange={setAppliedOn}
                   prefer="past"
                 />
               </Field>
-              <Field label={t("Par", "Through")}>
+              <Field label={t("common.through")}>
                 <ChannelSelect value={channel} onChange={setChannel} />
               </Field>
             </div>
@@ -242,37 +236,34 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
           className="flex items-center gap-1 self-start text-sm text-ink-2 hover:text-ink"
         >
           <Icon name={more ? "chevronDown" : "chevronRight"} size="sm" />
-          {t("Plus de détails", "More details")}
+          {t("newApplication.moreDetails")}
         </button>
         {more && (
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label={t("Lieu", "Location")}>
+              <Field label={t("report.doc.col.location")}>
                 <Input
                   value={location}
-                  placeholder={t("Ville", "City")}
+                  placeholder={t("common.city")}
                   onChange={(e) => setLocation(e.target.value)}
                 />
               </Field>
-              <Field label={t("Contact", "Contact")}>
+              <Field label={t("report.doc.col.contact")}>
                 <Input
                   value={contact}
-                  placeholder={t("ex. Mme Dupont (RH)", "e.g. Ms Smith (HR)")}
+                  placeholder={t("newApplication.eGMsSmithHr")}
                   onChange={(e) => setContact(e.target.value)}
                 />
               </Field>
             </div>
             {!sent && (
-              <Field label={t("Canal prévu", "Planned channel")}>
+              <Field label={t("newApplication.plannedChannel")}>
                 <ChannelSelect value={channel} onChange={setChannel} />
               </Field>
             )}
             <Field
-              label={t("Description", "Description")}
-              hint={t(
-                "Le poste en une ou deux phrases : ce que l'on y fait.",
-                "The job in one or two sentences: what it involves.",
-              )}
+              label={t("common.description")}
+              hint={t("newApplication.theJobInOneOr")}
             >
               <Textarea
                 value={description}

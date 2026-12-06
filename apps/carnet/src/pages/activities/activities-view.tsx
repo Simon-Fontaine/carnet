@@ -54,7 +54,7 @@ function NewActivity({
       const id = createActivity({ kind, date, organisation, title });
       setTitle("");
       setOrganisation("");
-      toast(t("Démarche ajoutée", "Activity added"));
+      toast(t("activities.activityAdded"));
       onCreated(id);
     });
   return (
@@ -66,7 +66,7 @@ function NewActivity({
       className="mb-8 rounded-lg border border-line bg-surface p-4 shadow-sm"
     >
       <Choices
-        label={t("Type de démarche", "Type of activity")}
+        label={t("activities.typeOfActivity")}
         value={kind}
         onChange={setKind}
         className="mb-3"
@@ -81,11 +81,8 @@ function NewActivity({
         <Input
           value={organisation}
           list="known-organisations"
-          placeholder={t(
-            "Organisme (service emploi, école…)",
-            "Organisation (agency, school…)",
-          )}
-          aria-label={t("Organisme", "Organisation")}
+          placeholder={t("activities.organisationAgencySchool")}
+          aria-label={t("report.doc.col.organisation")}
           onChange={(e) => setOrganisation(e.target.value)}
           className="w-full sm:w-56"
         />
@@ -96,11 +93,8 @@ function NewActivity({
         </datalist>
         <Input
           value={title}
-          placeholder={t(
-            "Ce que j'ai fait, en quelques mots",
-            "What I did, in a few words",
-          )}
-          aria-label={t("Démarche", "Activity")}
+          placeholder={t("activities.whatIDidInA")}
+          aria-label={t("report.doc.col.activity")}
           onChange={(e) => setTitle(e.target.value)}
           className="w-full flex-1 sm:min-w-56"
         />
@@ -110,7 +104,7 @@ function NewActivity({
           icon="plus"
           disabled={!title.trim()}
         >
-          {t("Ajouter", "Add")}
+          {t("common.add")}
         </Button>
       </div>
     </form>
@@ -155,7 +149,7 @@ function ActivityRow({
         />
         <div className="min-w-0 flex-1">
           <div className="line-clamp-2 font-medium lg:line-clamp-1">
-            {activity.title || t("Sans titre", "Untitled")}
+            {activity.title || t("common.untitled")}
           </div>
           <div className="line-clamp-2 text-sm text-ink-2 lg:line-clamp-1">
             {info.label}
@@ -165,19 +159,19 @@ function ActivityRow({
             <div className="mt-1 md:hidden">
               {pendingOutcome ? (
                 <Badge tone="amber">
-                  {t("Suite à noter", "Outcome to note")}
+                  {t("common.outcomeToNote")}
                 </Badge>
               ) : (
-                <Badge tone="blue">{t("À venir", "Upcoming")}</Badge>
+                <Badge tone="blue">{t("activities.upcoming")}</Badge>
               )}
             </div>
           )}
         </div>
         <div className="hidden max-w-64 min-w-0 shrink text-right text-sm md:block">
           {pendingOutcome ? (
-            <Badge tone="amber">{t("Suite à noter", "Outcome to note")}</Badge>
+            <Badge tone="amber">{t("common.outcomeToNote")}</Badge>
           ) : future ? (
-            <Badge tone="blue">{t("À venir", "Upcoming")}</Badge>
+            <Badge tone="blue">{t("activities.upcoming")}</Badge>
           ) : (
             <span className="line-clamp-1 text-ink-2">{activity.outcome}</span>
           )}
@@ -185,7 +179,7 @@ function ActivityRow({
         {files.length > 0 && (
           <span
             className="flex items-center gap-0.5 text-sm text-ink-3"
-            title={t("Fichiers", "Files")}
+            title={t("activities.files")}
           >
             <Icon name="link" size="sm" />
             {files.length}
@@ -201,19 +195,19 @@ function ActivityRow({
         <div className="grid grid-cols-1 gap-x-6 gap-y-3 px-4 pt-1 pb-5 md:grid-cols-2 md:pl-26">
           <div className="grid grid-cols-[1fr_7rem] gap-x-6">
             <InlineDate
-              label={t("Date", "Date")}
+              label={t("common.date")}
               value={activity.date}
               onSave={save("date")}
               prefer="near"
             />
             <InlineTime
-              label={t("Heure", "Time")}
+              label={t("activities.time")}
               value={activity.time}
               onSave={save("time")}
             />
           </div>
           <InlineSelect
-            label={t("Type", "Type")}
+            label={t("report.doc.col.kind")}
             value={activity.kind}
             options={activityKinds.map((k) => ({
               value: k,
@@ -222,68 +216,59 @@ function ActivityRow({
             onSave={(kind) => updateActivity(activity.id, { kind })}
           />
           <InlineField
-            label={t("Démarche", "Activity")}
+            label={t("report.doc.col.activity")}
             value={activity.title}
             onSave={save("title")}
           />
           <InlineField
-            label={t("Organisme", "Organisation")}
+            label={t("report.doc.col.organisation")}
             value={activity.organisation}
             onSave={save("organisation")}
           />
           <InlineField
-            label={t("Lieu", "Place")}
+            label={t("common.place")}
             value={activity.place}
             onSave={save("place")}
-            placeholder={t(
-              "Adresse, ville ou visio",
-              "Address, city or video call",
-            )}
+            placeholder={t("activities.addressCityOrVideoCall")}
           />
           <div className="md:col-span-2">
             <InlineField
-              label={t("Détail", "Detail")}
+              label={t("activities.detail")}
               multiline
               value={activity.detail}
               onSave={save("detail")}
-              placeholder={t(
-                "Les faits utiles : référence, programme…",
-                "The useful facts: reference, programme…",
-              )}
+              placeholder={t("activities.theUsefulFactsReferenceProgramme")}
             />
           </div>
           <div className="md:col-span-2">
             <InlineField
-              label={t("Suite, résultat", "Outcome")}
+              label={t("report.doc.col.outcome")}
               multiline
               value={activity.outcome}
               onSave={save("outcome")}
               placeholder={
                 pendingOutcome
-                  ? t("Qu'est-ce que ça a donné ?", "What came of it?")
-                  : t("Ajouter quand vous le savez", "Add it when you know")
+                  ? t("activities.whatCameOfIt")
+                  : t("activities.addItWhenYouKnow")
               }
             />
           </div>
           <div className="md:col-span-2">
             <div className="mb-1 flex items-center justify-between">
               <span className="text-sm text-ink-3">
-                {t("Preuves", "Proofs")}
+                {t("activities.proofs")}
               </span>
               <AddFileButton
                 activityId={activity.id}
                 date={activity.date}
-                label={t("Ajouter une preuve", "Add a proof")}
+                label={t("activities.addAProof")}
               />
             </div>
             {files.length ? (
               <FileList files={files} waitingByLabel={waitingByLabel} />
             ) : (
               <p className="text-sm text-ink-3">
-                {t(
-                  "Convocation, attestation, e-mail : ajoutez-les ici.",
-                  "Invitation, certificate, e-mail: add them here.",
-                )}
+                {t("activities.invitationCertificateEMailAdd")}
               </p>
             )}
           </div>
@@ -303,10 +288,7 @@ function ActivityRow({
                 })
               }
             >
-              {t(
-                "Créer une candidature depuis cette démarche",
-                "Create an application from this activity",
-              )}
+              {t("activities.createAnApplicationFromThis")}
             </Button>
             <Button
               size="sm"
@@ -315,13 +297,13 @@ function ActivityRow({
               onClick={() =>
                 attempt(() => {
                   const snapshot = deleteActivity(activity.id);
-                  undoToast(t("Démarche supprimée", "Activity deleted"), () =>
+                  undoToast(t("activities.activityDeleted"), () =>
                     restoreActivity(snapshot),
                   );
                 })
               }
             >
-              {t("Supprimer", "Delete")}
+              {t("common.delete")}
             </Button>
           </div>
         </div>
@@ -407,7 +389,7 @@ export function ActivitiesView({
             onClick={() => setFilter("all")}
             count={activities.length}
           >
-            {t("Toutes", "All")}
+            {t("activities.all")}
           </FilterChip>
           {upcomingCount > 0 && (
             <FilterChip
@@ -418,7 +400,7 @@ export function ActivitiesView({
               tone="blue"
               count={upcomingCount}
             >
-              {t("À venir", "Upcoming")}
+              {t("activities.upcoming")}
             </FilterChip>
           )}
           {outcomeCount > 0 && (
@@ -430,7 +412,7 @@ export function ActivitiesView({
               tone="amber"
               count={outcomeCount}
             >
-              {t("Suite à noter", "Outcome to note")}
+              {t("common.outcomeToNote")}
             </FilterChip>
           )}
           {usedKinds.length > 1 &&
@@ -450,23 +432,17 @@ export function ActivitiesView({
       {activities.length === 0 ? (
         <Empty
           icon="activities"
-          title={t("Aucune démarche pour l'instant", "No activities yet")}
+          title={t("activities.noActivitiesYet")}
         >
-          {t(
-            "Un rendez-vous de suivi, une séance d'information, un test, un recruteur qui vous contacte : notez-les ici, ils iront dans le relevé.",
-            "A follow-up appointment, an information session, a test, a recruiter who contacts you: note them here, they go into the record.",
-          )}
+          {t("activities.aFollowUpAppointmentAn")}
         </Empty>
       ) : visible.length === 0 ? (
         <Empty
           icon="search"
-          title={t(
-            "Aucune démarche dans ce filtre",
-            "No activities in this filter",
-          )}
+          title={t("activities.noActivitiesInThisFilter")}
           action={
             <Button size="sm" onClick={() => setFilter("all")}>
-              {t("Tout afficher", "Show all")}
+              {t("activities.showAll")}
             </Button>
           }
         />

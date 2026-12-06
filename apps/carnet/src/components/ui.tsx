@@ -253,7 +253,7 @@ export function ChannelSelect({
       onChange={(e) => onChange(e.target.value)}
       className={className}
     >
-      <option value="">{t("Choisir…", "Choose…")}</option>
+      <option value="">{t("ui.choose")}</option>
       {options.map((c) => (
         <option key={c} value={c}>
           {channelLabel(c)}
@@ -268,7 +268,7 @@ export function OptionalMark() {
   return (
     <span className="font-normal text-ink-3">
       {" "}
-      {t("(facultatif)", "(optional)")}
+      {t("ui.optional")}
     </span>
   );
 }

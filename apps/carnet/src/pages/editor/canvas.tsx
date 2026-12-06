@@ -70,10 +70,7 @@ export function Canvas({
         {over && (
           <p className="mt-4 flex items-center justify-center gap-2 text-center font-medium text-red text-sm text-balance">
             <Icon name="warning" size="sm" className="shrink-0" />
-            {t(
-              "Un bloc est plus long qu'une page : raccourcissez-le, sinon il sera coupé.",
-              "A block is longer than a page: shorten it, or it will be cut.",
-            )}
+            {t("editor.aBlockIsLongerThan")}
           </p>
         )}
       </div>

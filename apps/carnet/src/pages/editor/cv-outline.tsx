@@ -63,10 +63,10 @@ interface OutlineSection {
 }
 
 const lineLabels: Record<EntryLine, () => string> = {
-  period: () => t("Dates", "Dates"),
-  place: () => t("Lieu", "Place"),
-  summary: () => t("Description", "Description"),
-  tags: () => t("Outils", "Tools"),
+  period: () => t("editor.dates"),
+  place: () => t("common.place"),
+  summary: () => t("common.description"),
+  tags: () => t("common.tools"),
 };
 
 /** The plan of a CV: its sections in order, with what each includes. */
@@ -188,7 +188,7 @@ function Handle({
   return (
     <span
       {...handle}
-      title={t("Glisser pour déplacer", "Drag to move")}
+      title={t("editor.dragToMove")}
       className={cn(
         "absolute right-full mr-0.5 flex h-[1lh] w-3.5 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-ink focus-visible:opacity-100 active:cursor-grabbing pointer-coarse:opacity-60",
         className,
@@ -325,7 +325,7 @@ function SectionRow({
           className="flex min-w-0 flex-1 items-baseline gap-1.5 text-left font-semibold"
         >
           <span className="line-clamp-2">
-            {section.title || t("Sans titre", "Untitled")}
+            {section.title || t("common.untitled")}
           </span>
           {section.entries.length > 0 && (
             <span className="shrink-0 text-xs font-normal text-ink-3 tabular-nums">
@@ -337,7 +337,7 @@ function SectionRow({
           <button
             type="button"
             aria-label={
-              folded ? t("Déplier", "Expand") : t("Replier", "Collapse")
+              folded ? t("editor.expand") : t("editor.collapse")
             }
             aria-expanded={!folded}
             onClick={() => toggleOpen(key)}
@@ -349,10 +349,7 @@ function SectionRow({
       </div>
       {section.on && section.kind === "summary" && (
         <p className="mb-2 ml-7.5 pr-1.5 text-sm text-ink-3">
-          {t(
-            "À adapter sur la page, pour cette offre.",
-            "Tailor it on the page for this offer.",
-          )}
+          {t("editor.tailorItOnThePage")}
         </p>
       )}
       {section.on && !folded && section.entries.length > 0 && (
@@ -393,7 +390,7 @@ function SectionRow({
                 label={
                   <>
                     <span className="line-clamp-2">
-                      {entry.label || t("Sans titre", "Untitled")}
+                      {entry.label || t("common.untitled")}
                     </span>
                     {entry.sub && (
                       <span className="line-clamp-1 text-sm">{entry.sub}</span>
@@ -483,7 +480,7 @@ function EntryRow({
         >
           <span className="line-clamp-2">
             {entry.label || (
-              <em className="text-ink-3">{t("Sans titre", "Untitled")}</em>
+              <em className="text-ink-3">{t("common.untitled")}</em>
             )}
           </span>
           {entry.sub && (
@@ -494,7 +491,7 @@ function EntryRow({
           <button
             type="button"
             aria-label={
-              expanded ? t("Replier", "Collapse") : t("Déplier", "Expand")
+              expanded ? t("editor.collapse") : t("editor.expand")
             }
             aria-expanded={expanded}
             onClick={toggle}
@@ -534,8 +531,8 @@ function EntryRow({
                   )}
                   title={
                     line.hidden
-                      ? t("Afficher cette ligne", "Show this line")
-                      : t("Masquer cette ligne", "Hide this line")
+                      ? t("editor.showThisLine")
+                      : t("editor.hideThisLine")
                   }
                 >
                   {line.label}
@@ -579,7 +576,7 @@ function EntryRow({
                 >
                   {bullet.label || (
                     <em className="text-ink-3">
-                      {t("Point vide", "Empty point")}
+                      {t("editor.emptyPoint")}
                     </em>
                   )}
                 </button>
@@ -588,11 +585,8 @@ function EntryRow({
                     <span
                       title={
                         bullet.local
-                          ? t("Existe seulement dans ce CV", "Only in this CV")
-                          : t(
-                              "Texte adapté pour ce CV",
-                              "Wording adapted for this CV",
-                            )
+                          ? t("editor.onlyInThisCv")
+                          : t("editor.wordingAdaptedForThisCv")
                       }
                       className={cn(
                         "rounded-xs px-1 text-2xs font-semibold",
@@ -601,7 +595,7 @@ function EntryRow({
                           : "bg-accent-soft text-accent",
                       )}
                     >
-                      {bullet.local ? "CV" : t("adapté", "adapted")}
+                      {bullet.local ? "CV" : t("editor.adapted")}
                     </span>
                   </span>
                 )}
@@ -637,16 +631,13 @@ function EntryRow({
             <button
               type="button"
               onClick={addBullet}
-              title={t(
-                "Le point n'existera que dans ce CV",
-                "The point will exist in this CV only",
-              )}
+              title={t("editor.thePointWillExistIn")}
               className="flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left text-sm text-ink-3 transition-colors hover:bg-hover hover:text-ink"
             >
               <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center">
                 <Icon name="plus" size="sm" />
               </span>
-              {t("Ajouter un point", "Add a point")}
+              {t("editor.addAPoint")}
             </button>
           )}
         </div>

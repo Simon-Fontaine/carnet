@@ -3,7 +3,7 @@ import { short } from "~/lib/dates";
 import { type Report, reportText } from "~/lib/report";
 
 export function ReportDocument({ report }: { report: Report }) {
-  const text = reportText[report.lang];
+  const text = reportText(report.lang);
   const c = text.columns;
   return (
     <div

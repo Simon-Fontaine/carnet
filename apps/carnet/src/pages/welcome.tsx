@@ -90,10 +90,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
       .then(() => {
         navigate("/profile");
         toast(
-          t(
-            "Votre carnet est prêt. Ajoutez maintenant vos expériences, votre formation et vos compétences.",
-            "Your notebook is ready. Now add your experience, education and skills.",
-          ),
+          t("welcome.yourNotebookIsReadyNow"),
           { duration: 8000 },
         );
       })
@@ -108,7 +105,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
       onSubmit={submit}
       className="mt-3 grid gap-4 rounded-lg border border-line bg-surface p-5 sm:grid-cols-2"
     >
-      <Field label={t("Prénom et nom", "Full name")}>
+      <Field label={t("welcome.fullName")}>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -118,21 +115,18 @@ function ProfileForm({ lang }: { lang: Lang }) {
         />
       </Field>
       <Field
-        label={t("Titre", "Headline")}
+        label={t("welcome.headline")}
         optional
-        hint={t("Le métier que vous cherchez", "The job you're looking for")}
+        hint={t("welcome.theJobYoureLookingFor")}
       >
         <Input
           value={headline}
           onChange={(e) => setHeadline(e.target.value)}
           maxLength={120}
-          placeholder={t(
-            "ex. Comptable, Développeuse web…",
-            "e.g. Accountant, Web developer…",
-          )}
+          placeholder={t("welcome.eGAccountantWebDeveloper")}
         />
       </Field>
-      <Field label={t("E-mail", "Email")} optional>
+      <Field label={t("common.email")} optional>
         <Input
           type="email"
           value={email}
@@ -141,7 +135,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
           autoComplete="email"
         />
       </Field>
-      <Field label={t("Téléphone", "Phone")} optional>
+      <Field label={t("common.phone")} optional>
         <Input
           type="tel"
           value={phone}
@@ -150,7 +144,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
           autoComplete="tel"
         />
       </Field>
-      <Field label={t("Ville", "City")} optional>
+      <Field label={t("common.city")} optional>
         <Input
           value={city}
           onChange={(e) => setCity(e.target.value)}
@@ -165,7 +159,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
           busy={busy}
           disabled={!name.trim()}
         >
-          {t("Créer mon carnet", "Create my notebook")}
+          {t("welcome.createMyNotebook")}
         </Button>
       </div>
     </form>
@@ -186,10 +180,7 @@ export default function Welcome() {
         setImporting(false);
         navigate("/profile");
         toast(
-          t(
-            "Profil créé d'après votre CV : relisez-le.",
-            "Profile created from your CV: read it through.",
-          ),
+          t("welcome.profileCreatedFromYourCv"),
           { duration: 8000 },
         );
       })
@@ -199,56 +190,44 @@ export default function Welcome() {
     <PublicFrame>
       <div className="mx-auto max-w-2xl px-4 pt-6 pb-16 sm:px-6 md:pt-12">
         <h1 className="font-display text-3xl font-semibold tracking-tight">
-          {t("Bienvenue dans Carnet", "Welcome to Carnet")}
+          {t("welcome.welcomeToCarnet")}
         </h1>
         <p className="mt-3 flex items-start gap-2 text-md text-ink-2">
           <Icon name="lock" className="mt-0.5 shrink-0 text-green" />
           <span>
             <strong className="text-ink">
-              {t(
-                "Vos données restent sur votre appareil.",
-                "Your data stays on your device.",
-              )}
+              {t("welcome.yourDataStaysOnYour")}
             </strong>{" "}
-            {t(
-              "Carnet les enregistre dans ce navigateur. Effacer ses données de navigation les supprimerait : Carnet vous rappellera de faire des sauvegardes.",
-              "Carnet stores it in this browser. Clearing its browsing data would delete it: Carnet will remind you to make backups.",
-            )}
+            {t("welcome.carnetStoresItInThis")}
           </span>
         </p>
 
         <h2 className="mt-10 font-semibold">
-          {t("Comment voulez-vous commencer ?", "How would you like to start?")}
+          {t("welcome.howWouldYouLikeTo")}
         </h2>
         <div className="mt-3 flex flex-col gap-3">
           <div>
             <Choice
               icon="profile"
-              title={t("Créer mon profil", "Create my profile")}
+              title={t("welcome.createMyProfile")}
               onClick={() => setWriting(!writing)}
               open={writing}
             >
-              {t(
-                "Quelques informations pour commencer ; vos expériences et votre formation ensuite, à votre rythme.",
-                "A few details to begin; your experience and education next, at your own pace.",
-              )}
+              {t("welcome.aFewDetailsToBegin")}
             </Choice>
             {writing && <ProfileForm lang={lang} />}
           </div>
           <Choice
             icon="upload"
-            title={t("Importer mon CV existant", "Import my existing CV")}
+            title={t("welcome.importMyExistingCv")}
             onClick={() => setImporting(true)}
           >
-            {t(
-              "Collez le texte de votre CV : une IA le range dans votre profil, sans rien inventer. Vous vérifiez avant.",
-              "Paste the text of your CV: an AI files it into your profile, without making anything up. You check first.",
-            )}
+            {t("welcome.pasteTheTextOfYour")}
           </Choice>
           <Choice
             icon="sparkles"
             busy={demoBusy}
-            title={t("Essayer la démo", "Try the demo")}
+            title={t("welcome.tryTheDemo")}
             onClick={() => {
               if (demoBusy) return;
               setDemoBusy(true);
@@ -260,19 +239,13 @@ export default function Welcome() {
                 });
             }}
           >
-            {t(
-              "Une recherche d'emploi imaginaire pour tout explorer. Elle s'efface en un clic quand vous commencez pour de vrai.",
-              "An imaginary job search to explore everything. It clears in one click when you start for real.",
-            )}
+            {t("welcome.anImaginaryJobSearchTo")}
           </Choice>
         </div>
 
         <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-line pt-6 text-ink-2">
           <span>
-            {t(
-              "Vous avez déjà une sauvegarde de Carnet ?",
-              "Already have a Carnet backup?",
-            )}
+            {t("welcome.alreadyHaveACarnetBackup")}
           </span>
           <RestoreButton />
         </div>

@@ -28,7 +28,7 @@ import { Icon } from "~/components/icons";
 import { undoToast } from "~/components/overlays";
 import { SortableList } from "~/components/sortable";
 import { Button, Checkbox, IconButton, OptionalMark } from "~/components/ui";
-import { type Lang, t, uiLang } from "~/i18n";
+import { type Lang, t, tPlural, uiLang } from "~/i18n";
 
 /** The language(s) actively maintained in the profile, and the 1–2 currently shown. */
 export interface Writing {
@@ -52,7 +52,7 @@ const areaBox = cn(
 const inLangLabel = (lang: Lang) => {
   const ui = uiLang();
   const name = langName(lang, ui);
-  return t(`en ${name}`, `in ${name}`);
+  return t("profile.in", { name });
 };
 
 /**
@@ -160,7 +160,7 @@ function LangTag({ lang, missing }: { lang: Lang; missing: boolean }) {
 /** Side by side, the field still to translate is tinted, and says so. */
 const missingBox = "border-amber/50 bg-amber-soft/60";
 const sideLabel = (label: string, lang: Lang, missing: boolean) =>
-  `${label} (${inLangLabel(lang)}${missing ? t(", à traduire", ", to translate") : ""})`;
+  `${label} (${inLangLabel(lang)}${missing ? t("profile.toTranslate") : ""})`;
 
 /** Keep typing local and flush to the store shortly after (or on blur/unmount). */
 function useDebounced<T>(value: T, onCommit: (next: T) => void, delay = 200) {
@@ -385,10 +385,7 @@ export function UrlField({
       />
       {error && (
         <p id={`${id}-error`} className="mt-1 text-sm text-red">
-          {t(
-            "Une adresse web, comme https://exemple.be : pas encore enregistrée.",
-            "A web address, like https://example.com: not saved yet.",
-          )}
+          {t("profile.aWebAddressLikeHttps")}
         </p>
       )}
     </div>
@@ -414,14 +411,14 @@ export function PeriodFields({
       <div>
         <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
           <label htmlFor={startId} className="text-sm font-medium text-ink-2">
-            {t("Début", "Start")}
+            {t("profile.start")}
             {optional && <OptionalMark />}
           </label>
         </div>
         <MonthPicker
           id={startId}
           value={value?.start}
-          placeholder={t("Mois ou année", "Month or year")}
+          placeholder={t("profile.monthOrYear")}
           onChange={(start) =>
             onChange(
               start
@@ -434,7 +431,7 @@ export function PeriodFields({
       <div>
         <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
           <label htmlFor={endId} className="text-sm font-medium text-ink-2">
-            {t("Fin", "End")}
+            {t("profile.end")}
             <OptionalMark />
           </label>
           <Checkbox
@@ -450,7 +447,7 @@ export function PeriodFields({
             }
             label={
               <span className="whitespace-nowrap text-xs text-ink-2">
-                {t("En cours", "Ongoing")}
+                {t("profile.ongoing")}
               </span>
             }
           />
@@ -459,7 +456,7 @@ export function PeriodFields({
           id={endId}
           disabled={!value || present}
           value={value?.end}
-          placeholder={t("Mois ou année", "Month or year")}
+          placeholder={t("profile.monthOrYear")}
           onChange={(end) =>
             value &&
             onChange(end ? { start: value.start, end } : { start: value.start })
@@ -494,10 +491,10 @@ export function TagsField({
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
-    if (tags.length > 40) return setError(t("40 au plus.", "40 at most."));
+    if (tags.length > 40) return setError(t("profile.n40AtMost"));
     if (tags.some((tag) => tag.length > 60))
       return setError(
-        t("60 caractères au plus par élément.", "60 characters at most each."),
+        t("profile.n60CharactersAtMostEach"),
       );
     setError("");
     if (tags.join("\n") !== (value ?? []).join("\n"))
@@ -511,7 +508,7 @@ export function TagsField({
       <input
         id={id}
         value={text}
-        placeholder={t("Séparés par des virgules", "Separated by commas")}
+        placeholder={t("profile.separatedByCommas")}
         aria-invalid={Boolean(error) || undefined}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
@@ -575,10 +572,11 @@ export function ItemsField({
         const aName = langName(firstLang, ui);
         const bName = langName(secondLang, ui);
         return setError(
-          t(
-            `${a.length} ligne${a.length > 1 ? "s" : ""} en ${aName}, ${b.length} en ${bName} : il en faut autant, dans le même ordre.`,
-            `${a.length} line${a.length === 1 ? "" : "s"} in ${aName}, ${b.length} in ${bName}: there must be as many, in the same order.`,
-          ),
+          tPlural("profile.linesMismatch", a.length, {
+            aName,
+            bCount: b.length,
+            bName,
+          }),
         );
       }
       const sameLength = a.length === value.length;
@@ -607,7 +605,7 @@ export function ItemsField({
         return writeText(old, active, item, writing.languages) ?? item;
       });
     }
-    if (next.length > 60) return setError(t("60 au plus.", "60 at most."));
+    if (next.length > 60) return setError(t("profile.n60AtMost"));
     setError("");
     if (JSON.stringify(next) !== JSON.stringify(value)) onChange(next);
   };
@@ -616,7 +614,7 @@ export function ItemsField({
     <div ref={groupRef}>
       <FieldLabel
         htmlFor={`${id}-${langs[0]}`}
-        hint={t("un par ligne", "one per line")}
+        hint={t("profile.onePerLine")}
       >
         {label}
       </FieldLabel>
@@ -680,9 +678,9 @@ export function BulletsField({
   return (
     <div>
       <FieldLabel
-        hint={t("chaque CV choisit les siens", "each CV picks its own")}
+        hint={t("profile.eachCvPicksItsOwn")}
       >
-        {t("Points", "Points")}
+        {t("profile.points")}
       </FieldLabel>
       <div className="flex flex-col gap-2">
         <SortableList
@@ -694,14 +692,14 @@ export function BulletsField({
             <div className="group/row flex items-start gap-1.5 pb-2">
               <span
                 {...handle}
-                title={t("Glisser pour réordonner", "Drag to reorder")}
+                title={t("profile.dragToReorder")}
                 className="mt-2 cursor-grab touch-none rounded-xs text-ink-3 opacity-50 group-hover/row:opacity-100 focus-visible:opacity-100"
               >
                 <Icon name="grip" size="sm" />
               </span>
               <div className="min-w-0 flex-1">
                 <TextField
-                  label={`${t("Point", "Point")} ${items.indexOf(h) + 1}`}
+                  label={`${t("profile.point")} ${items.indexOf(h) + 1}`}
                   hideLabel
                   multiline
                   value={h.text}
@@ -716,13 +714,13 @@ export function BulletsField({
               </div>
               <IconButton
                 icon="trash"
-                label={t("Supprimer ce point", "Delete this point")}
+                label={t("profile.deleteThisPoint")}
                 size="sm"
                 className="mt-0.5 pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100"
                 onClick={() => {
                   const index = items.findIndex((x) => x.id === h.id);
                   set(items.filter((x) => x.id !== h.id));
-                  undoToast(t("Point supprimé", "Point deleted"), () => {
+                  undoToast(t("profile.pointDeleted"), () => {
                     const current = itemsRef.current;
                     if (current.some((x) => x.id === h.id)) return;
                     const next = [...current];
@@ -744,7 +742,7 @@ export function BulletsField({
             set([...items, { id: newId(items.map((x) => x.id)), text: "" }])
           }
         >
-          {t("Ajouter un point", "Add a point")}
+          {t("profile.addAPoint")}
         </Button>
       </div>
     </div>

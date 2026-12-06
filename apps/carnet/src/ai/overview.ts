@@ -27,12 +27,12 @@ import {
   type Store,
 } from "~/lib/types";
 import {
-  activityInfo,
+  activityLabel,
   channelLabel,
   eventInfo,
-  kindInfo,
-  labelIn,
-  statusInfo,
+  eventLabel,
+  kindLabel,
+  statusLabel,
 } from "~/lib/vocab";
 import { type ContextPart, profileDigest } from "./context";
 
@@ -67,8 +67,8 @@ function applicationLines(store: Store, a: Application, ref: string) {
   const shown = shownStatus(a, store.settings, ref);
   const waiting = shown === "sent" || shown === "no_response";
   const facts = [
-    `status: ${labelIn(statusInfo[shown], "label", "en")}`,
-    labelIn(kindInfo[a.kind], "label", "en").toLowerCase(),
+    `status: ${statusLabel(shown, "en")}`,
+    kindLabel(a.kind, "en").toLowerCase(),
     a.channel && `via ${channelLabel(a.channel, "en")}`,
     a.location && `in ${a.location}`,
     a.appliedOn && `sent ${a.appliedOn}`,
@@ -85,7 +85,7 @@ function applicationLines(store: Store, a: Application, ref: string) {
     .slice(-8);
   for (const e of events)
     lines.push(
-      `  ${[e.date, e.time].filter(Boolean).join(" ")} ${labelIn(eventInfo[e.kind], "label", "en")}${e.note ? `: ${e.note}` : ""}`,
+      `  ${[e.date, e.time].filter(Boolean).join(" ")} ${eventLabel(e.kind, "en")}${e.note ? `: ${e.note}` : ""}`,
     );
   if (a.description) lines.push(`  The job: ${a.description}`);
   if (a.offer)
@@ -136,7 +136,7 @@ function todoPart(store: Store, ref: string) {
         .map((e) => ({
           date: e.date,
           time: e.time,
-          what: `${labelIn(eventInfo[e.kind], "label", "en")} with ${named(a)}${e.note ? `: ${e.note}` : ""}`,
+          what: `${eventLabel(e.kind, "en")} with ${named(a)}${e.note ? `: ${e.note}` : ""}`,
         })),
     ),
     ...store.activities
@@ -146,7 +146,7 @@ function todoPart(store: Store, ref: string) {
       .map((a) => ({
         date: a.date,
         time: a.time,
-        what: `${labelIn(activityInfo[a.kind], "label", "en")}: ${a.title}${a.organisation ? ` (${a.organisation})` : ""}`,
+        what: `${activityLabel(a.kind, "en")}: ${a.title}${a.organisation ? ` (${a.organisation})` : ""}`,
       })),
   ].sort(
     (a, b) =>
@@ -243,7 +243,7 @@ function activitiesPart(store: Store, ref: string) {
         : needsOutcome(a, ref)
           ? " Outcome not noted yet."
           : "";
-      return `- ${[a.date, a.time].filter(Boolean).join(" ")} ${labelIn(activityInfo[a.kind], "label", "en")}: ${a.title}${a.organisation ? ` (${a.organisation})` : ""}${a.detail ? `. ${a.detail}` : ""}.${outcome}`;
+      return `- ${[a.date, a.time].filter(Boolean).join(" ")} ${activityLabel(a.kind, "en")}: ${a.title}${a.organisation ? ` (${a.organisation})` : ""}${a.detail ? `. ${a.detail}` : ""}.${outcome}`;
     });
   return lines.length
     ? lines.join("\n")

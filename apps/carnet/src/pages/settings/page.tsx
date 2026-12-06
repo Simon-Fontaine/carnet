@@ -19,14 +19,11 @@ function AccentCard() {
   const { accents, defaultAccent } = store.settings;
   return (
     <Card
-      title={t("Couleurs des documents", "Document colours")}
-      description={t(
-        "Celle du nom et des titres d'un nouveau document. Vos favorites reviennent dans l'éditeur.",
-        "For a new document's name and headings. Your favourites come back in the editor.",
-      )}
+      title={t("settings.documentColours")}
+      description={t("settings.forANewDocumentsName")}
     >
       <AccentPicker
-        label={t("Couleur par défaut", "Default colour")}
+        label={t("settings.defaultColour")}
         value={defaultAccent}
         favourites={accents}
         onPick={(hex, final) => {
@@ -39,10 +36,7 @@ function AccentCard() {
         onRemove={removeAccent}
       />
       <p className="mt-1 text-sm text-ink-3">
-        {t(
-          `Par défaut : ${colourName(defaultAccent)}.`,
-          `Default: ${colourName(defaultAccent)}.`,
-        )}
+        {t("settings.default", { defaultAccent: colourName(defaultAccent) })}
       </p>
     </Card>
   );
@@ -103,10 +97,7 @@ function DaysField({
       </div>
       {error && (
         <span id={`${id}-error`} className="text-sm text-red">
-          {t(
-            `Entre ${min} et 365 jours : pas encore enregistré.`,
-            `Between ${min} and 365 days: not saved yet.`,
-          )}
+          {t("settings.betweenAnd365DaysNot", { min })}
         </span>
       )}
     </div>
@@ -118,26 +109,20 @@ function DelaysCard() {
   const settings = store.settings;
   return (
     <Card
-      title={t("Suivi des candidatures", "Following applications")}
-      description={t(
-        "Un accusé de réception ne compte pas comme une réponse.",
-        "An acknowledgement doesn't count as an answer.",
-      )}
+      title={t("settings.followingApplications")}
+      description={t("settings.anAcknowledgementDoesntCountAs")}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <DaysField
-          label={t(
-            "Afficher « Sans réponse » après",
-            'Show "No response" after',
-          )}
-          unit={t("jours", "days")}
+          label={t("settings.showNoResponseAfter")}
+          unit={t("settings.days")}
           value={settings.noResponseDays}
           min={7}
           onSave={(noResponseDays) => updateSettings({ noResponseDays })}
         />
         <DaysField
-          label={t("Proposer une relance après", "Suggest a follow-up after")}
-          unit={t("jours sans nouvelles", "days without news")}
+          label={t("settings.suggestAFollowUpAfter")}
+          unit={t("settings.daysWithoutNews")}
           value={settings.staleDays}
           min={3}
           onSave={(staleDays) => updateSettings({ staleDays })}
@@ -156,7 +141,7 @@ export default function SettingsPage() {
   }, [hash]);
   return (
     <Page>
-      <PageHeader title={t("Réglages", "Settings")} />
+      <PageHeader title={t("nav.settings")} />
       <div className="flex max-w-240 flex-col gap-6">
         <DataCard />
         <Suspense
@@ -170,7 +155,7 @@ export default function SettingsPage() {
         </Suspense>
         <AccentCard />
         <DelaysCard />
-        <Card title={t("Interface", "Interface")}>
+        <Card title={t("settings.interface")}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-4">
               <LanguageSwitch />
@@ -178,7 +163,7 @@ export default function SettingsPage() {
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Button size="sm" variant="ghost" onClick={startTour}>
-                {t("Revoir la visite guidée", "Replay the tour")}
+                {t("settings.replayTheTour")}
               </Button>
               <ConsentLink className="text-sm text-accent underline-offset-2 hover:underline" />
             </div>

@@ -23,13 +23,13 @@ export function DueActions({ id, next }: { id: string; next: NextStep }) {
         onClick={() =>
           attempt(() => {
             setNextStep(id, null);
-            undoToast(t("Étape faite", "Step done"), () =>
+            undoToast(t("today.stepDone"), () =>
               setNextStep(id, next),
             );
           })
         }
       >
-        {t("Fait", "Done")}
+        {t("today.done")}
       </Button>
     </div>
   );
@@ -45,7 +45,7 @@ export function QuietActions({ application }: { application: Application }) {
         icon="sparkles"
         onClick={() => openAssistant(followUpAsk(application))}
       >
-        {t("Rédiger une relance", "Draft a follow-up")}
+        {t("today.draftAFollowUp")}
       </Button>
       <Button
         size="sm"
@@ -54,16 +54,13 @@ export function QuietActions({ application }: { application: Application }) {
           attempt(() => {
             const snapshot = followedUp(id);
             undoToast(
-              t(
-                "Relance notée dans le suivi",
-                "Follow-up added to the timeline",
-              ),
+              t("today.followUpAddedToThe"),
               () => undoFollowUp(snapshot),
             );
           })
         }
       >
-        {t("J'ai relancé", "I followed up")}
+        {t("today.iFollowedUp")}
       </Button>
     </div>
   );
@@ -82,7 +79,7 @@ export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
       const before = activity.outcome;
       updateActivity(activity.id, { outcome: trimmed });
       close();
-      undoToast(t("Suite notée", "Outcome noted"), () =>
+      undoToast(t("today.outcomeNoted"), () =>
         updateActivity(activity.id, { outcome: before }),
       );
     });
@@ -97,14 +94,14 @@ export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
         aria-expanded={pop.open}
         onClick={() => setText(activity.outcome)}
       >
-        {t("Compléter", "Complete")}
+        {t("today.complete")}
       </Button>
       <Floating
         {...pop}
         anchor={anchor}
         placement="bottom-end"
         role="dialog"
-        label={t("Suite, résultat", "Outcome")}
+        label={t("report.doc.col.outcome")}
         autoFocus
         className="w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-line bg-surface p-3 shadow-lg"
       >
@@ -120,17 +117,14 @@ export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
               htmlFor={`${pop.id}-outcome`}
               className="text-sm font-medium text-ink-2"
             >
-              {t("Qu'est-ce que ça a donné ?", "What came of it?")}
+              {t("today.whatCameOfIt")}
             </label>
             <Textarea
               id={`${pop.id}-outcome`}
               rows={2}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={t(
-                "Prochain rendez-vous, contact, retour…",
-                "Next appointment, contact, feedback…",
-              )}
+              placeholder={t("today.nextAppointmentContactFeedback")}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && text.trim()) {
                   e.preventDefault();
@@ -140,7 +134,7 @@ export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
             />
             <div className="flex justify-end gap-1.5">
               <Button size="sm" variant="ghost" onClick={close}>
-                {t("Annuler", "Cancel")}
+                {t("common.cancel")}
               </Button>
               <Button
                 size="sm"
@@ -148,7 +142,7 @@ export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
                 type="submit"
                 disabled={!text.trim()}
               >
-                {t("Enregistrer", "Save")}
+                {t("common.save")}
               </Button>
             </div>
           </form>
@@ -167,7 +161,7 @@ export function NewApplicationButton({ step }: { step?: boolean }) {
       icon={step ? undefined : "plus"}
       onClick={openNewApplication}
     >
-      {t("Nouvelle candidature", "New application")}
+      {t("common.newApplication")}
     </Button>
   );
 }

@@ -15,9 +15,9 @@ export function movedToLabel(date: string) {
   const p = parts(date);
   const text = describe(date, false);
   if (!p) return "";
-  if (p.approx) return t(`Reporté ${text}`, `Moved ${text}`);
-  if (!p.day) return t(`Reporté en ${text}`, `Moved to ${text}`);
-  return t(`Reporté au ${text}`, `Moved to ${text}`);
+  if (p.approx) return t("postponeMenu.moved", { text });
+  if (!p.day) return t("postponeMenu.movedTo", { text });
+  return t("postponeMenu.movedTo2", { text });
 }
 
 export function PostponeMenu({
@@ -41,17 +41,17 @@ export function PostponeMenu({
       align={align}
       button={(props) => (
         <Button size="sm" variant="ghost" {...props}>
-          {t("Reporter", "Postpone")}
+          {t("postponeMenu.postpone")}
         </Button>
       )}
     >
       {(close) => (
         <>
           {[
-            [t("Dans 3 jours", "In 3 days"), addDays(today(), 3)],
-            [t("Dans une semaine", "In a week"), addDays(today(), 7)],
-            [t("Dans deux semaines", "In two weeks"), addDays(today(), 14)],
-            [t("Le mois prochain", "Next month"), nextMonth()],
+            [t("postponeMenu.in3Days"), addDays(today(), 3)],
+            [t("postponeMenu.inAWeek"), addDays(today(), 7)],
+            [t("postponeMenu.inTwoWeeks"), addDays(today(), 14)],
+            [t("postponeMenu.nextMonth"), nextMonth()],
           ].map(([label, date]) => (
             <MenuItem
               key={label}

@@ -4,7 +4,7 @@
  * them (December 2026); they only feed the cost estimate shown with each
  * message.
  */
-import type { Pair, UiLang } from "~/i18n";
+import type { StringKey, UiLang } from "~/i18n";
 
 export type ProviderId = "openrouter" | "anthropic" | "openai" | "gemini";
 export const providerIds: ProviderId[] = [
@@ -19,7 +19,7 @@ export interface ModelInfo {
   label: string;
   input: number;
   output: number;
-  note?: Pair;
+  note?: StringKey;
 }
 
 export interface ProviderInfo {
@@ -37,11 +37,8 @@ export interface ProviderInfo {
   origin: string;
 }
 
-const cheap: Pair = { fr: "par défaut, économique", en: "default, affordable" };
-const better: Pair = {
-  fr: "plus précis, plus cher",
-  en: "more precise, costlier",
-};
+const cheap: StringKey = "ai.model.cheap";
+const better: StringKey = "ai.model.better";
 
 export const providers: Record<ProviderId, ProviderInfo> = {
   openrouter: {

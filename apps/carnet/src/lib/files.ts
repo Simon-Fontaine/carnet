@@ -9,10 +9,7 @@ import type { FileRecord, Store } from "./types";
 
 const missingFile = () =>
   new Error(
-    t(
-      "Ce fichier n'est plus dans ce navigateur. Restaurez une sauvegarde qui le contient.",
-      "This file is no longer in this browser. Restore a backup that has it.",
-    ),
+    t("files.thisFileIsNoLonger"),
   );
 
 export async function sha256(data: ArrayBuffer | Uint8Array): Promise<string> {

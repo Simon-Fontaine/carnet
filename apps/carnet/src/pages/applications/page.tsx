@@ -1,6 +1,6 @@
 import { Page } from "~/components/shell";
 import { PageHeader } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, tPlural } from "~/i18n";
 import { startOf } from "~/lib/dates";
 import { lastEvent, shownStatus } from "~/lib/insights";
 import { useStore } from "~/lib/store";
@@ -59,13 +59,10 @@ export default function ApplicationsPage() {
   return (
     <Page>
       <PageHeader
-        title={t("Candidatures", "Applications")}
+        title={t("nav.applications")}
         description={
           rows.length > 0 &&
-          t(
-            `${rows.length} au total · ${open} ouverte${open > 1 ? "s" : ""}`,
-            `${rows.length} in all · ${open} open`,
-          )
+          tPlural("applications.totalAndOpen", open, { total: rows.length })
         }
       />
       <ApplicationsList rows={rows} />

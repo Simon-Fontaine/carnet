@@ -26,10 +26,7 @@ export default function OpenRouterCallback() {
       .then((back) => {
         if (!live) return;
         toast(
-          t(
-            "OpenRouter est connecté : l'assistant est prêt.",
-            "OpenRouter is connected: the assistant is ready.",
-          ),
+          t("app.openrouterIsConnectedTheAssistant"),
         );
         navigate(back, { replace: true });
       })
@@ -47,20 +44,17 @@ export default function OpenRouterCallback() {
         <>
           <Icon name="warning" className="text-red" />
           <h1 className="font-display text-xl font-semibold">
-            {t(
-              "La connexion n'a pas abouti",
-              "The connection didn't go through",
-            )}
+            {t("app.theConnectionDidntGoThrough")}
           </h1>
           <p className="text-ink-2">{error}</p>
           <ButtonLink href="/settings#assistant" variant="primary">
-            {t("Retour aux réglages", "Back to the settings")}
+            {t("app.backToTheSettings")}
           </ButtonLink>
         </>
       ) : (
         <p className="flex items-center gap-2 text-ink-2" role="status">
           <Spinner />
-          {t("Connexion à OpenRouter…", "Connecting to OpenRouter…")}
+          {t("app.connectingToOpenrouter")}
         </p>
       )}
     </main>

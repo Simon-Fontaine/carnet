@@ -53,10 +53,7 @@ export function PasteMode({
     if (
       await copyText(
         text,
-        t(
-          "Demande copiée : collez-la dans votre IA",
-          "Request copied: paste it into your AI",
-        ),
+        t("ai.requestCopied"),
       )
     )
       setCopied(true);
@@ -80,10 +77,7 @@ export function PasteMode({
     if (!proposals.length && !parsed.value.message && !offer)
       return setError(
         errors[0] ??
-          t(
-            "La réponse ne propose aucune modification.",
-            "The answer proposes no change.",
-          ),
+          t("ai.theAnswerProposesNoChange"),
       );
     if (proposals.length) props.onProposals([...props.proposals, ...proposals]);
     setResult({
@@ -109,15 +103,12 @@ export function PasteMode({
   return (
     <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
       <p className="text-sm text-ink-2">
-        {t(
-          "Avec ChatGPT, Claude, Gemini ou une autre IA, sans clé : vous copiez la demande, la collez dans l'IA, puis collez sa réponse ici. La demande contient ce document et votre profil, sans vos coordonnées.",
-          "With ChatGPT, Claude, Gemini or another AI, without a key: copy the request, paste it into the AI, then paste its answer here. The request holds this document and your profile, without your contact details.",
-        )}
+        {t("ai.withChatgptClaudeGeminiOr2")}
       </p>
       <ol className="flex flex-col gap-5">
         {step(
           1,
-          t("Votre demande", "Your request"),
+          t("ai.yourRequest"),
           <>
             <div className="mt-2">
               <Starters list={choices} onPick={setRequest} selected={request} />
@@ -126,7 +117,7 @@ export function PasteMode({
               value={request}
               onChange={(e) => setRequest(e.target.value)}
               maxLength={2000}
-              aria-label={t("Votre demande", "Your request")}
+              aria-label={t("ai.yourRequest")}
               placeholder={choices[0]?.message}
               className="mt-2 w-full"
             />
@@ -136,21 +127,18 @@ export function PasteMode({
               onClick={copy}
             >
               {copied
-                ? t("Copiée", "Copied")
-                : t("Copier la demande", "Copy the request")}
+                ? t("ai.copied")
+                : t("ai.copyRequest")}
             </Button>
           </>,
         )}
         {step(
           2,
-          t(
-            "La coller dans votre IA, puis copier toute sa réponse",
-            "Paste it into your AI, then copy its whole answer",
-          ),
+          t("ai.pasteItIntoYourAi"),
         )}
         {step(
           3,
-          t("Coller la réponse ici", "Paste the answer here"),
+          t("ai.pasteTheAnswerHere"),
           <>
             <textarea
               value={answer}
@@ -160,7 +148,7 @@ export function PasteMode({
               }}
               rows={5}
               spellCheck={false}
-              aria-label={t("Réponse de l'IA", "The AI's answer")}
+              aria-label={t("ai.theAisAnswer")}
               placeholder='{ "message": "…", "edits": [ … ] }'
               className="mt-2 w-full resize-y rounded-md border border-line bg-surface px-2.5 py-2 font-mono text-sm shadow-sm focus:border-accent focus:ring-2 focus:ring-accent-soft focus:outline-none"
             />
@@ -177,7 +165,7 @@ export function PasteMode({
               disabled={!answer.trim() || props.proposals.length > 0}
               onClick={read}
             >
-              {t("Lire la réponse", "Read the answer")}
+              {t("ai.readTheAnswer")}
             </Button>
           </>,
         )}
@@ -189,10 +177,7 @@ export function PasteMode({
           {result.offer && application && (
             <div className="rounded-lg border border-line p-3 text-sm">
               <p className="mb-2 font-medium">
-                {t(
-                  "L'IA a aussi résumé l'offre : est-ce juste ?",
-                  "The AI also summarised the offer: is it right?",
-                )}
+                {t("ai.theAiAlsoSummarisedThe")}
               </p>
               <OfferLists offer={result.offer} />
               <Button
@@ -206,11 +191,11 @@ export function PasteMode({
                   });
                   setResult({ ...result, offer: null });
                   toast(
-                    t("Résumé de l'offre enregistré", "Offer summary saved"),
+                    t("ai.offerSummarySaved"),
                   );
                 }}
               >
-                {t("Enregistrer le résumé", "Save the summary")}
+                {t("ai.saveTheSummary")}
               </Button>
             </div>
           )}
@@ -223,7 +208,7 @@ export function PasteMode({
           icon="arrowLeft"
           onClick={onBack}
         >
-          {t("Revenir à la conversation", "Back to the conversation")}
+          {t("ai.backToConversation")}
         </Button>
       )}
     </div>

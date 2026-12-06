@@ -4,7 +4,7 @@
  * message tells it what became of them.
  */
 import { useEffect, useRef } from "react";
-import { t, uiLang } from "~/i18n";
+import { t, tPlural, uiLang } from "~/i18n";
 import { getStore } from "~/lib/store";
 import { BatchCard, proposeBatch } from "./answer";
 import {
@@ -189,11 +189,8 @@ export function Chat({
       },
       done: () =>
         proposed
-          ? t(
-              `${proposed} modification${proposed > 1 ? "s" : ""} proposée${proposed > 1 ? "s" : ""}, en bleu sur la page.`,
-              `${proposed} proposed change${proposed > 1 ? "s" : ""}, in blue on the page.`,
-            )
-          : t("L'assistant a répondu.", "The assistant answered."),
+          ? tPlural("ai.proposedOnPage", proposed)
+          : t("ai.theAssistantAnswered"),
     });
   };
 
@@ -226,10 +223,9 @@ export function Chat({
             {!conversation.items.length && noticed && (
               <div className="flex flex-col gap-2">
                 <p className="text-ink-2">
-                  {t(
-                    `Que voulez-vous faire de ${props.doc.kind === "cv" ? "ce CV" : "cette lettre"} ? L'assistant propose des modifications que vous acceptez ou refusez une à une.`,
-                    `What would you like to do with this ${props.doc.kind === "cv" ? "CV" : "letter"}? The assistant proposes changes you accept or refuse one by one.`,
-                  )}
+                  {props.doc.kind === "cv"
+                    ? t("ai.introCv")
+                    : t("ai.introLetter")}
                 </p>
                 <Starters
                   list={starters(
@@ -252,15 +248,9 @@ export function Chat({
         disabled={reviewing || !noticed}
         hint={
           reviewing &&
-          t(
-            "Acceptez ou refusez d'abord les modifications proposées (en bleu sur la page).",
-            "First accept or refuse the proposed changes (in blue on the page).",
-          )
+          t("ai.firstAcceptOrRefuseThe")
         }
-        placeholder={t(
-          "Demandez une modification, posez une question…",
-          "Ask for a change, ask a question…",
-        )}
+        placeholder={t("ai.askForAChangeAsk")}
       />
     </>
   );

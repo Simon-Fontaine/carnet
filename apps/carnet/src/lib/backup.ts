@@ -49,14 +49,14 @@ function folderOf(file: FileRecord, store: Store) {
     (a) => a.id === file.applicationId,
   );
   if (application)
-    return `${t("candidatures", "applications")}/${
-      application.appliedOn || t("en-preparation", "in-preparation")
+    return `${t("backup.applications")}/${
+      application.appliedOn || t("backup.inPreparation")
     } ${shortOrganisation(application.company) || "?"}`;
   const activity = store.activities.find((a) => a.id === file.activityId);
   if (activity)
-    return `${t("demarches", "activities")}/${activity.date} ${ascii(activity.title).slice(0, 40)}`;
+    return `${t("backup.activities")}/${activity.date} ${ascii(activity.title).slice(0, 40)}`;
   return file.role === "library"
-    ? t("pieces-jointes", "attachments")
+    ? t("backup.attachments")
     : "documents";
 }
 
@@ -92,7 +92,7 @@ export async function buildBackup(store: Store): Promise<Blob> {
 }
 
 export const backupName = () =>
-  `${t("Carnet_sauvegarde", "Carnet_backup")}_${today()}.zip`;
+  `${t("backup.carnetBackup")}_${today()}.zip`;
 
 /** Download a backup of everything; resets the reminder. */
 export async function downloadBackup() {
@@ -120,10 +120,7 @@ export type Incoming =
   | { kind: "profile"; profile: Profile };
 
 const notCarnet = () =>
-  t(
-    "Ce fichier n'est ni une sauvegarde de Carnet, ni un carnet.json, ni un profil.",
-    "This file is not a Carnet backup, a carnet.json or a profile.",
-  );
+  t("backup.thisFileIsNotA");
 
 function parseJson(data: Uint8Array | string, name: string): unknown {
   try {
@@ -132,7 +129,7 @@ function parseJson(data: Uint8Array | string, name: string): unknown {
     );
   } catch {
     throw new ImportError([
-      t(`${name} n'est pas un JSON valide.`, `${name} is not valid JSON.`),
+      t("backup.isNotValidJson", { name }),
     ]);
   }
 }
@@ -192,10 +189,7 @@ function profileIncoming(raw: unknown): Incoming {
     throw new ImportError(
       result.newerVersion
         ? [
-            t(
-              "Ce profil vient d'une version plus récente de Carnet. Rechargez la page pour mettre Carnet à jour.",
-              "This profile comes from a newer version of Carnet. Reload the page to update Carnet.",
-            ),
+            t("backup.thisProfileComesFromA"),
           ]
         : result.issues,
     );
@@ -216,7 +210,7 @@ function find(entries: ZipEntry[], name: string) {
 export async function readIncoming(file: File): Promise<Incoming> {
   if (file.size > 2_000_000_000)
     throw new ImportError([
-      t("Ce fichier est trop volumineux.", "This file is too large."),
+      t("backup.thisFileIsTooLarge"),
     ]);
   const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   const isZip = head[0] === 0x50 && head[1] === 0x4b;
@@ -231,11 +225,8 @@ export async function readIncoming(file: File): Promise<Incoming> {
   } catch (error) {
     throw new ImportError([
       error instanceof ZipError && error.message === "compression"
-        ? t(
-            "Cette archive utilise une compression que Carnet ne lit pas.",
-            "This archive uses a compression Carnet cannot read.",
-          )
-        : t("Cette archive est endommagée.", "This archive is damaged."),
+        ? t("backup.thisArchiveUsesACompression")
+        : t("backup.thisArchiveIsDamaged"),
     ]);
   }
   const data = find(entries, "carnet.json");

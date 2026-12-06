@@ -31,10 +31,10 @@ import { assign, placeOf } from "~/pages/profile/sections";
 import { Link } from "~/router";
 
 const lineLabels: Record<EntryLine, () => string> = {
-  period: () => t("Dates", "Dates"),
-  place: () => t("Lieu", "Place"),
-  summary: () => t("Description", "Description"),
-  tags: () => t("Outils", "Tools"),
+  period: () => t("editor.dates"),
+  place: () => t("common.place"),
+  summary: () => t("common.description"),
+  tags: () => t("common.tools"),
 };
 
 export function EntryDetailsPopover({
@@ -98,12 +98,12 @@ export function EntryDetailsPopover({
       if (target) recipe(target);
     });
     if (!res.ok)
-      toast(`${t("Pas enregistré :", "Not saved:")} ${res.issue}`, {
+      toast(`${t("editor.notSaved")} ${res.issue}`, {
         tone: "error",
       });
     else
       undoToast(
-        t("Profil mis à jour (tous vos brouillons)", "Profile updated (all drafts)"),
+        t("editor.profileUpdatedAllDrafts"),
         () => saveProfile(before),
       );
   };
@@ -118,7 +118,7 @@ export function EntryDetailsPopover({
       placement="bottom-end"
       gap={8}
       role="dialog"
-      label={t("Détails de l'élément", "Entry details")}
+      label={t("editor.entryDetails")}
       className="w-[min(26rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-lg open:flex"
     >
       {() => (
@@ -126,19 +126,16 @@ export function EntryDetailsPopover({
           <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
             <div className="min-w-0">
               <div className="truncate font-semibold">
-                {tr(entry.title, lang) || t("Sans titre", "Untitled")}
+                {tr(entry.title, lang) || t("common.untitled")}
               </div>
               <div className="text-xs text-ink-3">
-                {t(
-                  "Affichage sur ce CV et détails du profil",
-                  "CV display & profile details",
-                )}
+                {t("editor.cvDisplayProfileDetails")}
               </div>
             </div>
             <IconButton
               icon="x"
               size="sm"
-              label={t("Fermer", "Close")}
+              label={t("common.close")}
               onClick={onClose}
             />
           </header>
@@ -147,7 +144,7 @@ export function EntryDetailsPopover({
             {lines.length > 0 && (
               <div>
                 <div className="mb-1.5 text-xs font-medium text-ink-3 uppercase">
-                  {t("Affiché sur ce CV", "Shown on this CV")}
+                  {t("editor.shownOnThisCv")}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {lines.map((line) => {
@@ -194,7 +191,7 @@ export function EntryDetailsPopover({
             {hiddenBullets.length > 0 && (
               <div>
                 <div className="mb-1.5 text-xs font-medium text-ink-3 uppercase">
-                  {t("Points masqués du profil", "Hidden profile bullets")}
+                  {t("editor.hiddenProfileBullets")}
                 </div>
                 <div className="flex flex-col gap-1">
                   {hiddenBullets.map((h) => (
@@ -230,13 +227,10 @@ export function EntryDetailsPopover({
             <div className="flex flex-col gap-3 border-t border-line pt-3">
               <div>
                 <div className="text-xs font-medium text-ink-3 uppercase">
-                  {t("Modifier dans le profil", "Edit in profile")}
+                  {t("editor.editInProfile")}
                 </div>
                 <p className="mt-0.5 text-xs text-ink-3">
-                  {t(
-                    "Ces champs mettent à jour votre profil et tous vos brouillons de CV.",
-                    "These fields update your profile and all draft CVs.",
-                  )}
+                  {t("editor.theseFieldsUpdateYourProfile")}
                 </p>
               </div>
               <PeriodFields
@@ -247,7 +241,7 @@ export function EntryDetailsPopover({
               />
               <div className="grid grid-cols-2 gap-2.5">
                 <PlainField
-                  label={t("Ville", "City")}
+                  label={t("common.city")}
                   maxLength={80}
                   value={tr(entry.location?.city, lang)}
                   onChange={(city) =>
@@ -269,7 +263,7 @@ export function EntryDetailsPopover({
                   }
                 />
                 <PlainField
-                  label={t("Pays", "Country")}
+                  label={t("editor.country")}
                   maxLength={80}
                   value={tr(entry.location?.country, lang)}
                   onChange={(country) =>
@@ -292,12 +286,12 @@ export function EntryDetailsPopover({
                 />
               </div>
               <TagsField
-                label={t("Outils et technologies", "Tools and technologies")}
+                label={t("editor.toolsAndTechnologies")}
                 value={entry.tags}
                 onChange={(tags) => patchEntry((e) => assign(e, "tags", tags))}
               />
               <UrlField
-                label={t("Lien", "Link")}
+                label={t("editor.link")}
                 value={entry.url}
                 onChange={(url) => patchEntry((e) => assign(e, "url", url))}
               />
@@ -309,7 +303,7 @@ export function EntryDetailsPopover({
               href={`/profile#s-${sectionId}`}
               className="text-xs font-medium text-accent underline-offset-2 hover:underline"
             >
-              {t("Ouvrir dans Profil", "Open in Profile")}
+              {t("editor.openInProfile")}
             </Link>
             <Button size="sm" variant="primary" onClick={onClose}>
               OK

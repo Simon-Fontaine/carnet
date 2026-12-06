@@ -27,18 +27,18 @@ export function DatePopover({
       gap={8}
       role="dialog"
       autoFocus
-      label={t("Lieu et date de la lettre", "Place and date of the letter")}
+      label={t("editor.placeAndDateOfThe")}
       className="w-72 flex-col gap-2 rounded-lg border border-line bg-surface p-3 shadow-md open:flex"
     >
       {() => (
         <>
           <div className="text-sm font-medium text-ink-2">
-            {t("Lieu et date de la lettre", "Place and date of the letter")}
+            {t("editor.placeAndDateOfThe")}
           </div>
           <Input
             value={doc.place}
-            aria-label={t("Lieu", "Place")}
-            placeholder={t("Lieu", "Place")}
+            aria-label={t("common.place")}
+            placeholder={t("common.place")}
             onChange={(e) =>
               update((d) => ({ ...d, place: e.target.value }), "place")
             }

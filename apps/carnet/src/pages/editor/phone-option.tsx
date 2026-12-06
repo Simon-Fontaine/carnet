@@ -27,7 +27,7 @@ export function PhoneOption({
         className="inline-flex min-h-6 items-center gap-2 text-accent underline-offset-2 hover:underline"
       >
         <Icon name="plus" size="sm" />
-        {t("Ajouter un numéro au profil", "Add a phone number to the profile")}
+        {t("editor.addAPhoneNumberTo")}
       </Link>
     );
   return (

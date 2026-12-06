@@ -170,7 +170,7 @@ export function findApplication(store: Store, id: string) {
   const application = store.applications.find((a) => a.id === id);
   if (!application)
     throw new Error(
-      t("Candidature introuvable.", "Application not found."),
+      t("store.applicationNotFound"),
     );
   return application;
 }
@@ -178,6 +178,6 @@ export function findApplication(store: Store, id: string) {
 export function findDoc(store: Store, id: string) {
   const doc = store.documents.find((d) => d.id === id);
   if (!doc)
-    throw new Error(t("Document introuvable.", "Document not found."));
+    throw new Error(t("store.documentNotFound"));
   return doc;
 }

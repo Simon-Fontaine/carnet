@@ -121,10 +121,9 @@ export async function responsesTurn(request: TurnRequest): Promise<TurnResult> {
           event.response as { error?: { message?: string } } | undefined
         )?.error;
         throw new AiError(
-          t(
-            `L'IA a échoué : ${error?.message ?? "erreur inconnue"}`,
-            `The AI failed: ${error?.message ?? "unknown error"}`,
-          ),
+          t("ai.failed", {
+            error: error?.message ?? t("common.unknownError"),
+          }),
           0,
           true,
         );
@@ -134,7 +133,7 @@ export async function responsesTurn(request: TurnRequest): Promise<TurnResult> {
           event.message ?? (event.error as Json | undefined)?.message ?? "",
         );
         throw new AiError(
-          t(`L'IA a échoué : ${message}`, `The AI failed: ${message}`),
+          t("ai.theAiFailed", { message }),
           0,
           true,
         );

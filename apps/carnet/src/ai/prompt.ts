@@ -229,79 +229,49 @@ export function starters(
   if (application)
     list.push({
       id: "tailor",
-      label: t("Adapter à l'offre", "Tailor to the offer"),
+      label: t("ai.tailorToTheOffer"),
       message: cv
-        ? t("Adapte ce CV à l'offre.", "Tailor this CV to the offer.")
-        : t(
-            "Adapte cette lettre à l'offre dans un ton naturel et fluide.",
-            "Tailor this letter to the offer in a natural, flowing tone.",
-          ),
+        ? t("ai.tailorThisCvToThe")
+        : t("ai.tailorThisLetterToThe"),
     });
   if (!cv)
     list.push({
       id: "write",
-      label: t("Rédiger la lettre", "Write the letter"),
-      message: t(
-        "Rédige une lettre naturelle et fluide à partir de mon profil et de la candidature, sans clichés.",
-        "Write a natural, flowing cover letter from my profile and the application, without clichés.",
-      ),
+      label: t("ai.writeTheLetter"),
+      message: t("ai.writeANaturalFlowingCover"),
     });
   if (!application)
     list.push({
       id: "polish",
-      label: t("Améliorer la clarté et le ton", "Polish clarity and tone"),
+      label: t("ai.polishClarityAndTone"),
       message: cv
-        ? t(
-            "Rends les formulations de ce CV plus claires, concrètes et naturelles, sans rien inventer.",
-            "Make the wording of this CV clearer, more concrete and more natural, without inventing anything.",
-          )
-        : t(
-            "Rends cette lettre plus naturelle, fluide et directe, sans clichés.",
-            "Make this letter more natural, flowing and direct, without clichés.",
-          ),
+        ? t("ai.makeTheWordingOfThis")
+        : t("ai.makeThisLetterMoreNatural"),
     });
   if (pagination.pages > 1)
     list.push({
       id: "shorten",
-      label: t(
-        "Raccourcir pour tenir sur une page",
-        "Shorten to fit on one page",
-      ),
-      message: t(
-        "Raccourcis pour que tout tienne sur une page.",
-        "Shorten it so that everything fits on one page.",
-      ),
+      label: t("ai.shortenToFitOnOne"),
+      message: t("ai.shortenItSoThatEverything"),
     });
   list.push(
     doc.lang === "fr"
       ? {
           id: "translate",
-          label: t("Traduire en anglais", "Translate into English"),
-          message: t(
-            "Traduis et adapte naturellement ce document en anglais.",
-            "Translate and naturally adapt this document into English.",
-          ),
+          label: t("ai.translateIntoEnglish"),
+          message: t("ai.translateAndNaturallyAdaptThis"),
         }
       : {
           id: "translate",
-          label: t("Traduire en français", "Translate into French"),
-          message: t(
-            "Traduis et adapte naturellement ce document en français.",
-            "Translate and naturally adapt this document into French.",
-          ),
+          label: t("ai.translateIntoFrench"),
+          message: t("ai.translateAndNaturallyAdaptThis2"),
         },
   );
   if (application)
     list.push({
       id: "gaps",
-      label: t(
-        "Quels points de l'offre ne sont pas couverts ?",
-        "Which points of the offer aren't covered?",
-      ),
-      message: t(
-        "Quels points de l'offre ne sont pas couverts par mon profil ? Ne modifie rien pour l'instant.",
-        "Which points of the offer does my profile not cover? Don't change anything yet.",
-      ),
+      label: t("ai.whichPointsOfTheOffer"),
+      message: t("ai.whichPointsOfTheOffer2"),
     });
   return list;
 }
@@ -347,10 +317,7 @@ export function readPasted(raw: string): Parsed<PastedAnswer> {
   if (!edits)
     return {
       ok: false,
-      error: t(
-        "La réponse ne contient pas de liste « edits ». Recopiez toute la réponse de l'IA.",
-        'The answer has no "edits" list. Copy the whole answer of the AI.',
-      ),
+      error: t("ai.theAnswerHasNoEdits"),
     };
   return {
     ok: true,
@@ -460,38 +427,26 @@ export function overviewStarters(store: Store): Starter[] {
   const list: Starter[] = [
     {
       id: "next",
-      label: t("Que faire maintenant ?", "What should I do next?"),
-      message: t(
-        "Quelles sont les prochaines choses à faire ?",
-        "What should I do next?",
-      ),
+      label: t("ai.whatShouldIDoNext"),
+      message: t("ai.whatShouldIDoNext2"),
     },
   ];
   if (quiet)
     list.push({
       id: "follow-up",
-      label: t(`Relancer ${quiet.company}`, `Follow up with ${quiet.company}`),
+      label: t("ai.followUpWith", { company: quiet.company }),
       message: followUpAsk(quiet),
     });
   if (interview)
     list.push({
       id: "interview",
-      label: t(
-        `Préparer l'entretien chez ${interview.company}`,
-        `Prepare the ${interview.company} interview`,
-      ),
-      message: t(
-        `Aide-moi à préparer mon entretien chez ${interview.company}.`,
-        `Help me prepare for my interview at ${interview.company}.`,
-      ),
+      label: t("ai.prepareTheInterview", { company: interview.company }),
+      message: t("ai.helpMePrepareForMy", { company: interview.company }),
     });
   list.push({
     id: "week",
-    label: t("Résumer ma semaine", "Sum up my week"),
-    message: t(
-      "Résume où j'en suis cette semaine.",
-      "Sum up where I stand this week.",
-    ),
+    label: t("ai.sumUpMyWeek"),
+    message: t("ai.sumUpWhereIStand"),
   });
   return list;
 }

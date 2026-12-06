@@ -72,10 +72,7 @@ export function createApplication(input: {
   const company = clean(input.company);
   if (!company)
     throw new Error(
-      t(
-        "Le nom de l'entreprise est nécessaire.",
-        "The company name is needed.",
-      ),
+      t("actions.theCompanyNameIsNeeded"),
     );
   const id = mutate((store) => {
     const stamp = now();
@@ -113,10 +110,7 @@ type ApplicationPatch = Partial<
 export function updateApplication(id: string, patch: ApplicationPatch) {
   if ("company" in patch && !clean(patch.company))
     throw new Error(
-      t(
-        "Le nom de l'entreprise est nécessaire.",
-        "The company name is needed.",
-      ),
+      t("actions.theCompanyNameIsNeeded"),
     );
   mutate((store) => {
     const application = findApplication(store, id);
@@ -224,7 +218,7 @@ export function updateEvent(
     const application = findApplication(store, applicationId);
     const event = application.events.find((e) => e.id === eventId);
     if (!event)
-      throw new Error(t("Événement introuvable.", "Event not found."));
+      throw new Error(t("actions.eventNotFound"));
     Object.assign(event, patch);
     application.updatedAt = now();
   });
@@ -235,7 +229,7 @@ export function deleteEvent(applicationId: string, eventId: string) {
     const application = findApplication(store, applicationId);
     const index = application.events.findIndex((e) => e.id === eventId);
     if (index < 0)
-      throw new Error(t("Événement introuvable.", "Event not found."));
+      throw new Error(t("actions.eventNotFound"));
     const [event] = application.events.splice(index, 1);
     application.updatedAt = now();
     return { event, index };
@@ -429,7 +423,7 @@ export function markSent(
     if (input.remindOn)
       application.next = {
         date: input.remindOn,
-        note: t("Relancer si pas de nouvelles", "Follow up if no news"),
+        note: t("actions.followUpIfNoNews"),
       };
     application.updatedAt = now();
     return {
@@ -487,11 +481,11 @@ export function updateActivity(
   patch: Partial<Omit<Activity, "id" | "createdAt" | "updatedAt">>,
 ) {
   if ("date" in patch && !clean(patch.date))
-    throw new Error(t("La date est nécessaire.", "A date is needed."));
+    throw new Error(t("actions.aDateIsNeeded"));
   mutate((store) => {
     const activity = store.activities.find((a) => a.id === id);
     if (!activity)
-      throw new Error(t("Démarche introuvable.", "Activity not found."));
+      throw new Error(t("actions.activityNotFound"));
     for (const [key, value] of Object.entries(patch))
       (activity as unknown as Record<string, unknown>)[key] =
         typeof value === "string" ? value.trim() : value;
@@ -503,7 +497,7 @@ export function deleteActivity(id: string) {
   const snapshot = mutate((store) => {
     const activity = store.activities.find((a) => a.id === id);
     if (!activity)
-      throw new Error(t("Démarche introuvable.", "Activity not found."));
+      throw new Error(t("actions.activityNotFound"));
     const files = store.files.filter((f) => f.activityId === id);
     store.activities = store.activities.filter((a) => a.id !== id);
     store.files = store.files.filter((f) => f.activityId !== id);
@@ -581,7 +575,7 @@ export function duplicateDoc(id: string) {
     const copy: Doc = {
       ...structuredClone(doc),
       id: newId(),
-      title: `${doc.title} (${t("copie", "copy")})`,
+      title: `${doc.title} (${t("actions.copy")})`,
       applicationId: doc.sentAt ? null : doc.applicationId,
       sentAt: "",
       frozen: null,
@@ -626,14 +620,11 @@ export function linkDoc(id: string, applicationId: string | null) {
     // application (imported) can still be attached, with its PDFs.
     if (doc.sentAt && doc.applicationId)
       throw new Error(
-        t(
-          "Un document envoyé reste avec sa candidature.",
-          "A sent document stays with its application.",
-        ),
+        t("actions.aSentDocumentStaysWith"),
       );
     if (doc.sentAt && !applicationId)
       throw new Error(
-        t("Choisissez une candidature.", "Choose an application."),
+        t("actions.chooseAnApplication"),
       );
     doc.applicationId = applicationId;
     doc.updatedAt = now();
@@ -670,7 +661,7 @@ export async function uploadFile(input: {
 }) {
   const file = input.file;
   if (file.size === 0)
-    throw new Error(t("Ce fichier est vide.", "This file is empty."));
+    throw new Error(t("common.emptyFile"));
   const { sha, size } = await putBlob(file);
   const owner = getStore().profile.name;
   const extension = extensionOf(file.name);
@@ -679,7 +670,7 @@ export async function uploadFile(input: {
       ? store.files.find((f) => f.id === input.fillId)
       : null;
     if (input.fillId && !target)
-      throw new Error(t("Fichier introuvable.", "File not found."));
+      throw new Error(t("common.fileNotFound"));
     const label = target?.label || clean(input.label) || stem(file.name);
     const patch = {
       name: target?.documentId
@@ -730,7 +721,7 @@ export function renameFile(id: string, label: string) {
   mutate((store) => {
     const owner = store.profile.name;
     const file = store.files.find((f) => f.id === id);
-    if (!file) throw new Error(t("Fichier introuvable.", "File not found."));
+    if (!file) throw new Error(t("common.fileNotFound"));
     file.label = label.trim() || file.label;
     if (file.sha && !file.documentId) {
       file.name = attachmentFileName(owner, file.label, extensionOf(file.name));
@@ -741,7 +732,7 @@ export function renameFile(id: string, label: string) {
 export function deleteFile(id: string) {
   const removed = mutate((store) => {
     const file = store.files.find((f) => f.id === id);
-    if (!file) throw new Error(t("Fichier introuvable.", "File not found."));
+    if (!file) throw new Error(t("common.fileNotFound"));
     store.files = store.files.filter((f) => f.id !== id);
     return file;
   });
@@ -767,10 +758,7 @@ export function addAccent(hex: string) {
     if (store.settings.accents.includes(value)) return;
     if (store.settings.accents.length >= 24)
       throw new Error(
-        t(
-          "Maximum 24 couleurs favorites : retirez-en une avant d'en ajouter.",
-          "Maximum 24 favourite colours: remove one before adding another.",
-        ),
+        t("actions.maximum24FavouriteColoursRemove"),
       );
     store.settings.accents.push(value);
   });

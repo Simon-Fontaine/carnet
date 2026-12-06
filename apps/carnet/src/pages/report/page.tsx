@@ -33,7 +33,7 @@ import { readPeriod } from "./period";
 import { PeriodPicker } from "./period-picker";
 
 async function excel(report: Report) {
-  const text = reportText[report.lang];
+  const text = reportText(report.lang);
   const c = text.columns;
   const blob = await xlsx([
     {
@@ -184,11 +184,8 @@ export default function ReportPage() {
   return (
     <Page>
       <PageHeader
-        title={t("Relevé de recherche d'emploi", "Job search record")}
-        description={t(
-          "La preuve de votre recherche active, sur la période choisie.",
-          "Proof of your active job search, over the chosen period.",
-        )}
+        title={t("report.doc.title")}
+        description={t("report.proofOfYourActiveJob")}
         actions={
           <>
             <Button
@@ -211,7 +208,7 @@ export default function ReportPage() {
               variant="primary"
               icon="print"
             >
-              {t("Imprimer / PDF", "Print / PDF")}
+              {t("common.printPdf")}
             </ButtonLink>
           </>
         }
@@ -221,49 +218,40 @@ export default function ReportPage() {
         <aside className="flex flex-col gap-7">
           <section id="header" className="scroll-mt-24">
             <h2 className="mb-2 text-sm font-semibold text-ink-2">
-              {t("En-tête", "Header")}
+              {t("report.header")}
             </h2>
             <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-sm">
               <InlineField
-                label={t("Nom", "Name")}
+                label={t("report.name")}
                 value={settings.name}
                 placeholder={
-                  store.profile.name || t("Prénom Nom", "First Last")
+                  store.profile.name || t("report.firstLast")
                 }
                 onSave={save("name")}
               />
               <InlineField
-                label={t("Ligne sous le nom", "Line under the name")}
+                label={t("report.lineUnderTheName")}
                 value={settings.subtitle}
-                placeholder={t(
-                  "Diplôme, métier recherché…",
-                  "Degree, job sought…",
-                )}
+                placeholder={t("report.degreeJobSought")}
                 onSave={save("subtitle")}
               />
               <InlineField
-                label={t("Organisme", "Employment service")}
+                label={t("report.doc.organisation")}
                 optional
                 value={settings.organisation}
-                placeholder={t(
-                  "ex. Service emploi, conseiller…",
-                  "e.g. Employment agency, adviser…",
-                )}
+                placeholder={t("report.eGEmploymentAgencyAdviser")}
                 onSave={save("organisation")}
               />
               <InlineField
-                label={t("Numéro d'inscription", "Registration number")}
+                label={t("report.doc.registration")}
                 value={settings.registration}
                 onSave={save("registration")}
               />
               <InlineDate
                 label={
                   settings.organisation.trim()
-                    ? t(
-                        `Inscription (${settings.organisation.trim()}) depuis le`,
-                        `Registered with ${settings.organisation.trim()} since`,
-                      )
-                    : t("Inscription depuis le", "Registered since")
+                    ? t("report.registeredWithSince", { value: settings.organisation.trim() })
+                    : t("report.registeredSince")
                 }
                 value={settings.since}
                 onSave={save("since")}
@@ -275,12 +263,12 @@ export default function ReportPage() {
 
           <section>
             <h2 className="mb-2 text-sm font-semibold text-ink-2">
-              {t("Avant d'imprimer", "Before printing")}
+              {t("report.beforePrinting")}
             </h2>
             {checks.length === 0 ? (
               <p className="flex items-center gap-2 text-sm text-ink-2">
                 <Icon name="done" size="sm" className="text-green" />
-                {t("Tout est complet.", "Everything is complete.")}
+                {t("report.everythingIsComplete")}
               </p>
             ) : (
               <ul className="flex flex-col gap-1.5">

@@ -10,7 +10,7 @@
 import { cn } from "@carnet/core/cn";
 import { DEFAULT_ACCENT } from "@carnet/core/cv";
 import { useEffect, useRef, useState } from "react";
-import { t } from "~/i18n";
+import { type StringKey, t } from "~/i18n";
 import { Icon } from "./icons";
 
 /** Dark enough to read as text on white (WCAG AA, 4.5:1). */
@@ -25,19 +25,19 @@ export function readableOnWhite(hex: string) {
   return 1.05 / (luminance + 0.05) >= 4.5;
 }
 
-const presetNames: Record<string, [string, string]> = {
-  [DEFAULT_ACCENT]: ["Noir", "Black"],
-  "#1f4e8c": ["Bleu", "Blue"],
-  "#1d6b73": ["Bleu-vert", "Teal"],
-  "#2f6b4f": ["Vert", "Green"],
-  "#8c2f39": ["Bordeaux", "Burgundy"],
-  "#5b3f8c": ["Violet", "Purple"],
+const presetNames: Record<string, StringKey> = {
+  [DEFAULT_ACCENT]: "accent.black",
+  "#1f4e8c": "accent.blue",
+  "#1d6b73": "accent.teal",
+  "#2f6b4f": "accent.green",
+  "#8c2f39": "accent.burgundy",
+  "#5b3f8c": "accent.purple",
 };
 
 /** A preset's name, or the colour's code. */
 export function colourName(hex: string) {
-  const name = presetNames[hex];
-  return name ? t(name[0], name[1]) : hex.toUpperCase();
+  const key = presetNames[hex];
+  return key ? t(key) : hex.toUpperCase();
 }
 
 /** One round swatch: a ring when chosen, the page's focus outline outside it. */
@@ -128,11 +128,10 @@ export function AccentPicker({
             {onRemove && hex !== chosen && favourites.length > 1 && (
               <button
                 type="button"
-                aria-label={t(
-                  `Retirer ${colourName(hex)} des favoris`,
-                  `Remove ${colourName(hex)} from favourites`,
-                )}
-                title={t("Retirer des favoris", "Remove from favourites")}
+                aria-label={t("accent.removeFromFavouritesNamed", {
+                  name: colourName(hex),
+                })}
+                title={t("accent.removeFromFavourites")}
                 onClick={() => onRemove(hex)}
                 className="absolute -top-2.5 -right-2.5 flex size-6 items-center justify-center rounded-full text-ink-2 opacity-0 transition-opacity group-hover/swatch:opacity-100 hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100"
               >
@@ -145,7 +144,7 @@ export function AccentPicker({
           </span>
         ))}
         <label
-          title={t("Autre couleur", "Other colour")}
+          title={t("accent.otherColour")}
           className={cn(
             swatchClass(compact, custom),
             "cursor-pointer has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-accent",
@@ -161,7 +160,7 @@ export function AccentPicker({
             ref={input}
             type="color"
             disabled={disabled}
-            aria-label={t("Autre couleur", "Other colour")}
+            aria-label={t("accent.otherColour")}
             value={trying}
             onChange={(e) => {
               const hex = e.target.value.toLowerCase();
@@ -174,10 +173,7 @@ export function AccentPicker({
       </div>
       {tooLight ? (
         <p className={cn("text-red", compact ? "text-xs" : "text-sm")}>
-          {t(
-            "Trop claire pour être lue sur du blanc : choisissez plus foncé.",
-            "Too light to read on white: choose a darker one.",
-          )}
+          {t("accent.tooLight")}
         </p>
       ) : (
         custom &&
@@ -192,7 +188,7 @@ export function AccentPicker({
             )}
           >
             <Icon name="plus" size="xs" />
-            {t("Ajouter aux favoris", "Add to favourites")}
+            {t("accent.addToFavourites")}
           </button>
         )
       )}

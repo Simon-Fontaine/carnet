@@ -136,7 +136,7 @@ export function LangPicker({
                 value={custom}
                 onChange={(e) => setCustom(e.target.value)}
                 placeholder="es, it, pt…"
-                aria-label={t("Code de langue (ISO)", "Language code (ISO)")}
+                aria-label={t("langSelect.languageCodeIso")}
                 className="h-7 w-24 text-sm"
                 maxLength={8}
               />
@@ -151,7 +151,7 @@ export function LangPicker({
             </form>
           ) : (
             <MenuItem icon="plus" onSelect={() => setCustomOpen(true)}>
-              {t("Autre langue…", "Other language…")}
+              {t("langSelect.otherLanguage")}
             </MenuItem>
           )}
         </div>

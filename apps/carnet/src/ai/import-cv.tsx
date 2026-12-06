@@ -183,10 +183,7 @@ function readAnswer(raw: string): { profile: Profile } | { error: string } {
       profile: { ...result.profile, updated: new Date().toISOString() },
     };
   return {
-    error: t(
-      `Le profil reçu n'est pas valable : ${result.issues.slice(0, 3).join(" · ")}`,
-      `The profile received isn't valid: ${result.issues.slice(0, 3).join(" · ")}`,
-    ),
+    error: t("ai.theProfileReceivedIsntValid", { value: result.issues.slice(0, 3).join(" · ") }),
   };
 }
 
@@ -223,7 +220,7 @@ function Preview({ profile }: { profile: Profile }) {
                     .join(", ") + (s.entries.length > 4 ? "…" : "")
                 : s.kind === "skills"
                   ? s.groups.map((g) => tr(g.name, lang)).join(", ")
-                  : t("texte", "text")}
+                  : t("ai.text2")}
             </span>
           </li>
         ))}
@@ -294,17 +291,11 @@ export function ImportCv({
     try {
       await navigator.clipboard.writeText(pasteRequest(text));
       toast(
-        t(
-          "Demande copiée : collez-la dans votre IA",
-          "Request copied: paste it into your AI",
-        ),
+        t("ai.requestCopied"),
       );
     } catch {
       setError(
-        t(
-          "Le presse-papiers n'est pas accessible.",
-          "The clipboard isn't available.",
-        ),
+        t("ai.theClipboardIsntAvailable"),
       );
     }
   };
@@ -312,7 +303,7 @@ export function ImportCv({
   const footer = profile ? (
     <>
       <Button variant="ghost" onClick={() => setProfile(null)}>
-        {t("Recommencer", "Start again")}
+        {t("ai.startAgain")}
       </Button>
       <Button
         variant="primary"
@@ -324,13 +315,13 @@ export function ImportCv({
           setProfile(null);
         }}
       >
-        {t("Utiliser ce profil", "Use this profile")}
+        {t("ai.useThisProfile")}
       </Button>
     </>
   ) : useAi ? (
     <>
       <Button variant="ghost" onClick={close}>
-        {t("Annuler", "Cancel")}
+        {t("common.cancel")}
       </Button>
       <Button
         variant="primary"
@@ -339,16 +330,13 @@ export function ImportCv({
         disabled={!enough || busy}
         onClick={runAi}
       >
-        {t(
-          `Mettre en forme avec ${modelLabel(active.provider, active.model)}`,
-          `Format with ${modelLabel(active.provider, active.model)}`,
-        )}
+        {t("ai.formatWith", { model: modelLabel(active.provider, active.model) })}
       </Button>
     </>
   ) : (
     <>
       <Button variant="ghost" onClick={close}>
-        {t("Annuler", "Cancel")}
+        {t("common.cancel")}
       </Button>
       <Button
         variant="primary"
@@ -359,7 +347,7 @@ export function ImportCv({
           else setProfile(read.profile);
         }}
       >
-        {t("Lire la réponse", "Read the answer")}
+        {t("ai.readTheAnswer")}
       </Button>
     </>
   );
@@ -372,19 +360,13 @@ export function ImportCv({
       width="lg"
       title={
         profile
-          ? t("Votre profil, d'après votre CV", "Your profile, from your CV")
-          : t("Importer mon CV existant", "Import my existing CV")
+          ? t("ai.yourProfileFromYourCv")
+          : t("ai.importMyExistingCv")
       }
       description={
         profile
-          ? t(
-              "Relisez-le : tout se corrige ensuite dans Profil.",
-              "Read it through: you can correct everything later in Profile.",
-            )
-          : t(
-              "Ouvrez votre CV (PDF ou Word), copiez tout son texte et collez-le ici : une IA le range dans votre profil, sans rien inventer.",
-              "Open your CV (PDF or Word), copy all its text and paste it here: an AI files it into your profile, without making anything up.",
-            )
+          ? t("ai.readItThroughYouCan")
+          : t("ai.openYourCvPdfOr")
       }
       footer={footer}
     >
@@ -399,36 +381,24 @@ export function ImportCv({
               setError("");
             }}
             maxLength={30000}
-            aria-label={t("Texte de votre CV", "Text of your CV")}
-            placeholder={t(
-              "Collez ici le texte de votre CV…",
-              "Paste the text of your CV here…",
-            )}
+            aria-label={t("ai.textOfYourCv")}
+            placeholder={t("ai.pasteTheTextOfYour")}
             className="max-h-72 min-h-40 w-full"
           />
           {text.trim().length > 0 && !enough && (
             <p className="text-sm text-ink-3">
-              {t(
-                `Collez le texte complet de votre CV (${text.trim().length} / 80 caractères minimum).`,
-                `Paste the full text of your CV (${text.trim().length} / 80 characters minimum).`,
-              )}
+              {t("ai.pasteTheFullTextOf", { length: text.trim().length })}
             </p>
           )}
           {useAi ? (
             <p className="text-sm text-ink-3">
-              {t(
-                `Le texte part directement de ce navigateur vers ${providers[active.provider].label}. `,
-                `The text goes straight from this browser to ${providers[active.provider].label}. `,
-              )}
+              {t("ai.theTextGoesStraightFrom", { label: providers[active.provider].label })}
               <button
                 type="button"
                 className="text-accent underline-offset-2 hover:underline"
                 onClick={() => setMode("paste")}
               >
-                {t(
-                  "Utiliser plutôt une autre IA par copier-coller",
-                  "Use another AI by copy and paste instead",
-                )}
+                {t("ai.useAnotherAiByCopy")}
               </button>
             </p>
           ) : (
@@ -436,22 +406,16 @@ export function ImportCv({
               <li className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">1.</span>
                 <Button size="sm" icon="copy" disabled={!enough} onClick={copy}>
-                  {t("Copier la demande", "Copy the request")}
+                  {t("ai.copyRequest")}
                 </Button>
                 <span className="text-ink-2">
-                  {t(
-                    "puis collez-la dans ChatGPT, Claude, Gemini ou une autre IA.",
-                    "then paste it into ChatGPT, Claude, Gemini or another AI.",
-                  )}
+                  {t("ai.thenPasteItIntoChatgpt")}
                 </span>
               </li>
               <li className="flex flex-col gap-1.5">
                 <span>
                   <span className="font-medium">2.</span>{" "}
-                  {t(
-                    "Collez ici toute sa réponse :",
-                    "Paste its whole answer here:",
-                  )}
+                  {t("ai.pasteItsWholeAnswerHere")}
                 </span>
                 <textarea
                   value={answer}
@@ -461,17 +425,14 @@ export function ImportCv({
                   }}
                   rows={4}
                   spellCheck={false}
-                  aria-label={t("Réponse de l'IA", "The AI's answer")}
+                  aria-label={t("ai.theAisAnswer")}
                   placeholder='{ "format": "carnet-profile", … }'
                   className="w-full resize-y rounded-md border border-line bg-surface px-2.5 py-2 font-mono text-sm shadow-sm focus:border-accent focus:ring-2 focus:ring-accent-soft focus:outline-none"
                 />
               </li>
               {!active && (
                 <li className="text-ink-3">
-                  {t(
-                    "Ou, sans copier-coller : ",
-                    "Or, without copy and paste: ",
-                  )}
+                  {t("ai.orWithoutCopyAndPaste")}
                   <button
                     type="button"
                     className="text-accent underline-offset-2 hover:underline"
@@ -481,12 +442,9 @@ export function ImportCv({
                       )
                     }
                   >
-                    {t(
-                      "se connecter avec OpenRouter",
-                      "sign in with OpenRouter",
-                    )}
+                    {t("ai.signInWithOpenrouter2")}
                   </button>
-                  {t(" (payant à l'usage).", " (paid as you go).")}
+                  {t("ai.paidAsYouGo")}
                 </li>
               )}
               {active && (
@@ -496,10 +454,7 @@ export function ImportCv({
                     className="text-accent underline-offset-2 hover:underline"
                     onClick={() => setMode("ai")}
                   >
-                    {t(
-                      `Revenir à ${providers[active.provider].label}`,
-                      `Back to ${providers[active.provider].label}`,
-                    )}
+                    {t("ai.backTo", { label: providers[active.provider].label })}
                   </button>
                 </li>
               )}
@@ -511,10 +466,7 @@ export function ImportCv({
               role="status"
             >
               <Spinner />
-              {t(
-                "Mise en forme de votre CV… (une minute environ)",
-                "Formatting your CV… (about a minute)",
-              )}
+              {t("ai.formattingYourCvAboutA")}
             </p>
           )}
           {error && (

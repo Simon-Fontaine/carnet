@@ -84,10 +84,7 @@ const statuses: Record<string, number> = {
 /** A broken or garbled stream: the turn may be sent again. */
 const unreadable = () =>
   new AiError(
-    t(
-      "La réponse de l'IA était illisible.",
-      "The AI's answer couldn't be read.",
-    ),
+    t("ai.theAisAnswerCouldntBe"),
     0,
     true,
   );

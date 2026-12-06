@@ -100,10 +100,7 @@ export async function copyText(text: string, done: string) {
   } catch {
     toastError(
       new Error(
-        t(
-          "Le presse-papiers n'est pas accessible.",
-          "The clipboard isn't available.",
-        ),
+        t("overlays.theClipboardIsntAvailable"),
       ),
     );
     return false;
@@ -116,7 +113,7 @@ export async function copyText(text: string, done: string) {
  */
 export function undoToast(message: ReactNode, undo: () => unknown) {
   toast(message, {
-    action: { label: t("Annuler", "Undo"), run: () => attempt(undo) },
+    action: { label: t("common.undo"), run: () => attempt(undo) },
   });
 }
 
@@ -177,7 +174,7 @@ export function Toaster() {
             )}
             <button
               type="button"
-              aria-label={t("Fermer", "Close")}
+              aria-label={t("common.close")}
               className="rounded-xs p-1 opacity-60 transition-opacity hover:opacity-100"
               onClick={() => dismiss(item.id)}
             >
@@ -221,7 +218,7 @@ export function ConfirmDialog({
             onClick={onClose}
             className="inline-flex h-8 items-center justify-center rounded-md px-3 text-base font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
           >
-            {t("Annuler", "Cancel")}
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -315,7 +312,7 @@ export function Dialog({
             </div>
             <button
               type="button"
-              aria-label={t("Fermer", "Close")}
+              aria-label={t("common.close")}
               onClick={onClose}
               className="-mt-1 -mr-2 rounded-md p-1.5 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
             >

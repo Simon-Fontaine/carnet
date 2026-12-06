@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Icon } from "~/components/icons";
 import { openNewApplication } from "~/components/new-application";
 import { Badge, Button, Empty, FilterChip, Segmented } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, tPlural } from "~/i18n";
 import { compact, describe, relative } from "~/lib/dates";
 import {
   type ApplicationKind,
@@ -77,17 +77,14 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
     return (
       <Empty
         icon="applications"
-        title={t("Aucune candidature pour l'instant", "No applications yet")}
+        title={t("applications.noApplicationsYet")}
         action={
           <Button variant="primary" icon="plus" onClick={openNewApplication}>
-            {t("Nouvelle candidature", "New application")}
+            {t("common.newApplication")}
           </Button>
         }
       >
-        {t(
-          "Repérez une offre, créez la candidature, préparez le CV et la lettre : tout reste ici, avec les PDF envoyés.",
-          "Spot an opening, create the application, prepare the CV and letter: everything stays here, with the PDFs you sent.",
-        )}
+        {t("applications.spotAnOpeningCreateThe")}
       </Empty>
     );
 
@@ -95,7 +92,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <Segmented
-          label={t("Filtre des candidatures", "Application filter")}
+          label={t("applications.applicationFilter")}
           value={filter}
           onChange={(next) => {
             setFilter(next);
@@ -106,7 +103,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
               value: "open",
               label: (
                 <>
-                  {t("Ouvertes", "Open")} <Count n={counts.open} />
+                  {t("applications.open")} <Count n={counts.open} />
                 </>
               ),
             },
@@ -114,7 +111,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
               value: "closed",
               label: (
                 <>
-                  {t("Clôturées", "Closed")} <Count n={counts.closed} />
+                  {t("applications.closed")} <Count n={counts.closed} />
                 </>
               ),
             },
@@ -122,14 +119,14 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
               value: "all",
               label: (
                 <>
-                  {t("Toutes", "All")} <Count n={counts.all} />
+                  {t("applications.all")} <Count n={counts.all} />
                 </>
               ),
             },
           ]}
         />
         <label className="relative w-full sm:w-64">
-          <span className="sr-only">{t("Rechercher", "Search")}</span>
+          <span className="sr-only">{t("applications.search")}</span>
           <Icon
             name="search"
             size="sm"
@@ -139,7 +136,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("Rechercher", "Search")}
+            placeholder={t("applications.search")}
             className="h-9 w-full rounded-md border border-line bg-surface pr-2.5 pl-8 shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent-soft focus:outline-none sm:h-8"
           />
         </label>
@@ -169,8 +166,8 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
           icon="search"
           title={
             query
-              ? t(`Rien pour « ${query} »`, `Nothing for "${query}"`)
-              : t("Aucune candidature ici", "No applications here")
+              ? t("applications.nothingFor", { query })
+              : t("applications.noApplicationsHere")
           }
           action={
             query || activeStatus ? (
@@ -184,10 +181,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                       setStatusFilter("");
                     }}
                   >
-                    {t(
-                      `Voir ${allMatches} résultat${allMatches > 1 ? "s" : ""} dans Toutes`,
-                      `Show ${allMatches} match${allMatches === 1 ? "" : "es"} in All`,
-                    )}
+                    {tPlural("applications.showMatchesInAll", allMatches)}
                   </Button>
                 )}
                 <Button
@@ -197,26 +191,17 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                     setStatusFilter("");
                   }}
                 >
-                  {t("Réinitialiser les filtres", "Clear filters")}
+                  {t("applications.clearFilters")}
                 </Button>
               </div>
             ) : undefined
           }
         >
           {query
-            ? t(
-                "Cherchez par entreprise, poste, lieu, contact ou référence.",
-                "Search by company, position, place, contact or reference.",
-              )
+            ? t("applications.searchByCompanyPositionPlace")
             : filter === "open"
-              ? t(
-                  "Toutes vos candidatures sont clôturées.",
-                  "All your applications are closed.",
-                )
-              : t(
-                  "Aucune candidature clôturée pour l'instant.",
-                  "No closed applications yet.",
-                )}
+              ? t("applications.allYourApplicationsAreClosed")
+              : t("applications.noClosedApplicationsYet")}
         </Empty>
       ) : (
         <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
@@ -227,10 +212,10 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
               "hidden border-b border-line bg-sunken/60 px-4 py-2 text-xs font-medium text-ink-3 md:grid",
             )}
           >
-            <span>{t("Entreprise et poste", "Company and position")}</span>
-            <span>{t("Statut", "Status")}</span>
-            <span>{t("Dernière nouvelle", "Latest news")}</span>
-            <span>{t("Prochaine étape", "Next step")}</span>
+            <span>{t("applications.companyAndPosition")}</span>
+            <span>{t("report.doc.col.status")}</span>
+            <span>{t("applications.latestNews")}</span>
+            <span>{t("applications.nextStep")}</span>
           </div>
           <ul className="divide-y divide-line">
             {visible.map((row) => (
@@ -263,10 +248,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                     </Badge>
                     <span className="text-xs text-ink-3 tabular-nums">
                       {row.appliedOn
-                        ? t(
-                            `envoyée le ${compact(row.appliedOn)}`,
-                            `sent on ${compact(row.appliedOn)}`,
-                          )
+                        ? t("applications.sentOn", { appliedOn: compact(row.appliedOn) })
                         : ""}
                     </span>
                   </div>
@@ -283,7 +265,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                       </>
                     ) : (
                       <span className="text-ink-3">
-                        {row.appliedOn ? t("Aucune", "None") : "—"}
+                        {row.appliedOn ? t("applications.none") : "—"}
                       </span>
                     )}
                   </div>
@@ -296,7 +278,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                     {row.next ? (
                       <>
                         <div className="truncate">
-                          {row.next.note || t("À faire", "To do")}
+                          {row.next.note || t("common.todo")}
                         </div>
                         <div className="truncate text-ink-3">
                           {describe(row.next.date, false)}
@@ -309,15 +291,12 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                   <div className="mt-1 line-clamp-2 text-sm text-ink-3 md:hidden">
                     {[
                       row.appliedOn &&
-                        t(
-                          `Envoyée le ${compact(row.appliedOn)}`,
-                          `Sent on ${compact(row.appliedOn)}`,
-                        ),
+                        t("applications.sentOn2", { appliedOn: compact(row.appliedOn) }),
                       row.next &&
-                        t(
-                          `${row.next.note || "À faire"} : ${describe(row.next.date, false)}`,
-                          `${row.next.note || "To do"}: ${describe(row.next.date, false)}`,
-                        ),
+                        t("applications.nextStep", {
+                          note: row.next.note || t("common.todo"),
+                          when: describe(row.next.date, false),
+                        }),
                       !row.next &&
                         row.last &&
                         `${row.last.label}, ${relative(row.last.date)}`,

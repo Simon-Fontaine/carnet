@@ -95,41 +95,29 @@ export function httpError(status: number, detail: string): AiError {
   const said = detail ? ` (${detail.slice(0, 200)})` : "";
   if (status === 401 || status === 403)
     return new AiError(
-      t(
-        `Clé refusée par le fournisseur${said}. Vérifiez-la ou reconnectez-vous dans Réglages.`,
-        `Key refused by the provider${said}. Check it or connect again in Settings.`,
-      ),
+      t("ai.keyRefusedByTheProvider", { said }),
       status,
     );
   if (status === 402)
     return new AiError(
-      t(
-        `Crédit épuisé chez le fournisseur${said}.`,
-        `No credit left with the provider${said}.`,
-      ),
+      t("ai.noCreditLeftWithThe", { said }),
       status,
     );
   if (status === 429)
     return new AiError(
-      t(
-        `Trop de demandes pour l'instant${said}. Réessayez dans une minute.`,
-        `Too many requests right now${said}. Try again in a minute.`,
-      ),
+      t("ai.tooManyRequestsRightNow", { said }),
       status,
     );
   if (status >= 500)
     return new AiError(
-      t(
-        `Le service de l'IA ne répond pas${said}. Réessayez plus tard.`,
-        `The AI service isn't responding${said}. Try again later.`,
-      ),
+      t("ai.theAiServiceIsntResponding", { said }),
       status,
       true,
     );
   const replay =
     status === 400 && /signature|thinking|reasoning|thought/i.test(detail);
   return new AiError(
-    t(`Demande refusée${said}.`, `Request refused${said}.`),
+    t("ai.requestRefused", { said }),
     status,
     false,
     replay,
@@ -138,10 +126,7 @@ export function httpError(status: number, detail: string): AiError {
 
 export const offline = () =>
   new AiError(
-    t(
-      "Pas de connexion à Internet : l'assistant en a besoin.",
-      "No Internet connection: the assistant needs one.",
-    ),
+    t("ai.noInternetConnectionTheAssistant"),
   );
 
 /** POST JSON and fail with a readable error. */

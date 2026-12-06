@@ -43,57 +43,39 @@ const stops: Stop[] = [
   {
     // On a phone, the profile is under "Plus".
     targets: ["/profile", "more"],
-    title: () => t("Votre profil", "Your profile"),
+    title: () => t("tour.yourProfile"),
     text: () =>
-      t(
-        "Tout ce qui est vrai sur vous, écrit une fois. Vos CV et vos lettres y puisent.",
-        "Everything true about you, written once. Your CVs and letters draw from it.",
-      ),
+      t("tour.everythingTrueAboutYouWritten"),
   },
   {
     targets: ["/applications"],
-    title: () => t("Vos candidatures", "Your applications"),
+    title: () => t("tour.yourApplications"),
     text: () =>
-      t(
-        "Chaque candidature, son statut et ce qui s'est passé. Le bouton Nouvelle candidature en ajoute une.",
-        "Each application, its status and what happened. The New application button adds one.",
-      ),
+      t("tour.eachApplicationItsStatusAnd"),
   },
   {
     targets: ["/documents"],
-    title: () => t("CV et lettres", "CVs and letters"),
+    title: () => t("tour.cvsAndLetters"),
     text: () =>
-      t(
-        "Un CV ou une lettre par candidature, adapté depuis votre profil et prêt à imprimer en PDF.",
-        "A CV or a letter for each application, adapted from your profile and ready to print as a PDF.",
-      ),
+      t("tour.aCvOrALetter"),
   },
   {
     targets: ["/"],
-    title: () => t("Aujourd'hui", "Today"),
+    title: () => t("common.today"),
     text: () =>
-      t(
-        "Ce qui approche, ce qu'il reste à faire et les relances à envoyer.",
-        "What's coming, what's left to do and the follow-ups to send.",
-      ),
+      t("tour.whatsComingWhatsLeftTo"),
   },
   {
     targets: ["assistant"],
-    title: () => t("L'assistant", "The assistant"),
+    title: () => t("tour.theAssistant"),
     text: () =>
-      t(
-        "Demandez-lui quoi faire ensuite, le point sur votre semaine ou une relance à envoyer. Il lit vos candidatures, sans rien modifier.",
-        "Ask it what to do next, how your week went or for a follow-up to send. It reads your applications and changes nothing.",
-      ),
+      t("tour.askItWhatToDo"),
   },
   {
     targets: ["/settings", "more"],
-    title: () => t("Votre sauvegarde", "Your backup"),
+    title: () => t("tour.yourBackup"),
     text: () =>
-      t(
-        "Tout reste dans ce navigateur. Dans Réglages, gardez-en une copie, ici ou ailleurs.",
-        "Everything stays in this browser. In Settings, keep a copy of it, here or elsewhere.",
-      ),
+      t("tour.everythingStaysInThisBrowser"),
   },
 ];
 
@@ -247,11 +229,11 @@ function Card({ index }: { index: number }) {
             {index + 1} / {stops.length}
           </span>
           <Button size="sm" variant="ghost" onClick={end}>
-            {t("Passer", "Skip")}
+            {t("tour.skip")}
           </Button>
           {index > 0 && (
             <Button size="sm" variant="ghost" onClick={() => go(index - 1)}>
-              {t("Retour", "Back")}
+              {t("tour.back")}
             </Button>
           )}
           <Button
@@ -260,7 +242,7 @@ function Card({ index }: { index: number }) {
             data-next
             onClick={() => (last ? end() : go(index + 1))}
           >
-            {last ? t("Terminer", "Done") : t("Suivant", "Next")}
+            {last ? t("tour.done") : t("tour.next")}
           </Button>
         </div>
       </div>

@@ -136,17 +136,11 @@ const readme = [
 function describe(error: unknown): string {
   const name = (error as DOMException)?.name;
   if (name === "NotFoundError")
-    return t(
-      "Le dossier est introuvable : a-t-il été déplacé ou supprimé ?",
-      "The folder can't be found: was it moved or deleted?",
-    );
+    return t("sync.theFolderCantBeFound");
   if (name === "QuotaExceededError")
-    return t("Le disque est plein.", "The disk is full.");
+    return t("sync.theDiskIsFull");
   if (name === "NoModificationAllowedError" || name === "InvalidStateError")
-    return t(
-      "Un fichier du dossier est bloqué par un autre programme.",
-      "A file in the folder is locked by another program.",
-    );
+    return t("sync.aFileInTheFolder");
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -308,10 +302,7 @@ export async function pickFolder(): Promise<Picked | null> {
       reason:
         error instanceof ImportError
           ? error.issues.join(" ")
-          : t(
-              "Le contenu de ce dossier est illisible.",
-              "This folder's content can't be read.",
-            ),
+          : t("sync.thisFoldersContentCantBe"),
     };
   }
 }
@@ -377,17 +368,14 @@ export async function reconnect(): Promise<boolean> {
 export async function takeFolderVersion(): Promise<Store> {
   if (!folder)
     throw new Error(
-      t("Aucun dossier de synchronisation.", "No sync folder."),
+      t("sync.noSyncFolder"),
     );
   if ((await permission(folder, true)) !== "granted")
-    throw new Error(t("Accès refusé.", "Access denied."));
+    throw new Error(t("sync.accessDenied"));
   const text = await readText(folder, "carnet.json");
   if (text === null)
     throw new ImportError([
-      t(
-        "Le dossier ne contient plus de carnet.json.",
-        "The folder no longer holds a carnet.json.",
-      ),
+      t("sync.theFolderNoLongerHolds"),
     ]);
   const incoming = await readContent(folder, text);
   const stamp = stampOf(text);

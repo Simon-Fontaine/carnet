@@ -114,7 +114,7 @@ export interface Handled {
   retry: boolean;
 }
 
-const stopped = () => t("Arrêté.", "Stopped.");
+const stopped = () => t("ai.stopped");
 
 /**
  * One turn: the person's message, then the assistant's answer, its tool
@@ -385,10 +385,7 @@ export async function complete(
   });
   if (result.stop === "length")
     throw new AiError(
-      t(
-        "La réponse de l'IA était trop longue et a été coupée.",
-        "The AI's answer was too long and got cut off.",
-      ),
+      t("ai.theAisAnswerWasToo"),
     );
   return { text: result.text, usage: result.usage };
 }

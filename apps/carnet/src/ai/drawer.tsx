@@ -59,21 +59,21 @@ function DraftCard({ draft }: { draft: MessageDraft }) {
             ? [application.company, application.position]
                 .filter(Boolean)
                 .join(" · ")
-            : t("Message à envoyer", "Message to send")}
+            : t("ai.messageToSend")}
         </span>
       </p>
       {draft.subject && (
         <div className="flex items-center gap-2 border-b border-line py-1 pr-1 pl-3 text-sm">
           <p className="min-w-0 flex-1">
-            <span className="text-ink-3">{t("Objet : ", "Subject: ")}</span>
+            <span className="text-ink-3">{t("ai.subject")}</span>
             {draft.subject}
           </p>
           <IconButton
             icon="copy"
             size="sm"
-            label={t("Copier l'objet", "Copy the subject")}
+            label={t("ai.copyTheSubject")}
             onClick={() =>
-              void copyText(draft.subject, t("Objet copié", "Subject copied"))
+              void copyText(draft.subject, t("ai.subjectCopied"))
             }
           />
         </div>
@@ -87,15 +87,15 @@ function DraftCard({ draft }: { draft: MessageDraft }) {
           variant="primary"
           icon="copy"
           onClick={() =>
-            void copyText(body, t("Message copié", "Message copied"))
+            void copyText(body, t("ai.messageCopied"))
           }
         >
-          {t("Copier le message", "Copy the message")}
+          {t("ai.copyTheMessage")}
         </Button>
         {draft.subject && (
           <a href={mailto} className={buttonClass("ghost", "sm")}>
             <Icon name="send" size="sm" />
-            {t("Ouvrir dans la messagerie", "Open in your e-mail app")}
+            {t("ai.openInYourEMail")}
           </a>
         )}
       </div>
@@ -153,11 +153,8 @@ function OverviewChat({ target, head }: { target: Target; head: Head }) {
       },
       done: () =>
         drafted
-          ? t(
-              "Message rédigé, prêt à copier.",
-              "Message drafted, ready to copy.",
-            )
-          : t("L'assistant a répondu.", "The assistant answered."),
+          ? t("ai.messageDraftedReadyToCopy")
+          : t("ai.theAssistantAnswered"),
     });
   };
 
@@ -187,7 +184,7 @@ function OverviewChat({ target, head }: { target: Target; head: Head }) {
         draft={chat.draft}
         status={chat.status}
         labels={{
-          proposing: () => t("Rédaction du message…", "Writing the message…"),
+          proposing: () => t("ai.writingTheMessage"),
         }}
         call={(call) => {
           const draft =
@@ -200,10 +197,7 @@ function OverviewChat({ target, head }: { target: Target; head: Head }) {
             {!conversation.items.length && noticed && (
               <div className="flex flex-col gap-2">
                 <p className="text-ink-2">
-                  {t(
-                    "Demandez où vous en êtes, quoi faire ensuite, ou un message à envoyer. L'assistant lit vos candidatures, sans rien modifier.",
-                    "Ask where you stand, what to do next, or for a message to send. The assistant reads your applications and changes nothing.",
-                  )}
+                  {t("ai.askWhereYouStandWhat")}
                 </p>
                 <Starters list={overviewStarters(store)} onPick={send} />
               </div>
@@ -217,10 +211,7 @@ function OverviewChat({ target, head }: { target: Target; head: Head }) {
         busy={chat.busy}
         stop={chat.stop}
         disabled={!noticed}
-        placeholder={t(
-          "Posez une question, demandez un e-mail…",
-          "Ask a question, ask for an e-mail…",
-        )}
+        placeholder={t("ai.askAQuestionAskFor")}
       />
     </>
   );
@@ -244,10 +235,7 @@ function OverviewPaste({ onBack }: { onBack: (() => void) | null }) {
     if (
       await copyText(
         text,
-        t(
-          "Demande copiée : collez-la dans votre IA",
-          "Request copied: paste it into your AI",
-        ),
+        t("ai.requestCopied"),
       )
     )
       setCopied(true);
@@ -256,10 +244,7 @@ function OverviewPaste({ onBack }: { onBack: (() => void) | null }) {
   return (
     <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
       <p className="text-sm text-ink-2">
-        {t(
-          "Avec ChatGPT, Claude, Gemini ou une autre IA, sans clé : copiez la demande, collez-la dans l'IA et lisez sa réponse là-bas. La demande contient vos candidatures et votre profil, sans votre nom ni vos coordonnées.",
-          "With ChatGPT, Claude, Gemini or another AI, without a key: copy the request, paste it into the AI and read its answer there. The request holds your applications and profile, without your name or contact details.",
-        )}
+        {t("ai.withChatgptClaudeGeminiOr")}
       </p>
       <Starters
         list={choices}
@@ -276,7 +261,7 @@ function OverviewPaste({ onBack }: { onBack: (() => void) | null }) {
           setCopied(false);
         }}
         maxLength={2000}
-        aria-label={t("Votre demande", "Your request")}
+        aria-label={t("ai.yourRequest")}
         placeholder={choices[0].message}
         className="w-full"
       />
@@ -286,8 +271,8 @@ function OverviewPaste({ onBack }: { onBack: (() => void) | null }) {
         onClick={copy}
       >
         {copied
-          ? t("Copiée", "Copied")
-          : t("Copier la demande", "Copy the request")}
+          ? t("ai.copied")
+          : t("ai.copyRequest")}
       </Button>
       {onBack && (
         <Button
@@ -296,7 +281,7 @@ function OverviewPaste({ onBack }: { onBack: (() => void) | null }) {
           icon="arrowLeft"
           onClick={onBack}
         >
-          {t("Revenir à la conversation", "Back to the conversation")}
+          {t("ai.backToConversation")}
         </Button>
       )}
     </div>

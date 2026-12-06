@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { Icon } from "~/components/icons";
 import { Page } from "~/components/shell";
 import { Badge, ButtonLink, dotTones } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, tPlural } from "~/i18n";
 import {
   compact,
   daysBetween,
@@ -24,9 +24,6 @@ import {
   NewApplicationButton,
   QuietActions,
 } from "./today-actions";
-
-const plural = (n: number, fr: [string, string], en: [string, string]) =>
-  `${n} ${t(n > 1 ? fr[1] : fr[0], n === 1 ? en[0] : en[1])}`;
 
 function Group({
   title,
@@ -95,9 +92,9 @@ function DayBadge({ date, time }: { date: string; time: string }) {
   const days = daysBetween(today(), startOf(date));
   const label =
     days === 0
-      ? t("Aujourd'hui", "Today")
+      ? t("common.today")
       : days === 1
-        ? t("Demain", "Tomorrow")
+        ? t("common.tomorrow")
         : compact(date);
   return (
     <div className="w-24 shrink-0">
@@ -112,7 +109,7 @@ function DayBadge({ date, time }: { date: string; time: string }) {
 }
 
 function plannedOn(date: string) {
-  return t(`Prévu ${onDate(date)}`, `Planned ${onDate(date)}`);
+  return t("today.planned", { date: onDate(date) });
 }
 
 export default function TodayPage() {
@@ -143,7 +140,7 @@ export default function TodayPage() {
   const freshStart = !appDone;
 
   const summary = freshStart
-    ? t("Votre carnet est prêt.", "Your notebook is ready.")
+    ? t("today.yourNotebookIsReady")
     : todo === 0 && soon === 0
       ? preparing.length > 0
         ? plural(
@@ -151,10 +148,7 @@ export default function TodayPage() {
             ["candidature en préparation", "candidatures en préparation"],
             ["application being prepared", "applications being prepared"],
           )
-        : t(
-            "Rien d'urgent. Une bonne journée pour chercher de nouvelles offres.",
-            "Nothing urgent. A good day to look for new openings.",
-          )
+        : t("today.nothingUrgentAGoodDay")
       : [
           todo > 0 &&
             plural(
@@ -182,13 +176,13 @@ export default function TodayPage() {
         </p>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
           {firstName
-            ? t(`Bonjour ${firstName}`, `Hello ${firstName}`)
-            : t("Bonjour", "Hello")}
+            ? t("today.hello", { firstName })
+            : t("today.hello2")}
         </h1>
         <p className="mt-1 text-md text-ink-2">{summary}</p>
       </header>
 
-      <Group title={t("À venir", "Coming up")} count={upcoming.length}>
+      <Group title={t("today.comingUp")} count={upcoming.length}>
         {shownUpcoming.map((item) => (
           <li
             key={item.id}
@@ -213,17 +207,14 @@ export default function TodayPage() {
               className="text-sm font-medium text-accent underline-offset-2 hover:underline"
             >
               {allUpcoming
-                ? t("Afficher moins", "Show less")
-                : t(
-                    `Voir les ${upcoming.length - 6} autres`,
-                    `Show ${upcoming.length - 6} more`,
-                  )}
+                ? t("today.showLess")
+                : t("today.showMore", { value: upcoming.length - 6 })}
             </button>
           </li>
         )}
       </Group>
 
-      <Group title={t("À faire", "To do")} count={todo}>
+      <Group title={t("common.todo")} count={todo}>
         {due.map((a) => {
           const overdue = Boolean(a.next?.date && endOf(a.next.date) < now);
           return (
@@ -233,7 +224,7 @@ export default function TodayPage() {
               tone={overdue ? "red" : "accent"}
               title={
                 <>
-                  {a.next?.note || t("Prochaine étape", "Next step")}{" "}
+                  {a.next?.note || t("today.nextStep")}{" "}
                   <span className="font-normal text-ink-2">· {a.company}</span>
                 </>
               }
@@ -241,7 +232,7 @@ export default function TodayPage() {
                 <>
                   {overdue && (
                     <span className="font-medium text-red">
-                      {t("En retard · ", "Overdue · ")}
+                      {t("today.overdue")}
                     </span>
                   )}
                   {plannedOn(a.next?.date ?? "")}
@@ -263,10 +254,7 @@ export default function TodayPage() {
                 <span className="font-normal text-ink-2">· {a.position}</span>
               </>
             }
-            meta={t(
-              `Sans nouvelles depuis ${days} jours · envoyée le ${compact(a.appliedOn)}`,
-              `No news for ${days} days · sent on ${compact(a.appliedOn)}`,
-            )}
+            meta={t("today.noNewsForDaysSent", { days, appliedOn: compact(a.appliedOn) })}
             actions={<QuietActions application={a} />}
           />
         ))}
@@ -277,7 +265,7 @@ export default function TodayPage() {
             tone="amber"
             title={
               <>
-                {t("Suite à noter", "Outcome to note")}{" "}
+                {t("common.outcomeToNote")}{" "}
                 <span className="font-normal text-ink-2">
                   · {activity.title}
                 </span>
@@ -290,7 +278,7 @@ export default function TodayPage() {
       </Group>
 
       <Group
-        title={t("En préparation", "Being prepared")}
+        title={t("today.beingPrepared")}
         count={preparing.length}
       >
         {preparing.map((a) => {
@@ -310,24 +298,12 @@ export default function TodayPage() {
               }
               meta={
                 hasCv && hasLetter
-                  ? t(
-                      `CV et lettre en cours · créée ${created}`,
-                      `CV and letter in progress · created ${created}`,
-                    )
+                  ? t("today.cvAndLetterInProgress", { created })
                   : hasCv
-                    ? t(
-                        `CV en cours · créée ${created}`,
-                        `CV in progress · created ${created}`,
-                      )
+                    ? t("today.cvInProgressCreated", { created })
                     : hasLetter
-                      ? t(
-                          `Lettre en cours · créée ${created}`,
-                          `Letter in progress · created ${created}`,
-                        )
-                      : t(
-                          "Pas encore de CV ni de lettre",
-                          "No CV or letter yet",
-                        )
+                      ? t("today.letterInProgressCreated", { created })
+                      : t("today.noCvOrLetterYet")
               }
               actions={
                 <Badge tone={statusInfo[a.status].tone}>
@@ -345,7 +321,7 @@ export default function TodayPage() {
         (freshStart ? (
           <div className="mb-8 rounded-lg border border-line bg-surface p-6 shadow-sm">
             <h2 className="text-md font-semibold">
-              {t("Bien démarrer", "Getting started")}
+              {t("today.gettingStarted")}
             </h2>
             <ol className="mt-4 grid gap-3 sm:grid-cols-3">
               <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
@@ -353,18 +329,15 @@ export default function TodayPage() {
                   {profileDone && (
                     <Icon name="check" size="xs" className="text-green" />
                   )}
-                  1 · {t("Profil", "Profile")}
+                  1 · {t("nav.profile")}
                 </span>
                 <p className="flex-1 text-sm text-ink-2">
-                  {t(
-                    "Ajoutez vos expériences, formations et compétences une seule fois.",
-                    "Enter your experience, education and skills once.",
-                  )}
+                  {t("today.enterYourExperienceEducationAnd")}
                 </p>
                 <ButtonLink href="/profile" size="sm" className="self-start">
                   {profileDone
-                    ? t("Voir mon profil", "View my profile")
-                    : t("Compléter mon profil", "Complete my profile")}
+                    ? t("today.viewMyProfile")
+                    : t("today.completeMyProfile")}
                 </ButtonLink>
               </li>
               <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
@@ -372,29 +345,23 @@ export default function TodayPage() {
                   {cvDone && (
                     <Icon name="check" size="xs" className="text-green" />
                   )}
-                  2 · {t("Documents", "Documents")}
+                  2 · {t("nav.documents")}
                 </span>
                 <p className="flex-1 text-sm text-ink-2">
-                  {t(
-                    "Créez un CV de base, à adapter ensuite à chaque offre.",
-                    "Create a base CV, to tailor to each offer later.",
-                  )}
+                  {t("today.createABaseCvTo")}
                 </p>
                 <ButtonLink href="/documents" size="sm" className="self-start">
                   {cvDone
-                    ? t("Voir mes documents", "View my documents")
-                    : t("Créer un CV", "Create a CV")}
+                    ? t("today.viewMyDocuments")
+                    : t("today.createACv")}
                 </ButtonLink>
               </li>
               <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
                 <span className="text-xs font-semibold text-accent uppercase">
-                  3 · {t("Candidatures", "Applications")}
+                  3 · {t("nav.applications")}
                 </span>
                 <p className="flex-1 text-sm text-ink-2">
-                  {t(
-                    "Enregistrez une offre qui vous plaît pour préparer CV, lettre et suivi.",
-                    "Log an opening you like to prepare your CV, letter and follow-up.",
-                  )}
+                  {t("today.logAnOpeningYouLike")}
                 </p>
                 <div className="self-start">
                   <NewApplicationButton step />
@@ -408,13 +375,10 @@ export default function TodayPage() {
               <Icon name="check" size="lg" />
             </span>
             <p className="text-md font-medium">
-              {t("Tout est à jour", "All up to date")}
+              {t("today.allUpToDate")}
             </p>
             <p className="mt-1 text-base text-ink-2">
-              {t(
-                "Une offre repérée ? Créez la candidature : le CV et la lettre suivront.",
-                "Spotted an opening? Create the application: the CV and letter will follow.",
-              )}
+              {t("today.spottedAnOpeningCreateThe")}
             </p>
             <div className="mt-4">
               <NewApplicationButton />
@@ -425,24 +389,16 @@ export default function TodayPage() {
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-sunken px-5 py-4">
         <div>
           <div className="text-sm font-medium text-ink-2">
-            {t("Ce mois-ci", "This month")}
+            {t("today.thisMonth")}
           </div>
           <div className="mt-0.5 text-md">
-            {plural(
-              month.sent,
-              ["candidature envoyée", "candidatures envoyées"],
-              ["application sent", "applications sent"],
-            )}
+            {tPlural("report.doc.count.sent", month.sent)}
             {" · "}
-            {plural(
-              month.activities,
-              ["démarche", "démarches"],
-              ["activity", "activities"],
-            )}
+            {tPlural("common.count.activities", month.activities)}
           </div>
         </div>
         <ButtonLink href="/report" icon="report" variant="secondary">
-          {t("Relevé de recherche", "Job search record")}
+          {t("today.jobSearchRecord")}
         </ButtonLink>
       </section>
     </Page>

@@ -78,9 +78,9 @@ export function docTitle(
   kind: "cv" | "letter",
   application: Application | null,
 ) {
-  const what = kind === "cv" ? "CV" : t("Lettre", "Letter");
+  const what = kind === "cv" ? "CV" : t("letter.letter");
   if (application) return `${what} – ${application.company}`;
   return kind === "cv"
-    ? t("Nouveau CV", "New CV")
-    : t("Nouvelle lettre", "New letter");
+    ? t("common.newCv")
+    : t("letter.newLetter");
 }

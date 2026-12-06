@@ -12,6 +12,7 @@ import {
   type Period,
   type Place,
   type Profile,
+  profileLanguages,
   type ProfileText,
   type Section,
   type SkillGroup,
@@ -30,9 +31,10 @@ import {
 } from "~/components/overlays";
 import { type HandleProps, SortableList } from "~/components/sortable";
 import { Button, IconButton } from "~/components/ui";
-import { pick, t, uiLang } from "~/i18n";
+import { t, uiLang } from "~/i18n";
 import {
   presetOf,
+  presetTitle,
   type SectionPreset,
   sectionPresets,
 } from "~/lib/section-presets";
@@ -144,8 +146,8 @@ export function untranslated(profile: Profile, targets: readonly string[]) {
 }
 
 const genericLabels: NonNullable<SectionPreset["labels"]> = {
-  title: { fr: "Intitulé", en: "Title" },
-  subtitle: { fr: "Organisation", en: "Organisation" },
+  title: "preset.generic.title",
+  subtitle: "preset.generic.subtitle",
 };
 
 function ItemCard({
@@ -181,7 +183,7 @@ function ItemCard({
       <div className="group/row flex items-center gap-2 px-3 py-2">
         <span
           {...handle}
-          title={t("Glisser pour réordonner", "Drag to reorder")}
+          title={t("profile.dragToReorder")}
           className="cursor-grab touch-none rounded-xs p-1 text-ink-3 opacity-50 group-hover/row:opacity-100 focus-visible:opacity-100"
         >
           <Icon name="grip" size="sm" />
@@ -197,7 +199,7 @@ function ItemCard({
             <span className="block truncate font-medium">
               {title || (
                 <em className="font-normal text-ink-3">
-                  {t("Sans titre", "Untitled")}
+                  {t("common.untitled")}
                 </em>
               )}
             </span>
@@ -209,7 +211,7 @@ function ItemCard({
           </span>
           {untranslated && (
             <span className="shrink-0 rounded-full bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">
-              {t("À traduire", "To translate")}
+              {t("profile.toTranslate2")}
             </span>
           )}
           <Icon
@@ -248,14 +250,14 @@ function CardFooter({
       <IconButton
         icon="moveUp"
         size="sm"
-        label={t("Monter", "Move up")}
+        label={t("profile.moveUp")}
         disabled={index === 0}
         onClick={() => onMove(index - 1)}
       />
       <IconButton
         icon="moveDown"
         size="sm"
-        label={t("Descendre", "Move down")}
+        label={t("profile.moveDown")}
         disabled={index === count - 1}
         onClick={() => onMove(index + 1)}
       />
@@ -266,7 +268,7 @@ function CardFooter({
         className="ml-auto"
         onClick={onRemove}
       >
-        {t("Supprimer", "Delete")}
+        {t("common.delete")}
       </Button>
     </div>
   );
@@ -280,7 +282,7 @@ const month = (value: string) =>
 function periodLabel(period: Period | undefined) {
   if (!period) return "";
   if (!period.end) return month(period.start);
-  return `${month(period.start)} – ${period.end === "present" ? t("aujourd'hui", "present") : month(period.end)}`;
+  return `${month(period.start)} – ${period.end === "present" ? t("profile.present") : month(period.end)}`;
 }
 
 function Nothing({ children }: { children: ReactNode }) {
@@ -313,7 +315,7 @@ function EntryFields({
   autoFocus,
 }: {
   entry: Entry;
-  preset: Preset | undefined;
+  preset: SectionPreset | undefined;
   change: (recipe: (entry: Entry) => void) => void;
   autoFocus: boolean;
 }) {
@@ -321,7 +323,7 @@ function EntryFields({
   return (
     <>
       <TextField
-        label={pick(labels.title)}
+        label={t(labels.title)}
         value={entry.title}
         autoFocus={autoFocus}
         onChange={(title) =>
@@ -331,29 +333,26 @@ function EntryFields({
         }
       />
       <TextField
-        label={pick(labels.note ?? { fr: "Précision", en: "Detail" })}
-        hint={t(
-          "en italique après l'intitulé, par ex. « Stage »",
-          'in italics after the title, e.g. "Internship"',
-        )}
+        label={t(labels.note ?? "preset.generic.note")}
+        hint={t("profile.inItalicsAfterTheTitle")}
         value={entry.note}
         onChange={(note) => change((e) => assign(e, "note", note))}
       />
       <TextField
-        label={pick(labels.subtitle)}
+        label={t(labels.subtitle)}
         value={entry.subtitle}
         onChange={(subtitle) => change((e) => assign(e, "subtitle", subtitle))}
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <UrlField
-          label={t("Lien", "Link")}
-          hint={t("sur le nom de l'organisation", "on the organisation's name")}
+          label={t("profile.link")}
+          hint={t("profile.onTheOrganisationsName")}
           value={entry.url}
           onChange={(url) => change((e) => assign(e, "url", url))}
         />
         {(preset?.repository || entry.repository) && (
           <UrlField
-            label={t("Code source", "Source code")}
+            label={t("privacy.source.heading")}
             value={entry.repository}
             onChange={(url) => change((e) => assign(e, "repository", url))}
           />
@@ -365,7 +364,7 @@ function EntryFields({
       />
       <div className="flex flex-col gap-4">
         <TextField
-          label={t("Ville", "City")}
+          label={t("common.city")}
           maxLength={80}
           value={entry.location?.city}
           onChange={(city) =>
@@ -375,7 +374,7 @@ function EntryFields({
           }
         />
         <TextField
-          label={t("Pays", "Country")}
+          label={t("profile.country")}
           maxLength={80}
           value={entry.location?.country}
           onChange={(country) =>
@@ -386,7 +385,7 @@ function EntryFields({
         />
       </div>
       <TextField
-        label={t("Description", "Description")}
+        label={t("common.description")}
         multiline
         value={entry.summary}
         onChange={(summary) => change((e) => assign(e, "summary", summary))}
@@ -398,8 +397,8 @@ function EntryFields({
         }
       />
       <TagsField
-        label={t("Outils et technologies", "Tools and technologies")}
-        hint={t("en italique sous l'intitulé", "in italics under the title")}
+        label={t("profile.toolsAndTechnologies")}
+        hint={t("profile.inItalicsUnderTheTitle")}
         value={entry.tags}
         onChange={(tags) => change((e) => assign(e, "tags", tags))}
       />
@@ -438,7 +437,7 @@ function EntriesBody({
       if (s) s.entries = s.entries.filter((e) => e.id !== entry.id);
     });
     undoToast(
-      t("Élément supprimé du profil", "Item deleted from the profile"),
+      t("profile.itemDeletedFromTheProfile"),
       () =>
         update((p) => {
           const s = findEntries(p, sid);
@@ -452,10 +451,7 @@ function EntriesBody({
     <div className="flex flex-col">
       {entries.length === 0 && (
         <Nothing>
-          {t(
-            "Rien pour l'instant. Ajoutez le plus récent en premier.",
-            "Nothing yet. Add the most recent first.",
-          )}
+          {t("profile.nothingYetAddTheMost")}
         </Nothing>
       )}
       <SortableList items={entries} getId={(e) => e.id} onMove={reorder}>
@@ -517,8 +513,8 @@ function SkillsBody({
   const writing = useContext(WritingContext);
   const shown = shownIn(writing);
   const labels = presetOf(section)?.group ?? {
-    name: { fr: "Nom du groupe", en: "Group name" },
-    items: { fr: "Éléments", en: "Items" },
+    name: "preset.skills.groupName" as const,
+    items: "preset.skills.groupItems" as const,
   };
   const sid = section.id;
   const groups = section.groups;
@@ -541,7 +537,7 @@ function SkillsBody({
       if (s) s.groups = s.groups.filter((g) => g.id !== group.id);
     });
     undoToast(
-      t("Groupe supprimé du profil", "Group deleted from the profile"),
+      t("profile.groupDeletedFromTheProfile"),
       () =>
         update((p) => {
           const s = findGroups(p, sid);
@@ -555,10 +551,7 @@ function SkillsBody({
     <div className="flex flex-col">
       {groups.length === 0 && (
         <Nothing>
-          {t(
-            "Rien pour l'instant. Sur le CV, chaque groupe fait une ligne : « Outils : Canva, Excel ».",
-            'Nothing yet. On the CV, each group is one line: "Tools: Canva, Excel".',
-          )}
+          {t("profile.nothingYetOnTheCv")}
         </Nothing>
       )}
       <SortableList items={groups} getId={(g) => g.id} onMove={reorder}>
@@ -583,7 +576,7 @@ function SkillsBody({
                 }}
               >
                 <TextField
-                  label={pick(labels.name)}
+                  label={t(labels.name)}
                   value={group.name}
                   autoFocus={fresh === key}
                   onChange={(name) =>
@@ -593,7 +586,7 @@ function SkillsBody({
                   }
                 />
                 <ItemsField
-                  label={pick(labels.items)}
+                  label={t(labels.items)}
                   value={group.items}
                   onChange={(items) =>
                     change(group.id, (g) => {
@@ -658,7 +651,7 @@ export function SectionBlock({
       p.sections = p.sections.filter((s) => s.id !== sid);
     });
     undoToast(
-      t(`Section « ${title} » supprimée`, `Section "${title}" deleted`),
+      t("profile.sectionDeleted", { title }),
       () =>
         update((p) => {
           if (!p.sections.some((s) => s.id === sid))
@@ -696,27 +689,24 @@ export function SectionBlock({
       <div className="mb-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 id={`h-${sid}`} className="truncate text-lg font-semibold">
-            {title || t("Section sans titre", "Untitled section")}
+            {title || t("profile.untitledSection")}
           </h2>
           <p className="text-sm text-ink-3">
             {section.kind === "entries"
-              ? t("Une liste d'éléments datés.", "A list of dated items.")
+              ? t("profile.aListOfDatedItems")
               : section.kind === "skills"
-                ? t(
-                    "Des groupes d'éléments, une ligne chacun.",
-                    "Groups of items, one line each.",
-                  )
-                : t("Un paragraphe.", "A paragraph.")}
+                ? t("profile.groupsOfItemsOneLine")
+                : t("profile.aParagraph")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {section.kind !== "text" && (
             <Button size="sm" icon="plus" disabled={full} onClick={addItem}>
               {preset?.add
-                ? pick(preset.add)
+                ? t(preset.add)
                 : section.kind === "skills"
-                  ? t("Ajouter un groupe", "Add a group")
-                  : t("Ajouter", "Add")}
+                  ? t("profile.addAGroup")
+                  : t("common.add")}
             </Button>
           )}
           <Popover
@@ -724,7 +714,7 @@ export function SectionBlock({
             button={(props) => (
               <IconButton
                 icon="more"
-                label={t(`Actions : ${title}`, `Actions: ${title}`)}
+                label={t("profile.actions", { title })}
                 {...props}
               />
             )}
@@ -738,7 +728,7 @@ export function SectionBlock({
                     setRenaming(true);
                   }}
                 >
-                  {t("Renommer", "Rename")}
+                  {t("common.rename")}
                 </MenuItem>
                 <MenuItem
                   icon="moveUp"
@@ -748,7 +738,7 @@ export function SectionBlock({
                     moveTo(index - 1);
                   }}
                 >
-                  {t("Monter", "Move up")}
+                  {t("profile.moveUp")}
                 </MenuItem>
                 <MenuItem
                   icon="moveDown"
@@ -758,7 +748,7 @@ export function SectionBlock({
                     moveTo(index + 1);
                   }}
                 >
-                  {t("Descendre", "Move down")}
+                  {t("profile.moveDown")}
                 </MenuItem>
                 <MenuSeparator />
                 <MenuItem
@@ -770,7 +760,7 @@ export function SectionBlock({
                     else remove();
                   }}
                 >
-                  {t("Supprimer la section", "Delete the section")}
+                  {t("profile.deleteTheSection")}
                 </MenuItem>
               </>
             )}
@@ -784,11 +774,8 @@ export function SectionBlock({
           className="mb-3 flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-sm"
         >
           <TextField
-            label={t("Titre de la section", "Section title")}
-            hint={t(
-              "tel qu'il s'affiche sur vos CV",
-              "as it shows on your CVs",
-            )}
+            label={t("profile.sectionTitle")}
+            hint={t("profile.asItShowsOnYour")}
             maxLength={120}
             autoFocus
             value={section.title}
@@ -805,7 +792,7 @@ export function SectionBlock({
             className="self-start"
             onClick={() => setRenaming(false)}
           >
-            {t("Terminé", "Done")}
+            {t("profile.done")}
           </Button>
         </div>
       )}
@@ -819,7 +806,7 @@ export function SectionBlock({
       {section.kind === "text" && (
         <div className="rounded-lg border border-line bg-surface p-4 shadow-sm">
           <TextField
-            label={t("Texte", "Text")}
+            label={t("profile.text")}
             hideLabel
             multiline
             value={section.text}
@@ -835,12 +822,11 @@ export function SectionBlock({
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title={t("Supprimer cette section ?", "Delete this section?")}
-        message={t(
-          `La section « ${title || t("Section sans titre", "Untitled section")} » et son contenu seront retirés de votre profil.`,
-          `The section "${title || t("Section sans titre", "Untitled section")}" and its content will be removed from your profile.`,
-        )}
-        confirmLabel={t("Supprimer", "Delete")}
+        title={t("profile.deleteThisSection")}
+        message={t("profile.deleteSectionConfirm", {
+          title: title || t("profile.untitledSection"),
+        })}
+        confirmLabel={t("common.delete")}
         danger
         onConfirm={remove}
       />
@@ -875,64 +861,64 @@ export function AddSection({
     });
     onAdded(id, !base);
   };
-  const custom = { fr: "Nouvelle section", en: "New section" };
+  const custom: ProfileText = {
+    fr: "Nouvelle section",
+    en: "New section",
+    nl: "Nieuwe sectie",
+    de: "Neuer Abschnitt",
+  };
+  const activeLangs = profileLanguages(profile);
   return (
     <Popover
       button={(props) => (
         <Button icon="plus" disabled={profile.sections.length >= 20} {...props}>
-          {t("Ajouter une section", "Add a section")}
+          {t("profile.addASection")}
         </Button>
       )}
     >
       {(close) => (
         <>
           {available.length > 0 && (
-            <MenuLabel>{t("Sections courantes", "Common sections")}</MenuLabel>
+            <MenuLabel>{t("profile.commonSections")}</MenuLabel>
           )}
           {available.map((p) => (
             <MenuItem
               key={p.id}
               onSelect={() => {
                 close();
-                add(p.kind, { ...p.name }, p.id);
+                add(p.kind, presetTitle(p, activeLangs), p.id);
               }}
             >
-              {pick(p.name)}
+              {t(p.name)}
             </MenuItem>
           ))}
           {available.length > 0 && <MenuSeparator />}
           <MenuItem
-            hint={t(
-              "Des éléments datés, avec lieu et points",
-              "Dated items, with place and points",
-            )}
+            hint={t("profile.datedItemsWithPlaceAnd")}
             onSelect={() => {
               close();
               add("entries", custom);
             }}
           >
-            {t("Liste libre", "Custom list")}
+            {t("profile.customList")}
           </MenuItem>
           <MenuItem
-            hint={t(
-              "Des lignes « nom : éléments »",
-              'Lines like "name: items"',
-            )}
+            hint={t("profile.linesLikeNameItems")}
             onSelect={() => {
               close();
               add("skills", custom);
             }}
           >
-            {t("Groupes d'éléments", "Groups of items")}
+            {t("profile.groupsOfItems")}
           </MenuItem>
           <MenuItem
-            hint={t("Un paragraphe", "A paragraph")}
+            hint={t("profile.aParagraph2")}
             onSelect={() => {
               close();
               add("text", custom);
             }}
           >
-            {t("Texte libre", "Free text")}
+            {t("profile.freeText")}
           </MenuItem>
         </>
       )}

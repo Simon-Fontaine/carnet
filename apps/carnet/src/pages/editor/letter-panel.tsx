@@ -85,11 +85,11 @@ export function LetterPanel({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <h2 className="font-semibold">{t("Contenu", "Content")}</h2>
+        <h2 className="font-semibold">{t("editor.content")}</h2>
         <IconButton
           icon="x"
           size="sm"
-          label={t("Fermer", "Close")}
+          label={t("common.close")}
           onClick={onClose}
         />
       </header>
@@ -97,7 +97,7 @@ export function LetterPanel({
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-3.5 border-b border-line p-4">
           <div className="grid grid-cols-2 gap-2">
-            <Field label={t("Lieu", "Place")}>
+            <Field label={t("common.place")}>
               <Input
                 value={doc.place}
                 disabled={readOnly}
@@ -125,18 +125,18 @@ export function LetterPanel({
               checked={doc.showPhone}
               disabled={readOnly}
               onChange={(showPhone) => update((d) => ({ ...d, showPhone }))}
-              label={t("Téléphone dans l'en-tête", "Phone in the header")}
+              label={t("editor.phoneInTheHeader")}
             />
           </div>
 
           {!doc.sentAt && (
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-ink-2">
-                {t("Couleur", "Colour")}
+                {t("editor.colour")}
               </span>
               <AccentPicker
                 compact
-                label={t("Couleur du document", "Document colour")}
+                label={t("editor.documentColour")}
                 disabled={readOnly}
                 value={doc.accent}
                 favourites={favourites}
@@ -149,7 +149,7 @@ export function LetterPanel({
           {application && !readOnly && (
             <div className="rounded-lg bg-sunken px-3 py-2 text-sm">
               <div className="line-clamp-2 text-ink-2">
-                {t("Pour", "For")}{" "}
+                {t("editor.for")}{" "}
                 <strong className="font-medium text-ink">
                   {application.company}
                 </strong>
@@ -164,18 +164,12 @@ export function LetterPanel({
                     ...letterFromApplication(application, d.lang),
                   }));
                   toast(
-                    t(
-                      "Destinataire, objet et formule repris de la candidature",
-                      "Recipient, subject and greeting taken from the application",
-                    ),
+                    t("editor.recipientSubjectAndGreetingTaken"),
                   );
                 }}
               >
                 <Icon name="restore" size="sm" />
-                {t(
-                  "Reprendre destinataire, objet et formule",
-                  "Use recipient, subject and greeting",
-                )}
+                {t("editor.useRecipientSubjectAndGreeting")}
               </button>
             </div>
           )}
@@ -184,10 +178,7 @@ export function LetterPanel({
         <div className="flex flex-col gap-3 p-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-ink-2">
-              {t(
-                "Paragraphes d'autres lettres",
-                "Paragraphs from past letters",
-              )}
+              {t("editor.paragraphsFromPastLetters")}
             </h3>
             <span className="text-xs text-ink-3 tabular-nums">
               {paragraphs.length}
@@ -202,10 +193,7 @@ export function LetterPanel({
               />
               <Input
                 value={query}
-                placeholder={t(
-                  "Chercher : stage, Excel, motivation…",
-                  "Search: internship, Excel, motivation…",
-                )}
+                placeholder={t("editor.searchInternshipExcelMotivation")}
                 className="w-full pl-8"
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -213,23 +201,14 @@ export function LetterPanel({
           )}
           <p className="text-xs text-ink-3">
             {selectedId
-              ? t(
-                  "Insérés après le paragraphe sélectionné sur la page.",
-                  "Inserted after the paragraph selected on the page.",
-                )
-              : t(
-                  "Insérés à la fin de la lettre.",
-                  "Inserted at the end of the letter.",
-                )}
+              ? t("editor.insertedAfterTheParagraphSelected")
+              : t("editor.insertedAtTheEndOf")}
           </p>
           {library.length === 0 && (
             <p className="py-4 text-center text-sm text-ink-3">
               {paragraphs.length
-                ? t("Aucun paragraphe ne correspond.", "No paragraph matches.")
-                : t(
-                    "Les paragraphes de vos autres lettres apparaîtront ici.",
-                    "Paragraphs from your other letters will show here.",
-                  )}
+                ? t("editor.noParagraphMatches")
+                : t("editor.paragraphsFromYourOtherLetters")}
             </p>
           )}
           {library.map((p) => {
@@ -256,16 +235,13 @@ export function LetterPanel({
                     onClick={() => {
                       update((d) => insertParagraph(d, p.text, selectedId));
                       toast(
-                        t(
-                          "Paragraphe ajouté : adaptez-le à cette offre",
-                          "Paragraph added: adapt it to this offer",
-                        ),
+                        t("editor.paragraphAddedAdaptItTo"),
                       );
                     }}
                   >
                     {already
-                      ? t("Déjà dans la lettre", "Already in the letter")
-                      : t("Insérer", "Insert")}
+                      ? t("editor.alreadyInTheLetter")
+                      : t("editor.insert")}
                   </Button>
                 </div>
               </div>

@@ -6,7 +6,7 @@
 import { cn } from "@carnet/core/cn";
 import { Icon } from "~/components/icons";
 import { Button } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, tPlural } from "~/i18n";
 import { getStore } from "~/lib/store";
 import type { Application, Doc } from "~/lib/types";
 import type { BatchRecord, Decision } from "./chat";
@@ -16,11 +16,11 @@ import type { Activity } from "./llm";
 import type { AssistantProps } from "./panel";
 
 export const activities: Record<Activity, () => string> = {
-  thinking: () => t("Réflexion…", "Thinking…"),
-  writing: () => t("Rédaction…", "Writing…"),
+  thinking: () => t("ai.thinking"),
+  writing: () => t("ai.writing"),
   proposing: () =>
-    t("Préparation des modifications…", "Preparing the changes…"),
-  reading: () => t("Lecture de l'offre…", "Reading the offer…"),
+    t("ai.preparingTheChanges"),
+  reading: () => t("ai.readingTheOffer"),
 };
 
 /** The assistant's text: paragraphs and simple lists, as plain text. */
@@ -89,10 +89,10 @@ function Diff({ before, after }: { before: string; after: string }) {
 type Status = Decision | "pending" | "expired";
 
 const statusText: Record<Exclude<Status, "pending">, () => string> = {
-  accepted: () => t("Acceptée", "Accepted"),
-  refused: () => t("Refusée", "Refused"),
-  stale: () => t("Ne s'appliquait plus", "No longer applied"),
-  expired: () => t("Non décidée", "Not decided"),
+  accepted: () => t("ai.accepted"),
+  refused: () => t("ai.refused"),
+  stale: () => t("ai.noLongerApplied"),
+  expired: () => t("ai.notDecided"),
 };
 
 function ProposalRow({
@@ -130,15 +130,11 @@ function ProposalRow({
             className="mt-0.5 shrink-0 text-amber"
           />
           <span>
-            {proposal.unknown.length > 1
-              ? t(
-                  `À vérifier : ${proposal.unknown.map((w) => `« ${w} »`).join(", ")} ne figurent nulle part dans votre profil.`,
-                  `Check: ${proposal.unknown.map((w) => `"${w}"`).join(", ")} appear nowhere in your profile.`,
-                )
-              : t(
-                  `À vérifier : « ${proposal.unknown[0]} » ne figure nulle part dans votre profil.`,
-                  `Check: "${proposal.unknown[0]}" appears nowhere in your profile.`,
-                )}
+            {tPlural("ai.unknownTerms", proposal.unknown.length, {
+              terms: proposal.unknown
+                .map((term) => t("ai.quotedTerm", { term }))
+                .join(", "),
+            })}
           </span>
         </p>
       )}
@@ -149,23 +145,17 @@ function ProposalRow({
             variant="primary"
             icon="check"
             onClick={onAccept}
-            aria-label={t(
-              `Accepter : ${proposal.label}`,
-              `Accept: ${proposal.label}`,
-            )}
+            aria-label={t("ai.accept", { label: proposal.label })}
           >
-            {t("Accepter", "Accept")}
+            {t("common.accept")}
           </Button>
           <Button
             size="sm"
             variant="ghost"
             onClick={onReject}
-            aria-label={t(
-              `Refuser : ${proposal.label}`,
-              `Refuse: ${proposal.label}`,
-            )}
+            aria-label={t("ai.refuse", { label: proposal.label })}
           >
-            {t("Refuser", "Refuse")}
+            {t("ai.refuse2")}
           </Button>
         </div>
       ) : (
@@ -201,10 +191,7 @@ export function BatchCard({
         <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
           <span className="flex items-center gap-1.5 text-sm font-medium">
             <Icon name="sparkles" size="sm" className="text-blue" />
-            {t(
-              `${batch.proposals.length} modification${batch.proposals.length > 1 ? "s" : ""} proposée${batch.proposals.length > 1 ? "s" : ""}`,
-              `${batch.proposals.length} proposed change${batch.proposals.length > 1 ? "s" : ""}`,
-            )}
+            {tPlural("ai.proposedChanges", batch.proposals.length)}
           </span>
           {waiting > 1 && (
             <Button
@@ -213,7 +200,7 @@ export function BatchCard({
               icon="check"
               onClick={props.onAcceptAll}
             >
-              {t("Tout accepter", "Accept all")}
+              {t("ai.acceptAll")}
             </Button>
           )}
         </div>
@@ -236,10 +223,7 @@ export function BatchCard({
       {batch.errors.length > 0 && (
         <details className="border-t border-line px-3 py-2 text-sm text-ink-3">
           <summary className="cursor-pointer">
-            {t(
-              `${batch.errors.length} proposition${batch.errors.length > 1 ? "s" : ""} inutilisable${batch.errors.length > 1 ? "s" : ""}`,
-              `${batch.errors.length} unusable proposal${batch.errors.length > 1 ? "s" : ""}`,
-            )}
+            {tPlural("ai.unusableProposals", batch.errors.length)}
           </summary>
           <ul className="mt-1 list-disc pl-4 font-mono text-xs break-all">
             {batch.errors.map((e) => (

@@ -17,6 +17,7 @@ import {
   newId,
   type Period,
   type Profile,
+  profileLanguages,
   type Section,
 } from "@carnet/core/profile";
 import { tr } from "@carnet/core/text";
@@ -32,7 +33,7 @@ import {
   Segmented,
   Select,
 } from "~/components/ui";
-import { pick, t } from "~/i18n";
+import { t } from "~/i18n";
 import {
   addProfileEntry,
   addProfileSection,
@@ -41,6 +42,7 @@ import {
 } from "~/lib/actions";
 import {
   presetOf,
+  presetTitle,
   type SectionPreset,
   sectionPresets,
 } from "~/lib/section-presets";
@@ -100,7 +102,7 @@ export function AddContentDialog({
         sectionId: sec.id,
         sectionTitle: tr(sec.title, lang),
         itemId: id,
-        label: label || t("Sans titre", "Untitled"),
+        label: label || t("common.untitled"),
       });
     }
   }
@@ -176,10 +178,7 @@ export function AddContentDialog({
           : next;
       });
       undoToast(
-        t(
-          "Ajouté à votre profil et à ce CV",
-          "Added to your profile and this CV",
-        ),
+        t("editor.addedToYourProfileAnd"),
         () => {
           saveProfile(beforeProfile);
           updateCv((d) =>
@@ -208,10 +207,7 @@ export function AddContentDialog({
         cvEdit.setEntry(d, res.profile, targetSection.id, id, true),
       );
       undoToast(
-        t(
-          "Groupe ajouté à votre profil et à ce CV",
-          "Group added to your profile and this CV",
-        ),
+        t("editor.groupAddedToYourProfile"),
         () => {
           saveProfile(beforeProfile);
           updateCv((d) =>
@@ -229,7 +225,7 @@ export function AddContentDialog({
     const id = preset ? preset.id : newId(profile.sections.map((s) => s.id));
     const kind = preset ? preset.kind : customKind;
     const title = preset
-      ? { fr: preset.name.fr, en: preset.name.en }
+      ? presetTitle(preset, profileLanguages(profile))
       : { [lang]: customTitle.trim() };
     if (!preset && !customTitle.trim()) return;
     const section: Section =
@@ -242,10 +238,7 @@ export function AddContentDialog({
     if (!res.ok) return toastError(new Error(res.issue));
     updateCv((d) => cvEdit.setSection(d, res.profile, id, true));
     undoToast(
-      t(
-        "Section ajoutée à votre profil et à ce CV",
-        "Section added to your profile and this CV",
-      ),
+      t("editor.sectionAddedToYourProfile"),
       () => {
         saveProfile(beforeProfile);
         updateCv((d) => cvEdit.setSection(d, beforeProfile, id, false));
@@ -276,20 +269,14 @@ export function AddContentDialog({
       width="md"
       title={
         initialSectionId && targetSection
-          ? t(
-              `Ajouter dans « ${tr(targetSection.title, lang)} »`,
-              `Add to "${tr(targetSection.title, lang)}"`,
-            )
-          : t("Ajouter au CV", "Add to CV")
+          ? t("editor.addTo", { title: tr(targetSection.title, lang) })
+          : t("editor.addToCv")
       }
-      description={t(
-        "Affichez un élément masqué de votre profil, ou créez-en un : il s'ajoute aussi au profil.",
-        "Show a hidden item from your profile, or create one: it's added to the profile too.",
-      )}
+      description={t("editor.showAHiddenItemFrom")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            {t("Fermer", "Close")}
+            {t("common.close")}
           </Button>
           {mode === "entry" && targetSection && (
             <Button
@@ -298,7 +285,7 @@ export function AddContentDialog({
               disabled={!canCreateEntry}
               onClick={createEntry}
             >
-              {t("Ajouter au CV et au profil", "Add to CV and profile")}
+              {t("editor.addToCvAndProfile")}
             </Button>
           )}
           {mode === "section" && (
@@ -308,7 +295,7 @@ export function AddContentDialog({
               disabled={!customTitle.trim()}
               onClick={() => createSection()}
             >
-              {t("Créer la section", "Create section")}
+              {t("editor.createSection")}
             </Button>
           )}
         </>
@@ -318,7 +305,7 @@ export function AddContentDialog({
         {hasHidden && (
           <div className="flex flex-col gap-2.5 rounded-lg border border-line bg-sunken/50 p-3.5">
             <div className="text-xs font-semibold text-ink-2 uppercase">
-              {t("Masqués de votre profil", "Hidden from your profile")}
+              {t("editor.hiddenFromYourProfile")}
             </div>
             {hiddenSections.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -330,7 +317,7 @@ export function AddContentDialog({
                       updateCv((d) =>
                         cvEdit.setSection(d, profile, s.id, true),
                       );
-                      toast(t(`« ${s.label} » affiché`, `"${s.label}" shown`));
+                      toast(t("editor.shown", { label: s.label }));
                     }}
                     className="flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-sm text-ink transition-colors hover:border-accent hover:bg-accent-soft/50"
                   >
@@ -357,7 +344,7 @@ export function AddContentDialog({
                         ),
                       );
                       toast(
-                        t(`« ${item.label} » affiché`, `"${item.label}" shown`),
+                        t("editor.shown", { label: item.label }),
                       );
                     }}
                     className="flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-sm text-ink-2 transition-colors hover:border-accent hover:bg-accent-soft/50 hover:text-ink"
@@ -376,7 +363,7 @@ export function AddContentDialog({
 
         {!initialSectionId && (
           <Segmented
-            label={t("Que créer ?", "What to create?")}
+            label={t("editor.whatToCreate")}
             value={mode}
             onChange={setMode}
             className="self-start"
@@ -385,13 +372,13 @@ export function AddContentDialog({
                 ? [
                     {
                       value: "entry" as const,
-                      label: t("Nouvel élément", "New entry"),
+                      label: t("editor.newEntry"),
                     },
                   ]
                 : []),
               {
                 value: "section" as const,
-                label: t("Nouvelle section", "New section"),
+                label: t("editor.newSection"),
               },
             ]}
           />
@@ -406,7 +393,7 @@ export function AddContentDialog({
             }}
           >
             {!initialSectionId && itemSections.length > 1 && (
-              <Field label={t("Dans la section", "In section")}>
+              <Field label={t("editor.inSection")}>
                 <Select
                   value={sectionId}
                   onChange={(e) => setSectionId(e.target.value)}
@@ -423,19 +410,16 @@ export function AddContentDialog({
             {targetSection.kind === "entries" ? (
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label={t("Intitulé", "Title")}>
+                  <Field label={t("editor.title")}>
                     <Input
                       autoFocus
                       value={entryTitle}
                       onChange={(e) => setEntryTitle(e.target.value)}
-                      placeholder={t(
-                        "Poste, diplôme ou projet…",
-                        "Job title, degree or project…",
-                      )}
+                      placeholder={t("editor.jobTitleDegreeOrProject")}
                     />
                   </Field>
                   <Field
-                    label={t("Organisation ou école", "Organisation or school")}
+                    label={t("editor.organisationOrSchool")}
                     optional
                   >
                     <Input
@@ -446,13 +430,13 @@ export function AddContentDialog({
                 </div>
                 <PeriodFields value={period} onChange={setPeriod} optional />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label={t("Ville", "City")} optional>
+                  <Field label={t("common.city")} optional>
                     <Input
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                     />
                   </Field>
-                  <Field label={t("Premier point", "First bullet")} optional>
+                  <Field label={t("editor.firstBullet")} optional>
                     <Input
                       value={firstBullet}
                       onChange={(e) => setFirstBullet(e.target.value)}
@@ -462,28 +446,22 @@ export function AddContentDialog({
               </>
             ) : (
               <>
-                <Field label={t("Nom du groupe", "Group name")}>
+                <Field label={t("preset.skills.groupName")}>
                   <Input
                     autoFocus
                     value={groupName}
                     onChange={(e) => setGroupName(e.target.value)}
-                    placeholder={t(
-                      "ex. Outils, Langues…",
-                      "e.g. Tools, Languages…",
-                    )}
+                    placeholder={t("editor.eGToolsLanguages")}
                   />
                 </Field>
                 <Field
-                  label={t("Éléments", "Items")}
-                  hint={t("Séparés par des virgules", "Separated by commas")}
+                  label={t("preset.skills.groupItems")}
+                  hint={t("editor.separatedByCommas")}
                 >
                   <Input
                     value={groupItems}
                     onChange={(e) => setGroupItems(e.target.value)}
-                    placeholder={t(
-                      "ex. Excel, Notion, Figma",
-                      "e.g. Excel, Notion, Figma",
-                    )}
+                    placeholder={t("editor.eGExcelNotionFigma")}
                   />
                 </Field>
               </>
@@ -497,7 +475,7 @@ export function AddContentDialog({
             {availablePresets.length > 0 && (
               <div>
                 <div className="mb-2 text-xs font-medium text-ink-3 uppercase">
-                  {t("Sections courantes", "Common sections")}
+                  {t("editor.commonSections")}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {availablePresets.map((preset) => (
@@ -508,7 +486,7 @@ export function AddContentDialog({
                       className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-medium transition-colors hover:border-accent hover:bg-accent-soft/50"
                     >
                       <Icon name="plus" size="xs" className="text-accent" />
-                      {pick(preset.name)}
+                      {t(preset.name)}
                     </button>
                   ))}
                 </div>
@@ -523,29 +501,26 @@ export function AddContentDialog({
               }}
             >
               <div className="text-xs font-medium text-ink-3 uppercase">
-                {t("Ou une section personnalisée", "Or a custom section")}
+                {t("editor.orACustomSection")}
               </div>
-              <Field label={t("Titre de la section", "Section title")}>
+              <Field label={t("editor.sectionTitle")}>
                 <Input
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
-                  placeholder={t(
-                    "ex. Publications, Conférences…",
-                    "e.g. Publications, Talks…",
-                  )}
+                  placeholder={t("editor.eGPublicationsTalks")}
                 />
               </Field>
               <Choices
-                label={t("Forme de la section", "Kind of section")}
+                label={t("editor.kindOfSection")}
                 value={customKind}
                 onChange={setCustomKind}
                 options={[
-                  { value: "entries", label: t("Liste datée", "Dated list") },
+                  { value: "entries", label: t("editor.datedList") },
                   {
                     value: "skills",
-                    label: t("Groupes de compétences", "Skill groups"),
+                    label: t("editor.skillGroups"),
                   },
-                  { value: "text", label: t("Paragraphe", "Paragraph") },
+                  { value: "text", label: t("editor.paragraph") },
                 ]}
               />
               <button type="submit" hidden />

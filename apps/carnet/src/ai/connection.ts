@@ -139,24 +139,15 @@ export function keyProblem(provider: ProviderId, key: string): string | null {
       (id) => id !== "openai" && providers[id].keyPattern?.test(key),
     ) ?? (providers.openai.keyPattern?.test(key) ? "openai" : undefined);
   if (owner && owner !== provider)
-    return t(
-      `Cette clé ressemble à une clé ${providers[owner].label}, pas ${providers[provider].label}.`,
-      `This key looks like a ${providers[owner].label} key, not ${providers[provider].label}.`,
-    );
+    return t("ai.thisKeyLooksLikeA", { label: providers[owner].label, value: providers[provider].label });
   if (!owner || /\s/.test(key) || key.length < 20)
-    return t(
-      `Ce n'est pas une clé ${providers[provider].label} complète : copiez-la à nouveau, en entier.`,
-      `This isn't a complete ${providers[provider].label} key: copy it again, in full.`,
-    );
+    return t("ai.thisIsntACompleteKey", { label: providers[provider].label });
   return null;
 }
 
 const refused = (provider: ProviderId) =>
   new Error(
-    t(
-      `${providers[provider].label} refuse cette clé : vérifiez qu'elle est complète et toujours active.`,
-      `${providers[provider].label} refuses this key: check that it's complete and still active.`,
-    ),
+    t("ai.refusesThisKeyCheckThat", { label: providers[provider].label }),
   );
 
 /**
@@ -293,18 +284,12 @@ export async function finishOpenRouter(
     : null;
   if (!pending)
     throw new Error(
-      t(
-        "Cette connexion n'a pas été demandée depuis cet onglet. Recommencez depuis Carnet.",
-        "This connection wasn't started from this tab. Start again from Carnet.",
-      ),
+      t("ai.thisConnectionWasntStartedFrom"),
     );
   const code = search.get("code");
   if (!code || search.get("state") !== pending.state)
     throw new Error(
-      t(
-        "OpenRouter n'a pas confirmé la connexion. Recommencez.",
-        "OpenRouter didn't confirm the connection. Try again.",
-      ),
+      t("ai.openrouterDidntConfirmTheConnection"),
     );
   const response = await fetch("https://openrouter.ai/api/v1/auth/keys", {
     method: "POST",
@@ -317,15 +302,12 @@ export async function finishOpenRouter(
   });
   if (!response.ok)
     throw new Error(
-      t(
-        `OpenRouter a refusé la connexion (${response.status}). Le code n'est valable que 10 minutes : recommencez.`,
-        `OpenRouter refused the connection (${response.status}). The code is valid for 10 minutes only: try again.`,
-      ),
+      t("ai.openrouterRefusedTheConnectionThe", { status: response.status }),
     );
   const { key } = (await response.json()) as { key?: unknown };
   if (typeof key !== "string" || !key)
     throw new Error(
-      t("OpenRouter n'a pas renvoyé de clé.", "OpenRouter sent no key."),
+      t("ai.openrouterSentNoKey"),
     );
   await saveKey("openrouter", key, pending.place);
   setPrefs({ provider: "openrouter" });

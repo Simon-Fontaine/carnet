@@ -68,10 +68,7 @@ function open(): Promise<IDBDatabase> {
       opening = null;
       reject(
         new Error(
-          t(
-            "Carnet est ouvert dans un onglet plus ancien : fermez-le.",
-            "Carnet is open in an older tab: close it.",
-          ),
+          t("db.carnetIsOpenInAn"),
         ),
       );
     };
@@ -95,10 +92,7 @@ function run<T>(
           reject(
             tx.error ??
               new Error(
-                t(
-                  "L'enregistrement a été interrompu.",
-                  "The save was interrupted.",
-                ),
+                t("db.theSaveWasInterrupted"),
               ),
           );
       }),

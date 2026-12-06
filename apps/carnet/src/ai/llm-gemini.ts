@@ -149,10 +149,9 @@ export async function geminiTurn(request: TurnRequest): Promise<TurnResult> {
       case "error": {
         const error = event.error as { message?: string } | undefined;
         throw new AiError(
-          t(
-            `Gemini a échoué : ${error?.message ?? "erreur inconnue"}`,
-            `Gemini failed: ${error?.message ?? "unknown error"}`,
-          ),
+          t("ai.geminiFailed", {
+            error: error?.message ?? t("common.unknownError"),
+          }),
           0,
           true,
         );

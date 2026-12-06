@@ -40,10 +40,10 @@ export default function PrintDocument({ id }: { id: string }) {
       back={back}
       backLabel={
         back === "/documents"
-          ? t("Documents", "Documents")
+          ? t("nav.documents")
           : back.startsWith("/editor")
-            ? t("Éditeur", "Editor")
-            : t("Candidature", "Application")
+            ? t("print.editor")
+            : t("common.application")
       }
     >
       <Pages version={JSON.stringify(cv ?? letter)}>

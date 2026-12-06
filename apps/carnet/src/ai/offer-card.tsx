@@ -19,9 +19,9 @@ import { providers } from "./providers";
 
 export function OfferLists({ offer }: { offer: OfferSummary }) {
   const rows: [string, string[]][] = [
-    [t("Missions", "Missions"), offer.missions],
-    [t("Demandé", "Asked for"), offer.requirements],
-    [t("Mots-clés", "Keywords"), offer.keywords],
+    [t("ai.missions"), offer.missions],
+    [t("ai.askedFor"), offer.requirements],
+    [t("ai.keywords"), offer.keywords],
   ];
   return (
     <dl className="flex flex-col gap-2 text-sm">
@@ -44,7 +44,7 @@ export function OfferLists({ offer }: { offer: OfferSummary }) {
           {[
             offer.contract,
             offer.language &&
-              t(`Langue : ${offer.language}`, `Language: ${offer.language}`),
+              t("ai.language", { language: offer.language }),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -91,10 +91,7 @@ export function OfferCard({
       if (!offer) {
         setError(
           result.text.trim() ||
-            t(
-              "L'IA n'a pas pu lire l'offre. Collez son texte.",
-              "The AI couldn't read the offer. Paste its text.",
-            ),
+            t("ai.theAiCouldntReadThe"),
         );
         setStep("paste");
         return;
@@ -121,14 +118,14 @@ export function OfferCard({
         <div className="flex items-center gap-2">
           <Icon name="check" size="sm" className="text-green" />
           <span className="flex-1 text-ink-2">
-            {t("Résumé de l'offre enregistré", "Offer summary saved")}
+            {t("ai.offerSummarySaved")}
           </span>
           <Button
             size="sm"
             variant="ghost"
             onClick={() => setStep(step === "open" ? "idle" : "open")}
           >
-            {step === "open" ? t("Masquer", "Hide") : t("Voir", "View")}
+            {step === "open" ? t("ai.hide") : t("ai.view")}
           </Button>
         </div>
         {step === "open" && (
@@ -140,7 +137,7 @@ export function OfferCard({
                   size="sm"
                   onClick={() => read({ url: application.offerUrl })}
                 >
-                  {t("Relire l'offre", "Read the offer again")}
+                  {t("ai.readTheOfferAgain")}
                 </Button>
               )}
               <Button
@@ -148,7 +145,7 @@ export function OfferCard({
                 variant="ghost"
                 onClick={() => setStep("paste")}
               >
-                {t("Coller son texte", "Paste its text")}
+                {t("ai.pasteItsText")}
               </Button>
             </div>
           </div>
@@ -167,10 +164,7 @@ export function OfferCard({
       {step === "review" && candidate ? (
         <>
           <p className="mb-2 font-medium">
-            {t(
-              "Le résumé de l'offre est-il juste ?",
-              "Is this summary of the offer right?",
-            )}
+            {t("ai.isThisSummaryOfThe")}
           </p>
           <OfferLists offer={candidate} />
           <div className="mt-3 flex gap-2">
@@ -182,17 +176,14 @@ export function OfferCard({
                 saveOffer(application.id, { ...candidate, savedAt: now() });
                 setStep("idle");
                 toast(
-                  t(
-                    "Résumé de l'offre enregistré avec la candidature",
-                    "Offer summary saved with the application",
-                  ),
+                  t("ai.offerSummarySavedWithThe"),
                 );
               }}
             >
-              {t("Enregistrer", "Save")}
+              {t("common.save")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setStep("idle")}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
           </div>
         </>
@@ -202,14 +193,14 @@ export function OfferCard({
           <span className="flex-1">
             {activity
               ? activities[activity]()
-              : t("Lecture de l'offre…", "Reading the offer…")}
+              : t("ai.readingTheOffer")}
           </span>
           <Button
             size="sm"
             variant="ghost"
             onClick={() => controller.current?.abort()}
           >
-            {t("Arrêter", "Stop")}
+            {t("common.stop")}
           </Button>
         </div>
       ) : step === "paste" ? (
@@ -221,17 +212,14 @@ export function OfferCard({
         >
           {error && <p className="mb-2 text-red">{error}</p>}
           <label htmlFor="offer-text" className="font-medium">
-            {t("Texte de l'offre", "Text of the offer")}
+            {t("ai.textOfTheOffer")}
           </label>
           <Textarea
             id="offer-text"
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={30000}
-            placeholder={t(
-              "Collez ici le texte de l'offre…",
-              "Paste the text of the offer here…",
-            )}
+            placeholder={t("ai.pasteTheTextOfThe")}
             className="mt-1 max-h-48 w-full"
           />
           <div className="mt-2 flex gap-2">
@@ -241,27 +229,21 @@ export function OfferCard({
               variant="primary"
               disabled={text.trim().length <= 40}
             >
-              {t("Résumer l'offre", "Summarise the offer")}
+              {t("ai.summariseTheOffer")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setStep("idle")}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
           </div>
         </form>
       ) : (
         <>
           <p className="text-ink-2">
-            {t(
-              "L'offre n'est pas encore lue. Une fois son résumé vérifié, l'assistant s'en servira.",
-              "The offer hasn't been read yet. Once you've checked its summary, the assistant will use it.",
-            )}
+            {t("ai.theOfferHasntBeenRead")}
           </p>
           {!canRead && application.offerUrl && (
             <p className="mt-1 text-ink-3">
-              {t(
-                `${providers[target.provider].label} ne sait pas ouvrir une adresse précise : collez le texte de l'offre.`,
-                `${providers[target.provider].label} can't open a given address: paste the text of the offer.`,
-              )}
+              {t("ai.cantOpenAGivenAddress", { label: providers[target.provider].label })}
             </p>
           )}
           <div className="mt-2 flex flex-wrap gap-2">
@@ -271,7 +253,7 @@ export function OfferCard({
                 variant="primary"
                 onClick={() => read({ url: application.offerUrl })}
               >
-                {t("Lire l'offre", "Read the offer")}
+                {t("ai.readTheOffer")}
               </Button>
             )}
             <Button
@@ -279,7 +261,7 @@ export function OfferCard({
               variant={canRead ? "ghost" : "primary"}
               onClick={() => setStep("paste")}
             >
-              {t("Coller son texte", "Paste its text")}
+              {t("ai.pasteItsText")}
             </Button>
           </div>
         </>

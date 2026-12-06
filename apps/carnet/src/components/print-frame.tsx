@@ -9,6 +9,7 @@ import { setMeta, useMeta } from "~/lib/meta";
 import { browserName, printsLikeChrome, printWhenReady } from "~/lib/print";
 import { Link } from "~/router";
 import { Icon } from "./icons";
+import { RichText } from "./rich-text";
 import { Button } from "./ui";
 
 function Guide({ fileName, report }: { fileName: string; report: boolean }) {
@@ -17,73 +18,52 @@ function Guide({ fileName, report }: { fileName: string; report: boolean }) {
   return (
     <div className="mx-auto mt-4 max-w-2xl rounded-lg border border-line bg-surface p-5 text-base shadow-sm">
       <h2 className="mb-2 font-semibold">
-        {t("Enregistrer en PDF", "Save as PDF")}
+        {t("printFrame.saveAsPdf")}
       </h2>
       <ol className="flex list-decimal flex-col gap-1 pl-5 text-ink-2">
         <li>
-          {t(
-            "Cliquez sur « Imprimer / PDF » (ou Ctrl+P, ⌘P sur Mac).",
-            'Click "Print / PDF" (or Ctrl+P, ⌘P on a Mac).',
-          )}
+          {t("printFrame.clickPrintPdfOrCtrl")}
         </li>
         {browser === "safari" ? (
           <li>
-            {t(
-              "Choisissez « PDF » puis « Enregistrer au format PDF », en bas à gauche.",
-              'Choose "PDF", then "Save as PDF", bottom left.',
-            )}
+            {t("printFrame.choosePdfThenSaveAs")}
           </li>
         ) : (
           <li>
-            {t(
-              "Destination : « Enregistrer au format PDF ».",
-              'Destination: "Save as PDF".',
-            )}
+            {t("printFrame.destinationSaveAsPdf")}
           </li>
         )}
         {browser === "firefox" ? (
           <li>
             {report
-              ? t(
-                  "Dans « Plus de paramètres » : orientation « Paysage », marges par défaut, et décochez « Imprimer les en-têtes et pieds de page ».",
-                  'Under "More settings": orientation "Landscape", default margins, and untick "Print headers and footers".',
-                )
-              : t(
-                  "Dans « Plus de paramètres » : marges « Aucune » et décochez « Imprimer les en-têtes et pieds de page ».",
-                  'Under "More settings": margins "None", and untick "Print headers and footers".',
-                )}
+              ? t("printFrame.underMoreSettingsOrientationLandscape")
+              : t("printFrame.underMoreSettingsMarginsNone")}
           </li>
         ) : browser === "safari" ? (
           <li>
             {report
-              ? t(
-                  "Dans « Afficher les détails », choisissez l'orientation paysage et décochez « Imprimer les en-têtes et pieds de page ».",
-                  'Under "Show details", pick landscape orientation and untick "Print headers and footers".',
-                )
-              : t(
-                  "Dans « Afficher les détails », décochez « Imprimer les en-têtes et pieds de page ».",
-                  'Under "Show details", untick "Print headers and footers".',
-                )}
+              ? t("printFrame.underShowDetailsPickLandscape")
+              : t("printFrame.underShowDetailsUntickPrint")}
           </li>
         ) : (
           <li>
             {report
-              ? t(
-                  "Gardez les réglages proposés (paysage, marges par défaut).",
-                  "Keep the suggested settings (landscape, default margins).",
-                )
-              : t(
-                  "Gardez les réglages proposés : marges par défaut, échelle 100 %.",
-                  "Keep the suggested settings: default margins, 100% scale.",
-                )}
+              ? t("printFrame.keepTheSuggestedSettingsLandscape")
+              : t("printFrame.keepTheSuggestedSettingsDefault")}
           </li>
         )}
         <li>
-          {t(
-            "Enregistrez : le nom du fichier est déjà prêt,",
-            "Save: the file name is ready,",
-          )}{" "}
-          <span className="font-medium break-all text-ink">{fileName}</span>.
+          <RichText
+            id="printFrame.saveStep"
+            params={{ fileName }}
+            tags={{
+              file: (children) => (
+                <span className="font-medium break-all text-ink">
+                  {children}
+                </span>
+              ),
+            }}
+          />
         </li>
       </ol>
       {!chrome && (
@@ -93,10 +73,7 @@ function Guide({ fileName, report }: { fileName: string; report: boolean }) {
             size="sm"
             className="mt-0.5 shrink-0 text-amber"
           />
-          {t(
-            "Ce navigateur peut imprimer un peu différemment (marges, en-têtes, liens). Pour un PDF exactement comme à l'écran, utilisez Chrome ou Edge sur un ordinateur.",
-            "This browser may print slightly differently (margins, headers, links). For a PDF exactly as on screen, use Chrome or Edge on a computer.",
-          )}
+          {t("printFrame.thisBrowserMayPrintSlightly")}
         </p>
       )}
     </div>
@@ -152,10 +129,10 @@ export function PrintFrame({
             aria-expanded={guide}
             onClick={() => setGuide((g) => !g)}
           >
-            {t("Aide", "Help")}
+            {t("common.help")}
           </Button>
           <Button variant="primary" icon="print" onClick={print}>
-            {t("Imprimer / PDF", "Print / PDF")}
+            {t("common.printPdf")}
           </Button>
         </div>
       </div>

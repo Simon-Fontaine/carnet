@@ -130,14 +130,11 @@ export function Notices() {
             busy={busy === "save-backup"}
             onClick={act("save-backup", downloadBackup)}
           >
-            {t("Télécharger une sauvegarde", "Download a backup")}
+            {t("common.downloadBackup")}
           </Button>
         }
       >
-        {t(
-          "Carnet n'a pas pu enregistrer vos dernières modifications dans ce navigateur (espace plein ou navigation privée ?). Téléchargez une sauvegarde pour ne rien perdre.",
-          "Carnet couldn't save your latest changes in this browser (storage full, or a private window?). Download a backup so you lose nothing.",
-        )}
+        {t("notices.carnetCouldntSaveYourLatest")}
       </Notice>,
     );
 
@@ -152,14 +149,11 @@ export function Notices() {
             variant="primary"
             onClick={() => update.postMessage("skip-waiting")}
           >
-            {t("Mettre à jour", "Update")}
+            {t("common.update")}
           </Button>
         }
       >
-        {t(
-          "Une nouvelle version de Carnet est prête.",
-          "A new version of Carnet is ready.",
-        )}
+        {t("notices.aNewVersionOfCarnet")}
       </Notice>,
     );
 
@@ -176,18 +170,14 @@ export function Notices() {
             busy={busy === "demo"}
             onClick={() => setConfirmDemo(true)}
           >
-            {t("Effacer la démo et commencer", "Clear the demo and start")}
+            {t("notices.clearTheDemoAndStart")}
           </Button>
         }
       >
-        {t(
-          "Vous explorez Carnet avec des données fictives.",
-          "You are exploring Carnet with fictional data.",
-        )}
+        {t("notices.youAreExploringCarnetWith")}
       </Notice>,
     );
 
-  const name = `« ${meta.syncName} »`;
   if (meta.syncState === "permission")
     notices.push(
       <Notice
@@ -201,19 +191,16 @@ export function Notices() {
             busy={busy === "sync"}
             onClick={act("sync", async () => {
               if (!(await reconnect()))
-                toast(t("Accès non autorisé.", "Access not allowed."), {
+                toast(t("notices.accessNotAllowed"), {
                   tone: "error",
                 });
             })}
           >
-            {t("Reconnecter", "Reconnect")}
+            {t("notices.reconnect")}
           </Button>
         }
       >
-        {t(
-          `Le navigateur demande votre accord pour continuer à sauvegarder vos données dans le dossier ${name}.`,
-          `The browser asks for your permission to keep backing up your data to the folder "${meta.syncName}".`,
-        )}
+        {t("notices.syncPermission", { name: meta.syncName })}
       </Notice>,
     );
 
@@ -231,12 +218,12 @@ export function Notices() {
               onClick={act("take", async () => {
                 const before = await takeFolderVersion();
                 undoToast(
-                  t("Données du dossier reprises.", "Folder's data restored."),
+                  t("notices.foldersDataRestored"),
                   () => void run(() => undoFolderRestore(before)),
                 );
               })}
             >
-              {t("Reprendre le dossier", "Use the folder's")}
+              {t("notices.useTheFolders")}
             </Button>
             <Button
               size="sm"
@@ -244,15 +231,12 @@ export function Notices() {
               busy={busy === "keep"}
               onClick={act("keep", keepBrowserVersion)}
             >
-              {t("Garder celles-ci", "Keep these")}
+              {t("notices.keepThese")}
             </Button>
           </>
         }
       >
-        {t(
-          `Le dossier ${name} a été modifié depuis un autre navigateur ou ordinateur. Quelles données garder ?`,
-          `The folder "${meta.syncName}" was changed from another browser or computer. Which data should be kept?`,
-        )}
+        {t("notices.syncConflict", { name: meta.syncName })}
       </Notice>,
     );
 
@@ -264,14 +248,14 @@ export function Notices() {
         tone="error"
         actions={
           <Button size="sm" onClick={() => navigate("/settings#backup")}>
-            {t("Réglages", "Settings")}
+            {t("nav.settings")}
           </Button>
         }
       >
-        {t(
-          `La sauvegarde dans le dossier ${name} a échoué : ${meta.syncError}`,
-          `Backing up to the folder "${meta.syncName}" failed: ${meta.syncError}`,
-        )}
+        {t("notices.syncError", {
+          name: meta.syncName,
+          error: meta.syncError,
+        })}
       </Notice>,
     );
 
@@ -311,7 +295,7 @@ export function Notices() {
                 });
               }}
             >
-              {t("Plus tard", "Later")}
+              {t("common.later")}
             </Button>
             <Button
               size="sm"
@@ -320,25 +304,16 @@ export function Notices() {
               busy={busy === "backup"}
               onClick={act("backup", downloadBackup)}
             >
-              {t("Télécharger une sauvegarde", "Download a backup")}
+              {t("common.downloadBackup")}
             </Button>
           </>
         }
       >
         {last
-          ? t(
-              `Dernière sauvegarde il y a ${since} jours.`,
-              `Last backup ${since} days ago.`,
-            )
-          : t(
-              "Vous n'avez encore fait aucune sauvegarde.",
-              "You haven't made a backup yet.",
-            )}{" "}
+          ? t("notices.lastBackupDaysAgo", { since })
+          : t("notices.youHaventMadeABackup")}{" "}
         <span className="text-ink-2">
-          {t(
-            "Vos données ne sont que dans ce navigateur : effacer ses données de navigation les supprime.",
-            "Your data is only in this browser: clearing its browsing data deletes it.",
-          )}
+          {t("notices.yourDataIsOnlyIn")}
         </span>
       </Notice>,
     );
@@ -350,12 +325,12 @@ export function Notices() {
       <Dialog
         open={confirmDemo}
         onClose={() => setConfirmDemo(false)}
-        title={t("Effacer les données fictives ?", "Clear the fictional data?")}
+        title={t("notices.clearTheFictionalData")}
         width="sm"
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmDemo(false)}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -367,16 +342,13 @@ export function Notices() {
                 navigate("/welcome");
               })}
             >
-              {t("Effacer et commencer", "Clear and start")}
+              {t("notices.clearAndStart")}
             </Button>
           </>
         }
       >
         <p className="text-ink-2">
-          {t(
-            "Les données fictives (et tout ce que vous y avez testé) seront effacées pour démarrer votre propre Carnet.",
-            "The fictional data (and anything you tried in it) will be cleared so you can start your own Carnet.",
-          )}
+          {t("notices.theFictionalDataAndAnything")}
         </p>
       </Dialog>
     </>
