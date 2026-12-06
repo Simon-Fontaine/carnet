@@ -84,22 +84,41 @@
         "on": true,
         "entries": [
           {
-            "id": "scrimflow"
+            "id": "carnet",
+            "bullets": ["local-first", "editor", "assistant"]
           },
           {
-            "id": "enterprise-network"
+            "id": "scrimflow",
+            "bullets": ["data-api", "auth", "gemini"]
+          },
+          {
+            "id": "enterprise-network",
+            "bullets": ["docker-deploy", "db-backups"]
           }
         ]
       },
       {
         "id": "education",
-        "on": true
+        "on": true,
+        "entries": [
+          {
+            "id": "ephec"
+          },
+          {
+            "id": "seneca"
+          }
+        ]
       },
       {
         "id": "skills",
         "on": true
       }
     ],
-    "text": {}
+    "text": {
+      "skills:development:items": {
+        "fr": "TypeScript, JavaScript, React, Next.js, Vue.js, Tailwind CSS, Node.js, Hono, Express, Zod, WebSockets, API REST, Python",
+        "en": "TypeScript, JavaScript, React, Next.js, Vue.js, Tailwind CSS, Node.js, Hono, Express, Zod, WebSockets, REST APIs, Python"
+      }
+    }
   }
 }

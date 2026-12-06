@@ -2,20 +2,23 @@
   "$schema": "https://carnet.simonfontaine.com/profile.schema.json",
   "format": "carnet-profile",
   "version": 1,
-  "updated": "2026-12-06T10:55:06Z",
+  "updated": "2026-12-06T11:21:22Z",
   "name": "Simon Fontaine",
   "headline": {
-    "fr": "Informaticien junior | Développement logiciel, données et systèmes",
-    "en": "Junior IT Specialist | Software Development, Data and Systems"
+    "fr": "Développeur logiciel junior | Web, données et systèmes",
+    "en": "Junior Software Developer | Full-Stack Web, Data and Systems"
   },
   "summary": {
-    "fr": "Diplômé de l'EPHEC en juin 2026, je cherche mon premier poste en informatique, de préférence en développement logiciel. J'ai surtout développé des applications web, et je m'intéresse aussi aux données, aux systèmes et aux réseaux.",
-    "en": "I graduated from EPHEC in June 2026 and I'm looking for my first IT job, preferably in software development. I have mostly built web applications, and I'm also interested in data, systems and networks."
+    "fr": "Diplômé de l'EPHEC en juin 2026, je cherche un premier poste en développement logiciel. J'ai surtout conçu des applications web full-stack en TypeScript, avec un fort intérêt pour la fiabilité, les données, les systèmes et le déploiement.",
+    "en": "Graduated from EPHEC in June 2026, looking for my first role in software development. I mainly build full-stack web applications in TypeScript, with a strong interest in reliability, data, systems and deployment."
   },
   "contact": {
     "email": "simon.fontaine@live.com",
     "location": {
-      "city": "Uccle",
+      "city": {
+        "fr": "Bruxelles",
+        "en": "Brussels"
+      },
       "country": {
         "fr": "Belgique",
         "en": "Belgium"
@@ -62,8 +65,8 @@
             }
           },
           "summary": {
-            "fr": "Participation au développement et à la maintenance de Customize, une plateforme web de planification chirurgicale, au sein d'une équipe travaillant principalement en anglais.",
-            "en": "Took part in the development and maintenance of Customize, a web platform for surgical planning, in a team that works mainly in English."
+            "fr": "Développement de Customize, une plateforme web de planification chirurgicale préopératoire (multi-dépôts avec Catalyst et modular-planning), dans une équipe de 8 personnes travaillant en anglais.",
+            "en": "Developed Customize, a preoperative surgical planning web platform (multi-repo setup with Catalyst and modular-planning), in an 8-person English-speaking team."
           },
           "tags": [
             "TypeScript",
@@ -78,29 +81,22 @@
             {
               "id": "tests",
               "text": {
-                "fr": "Création de tests automatisés pour vérifier le bon fonctionnement de l'application, notamment dans le navigateur, et intégration de leur exécution au processus de validation du code.",
-                "en": "Wrote automated tests to check that the application works properly, including in the browser, and added them to the code validation process."
+                "fr": "Mise en place de zéro des tests unitaires TypeScript (Vitest) et des tests navigateur (Playwright) sur Customize et Catalyst, intégrés aux pipelines GitLab CI/CD à chaque merge request.",
+                "en": "Built the TypeScript unit-testing setup from scratch with Vitest and Playwright browser mode across Customize and Catalyst, integrated into GitLab CI/CD pipelines on every merge request."
               }
             },
             {
               "id": "viewers",
               "text": {
-                "fr": "Réorganisation et adaptation des composants de visualisation 2D et 3D pour ajuster leurs commandes aux fonctionnalités disponibles.",
-                "en": "Reorganised and adapted the 2D and 3D viewing components so that their controls match the features available."
+                "fr": "Refonte des visualiseurs 2D (coupes) et 3D (os et implants) via un système déclaratif de capacités : commandes et infobulles dynamiques, réinitialisation unifiée, molette, zoom, déplacement et contraste en 2D.",
+                "en": "Refactored the 2D (scan slices) and 3D (bone and implant models) viewers around a declarative capability system with dynamic controls and tooltips, unified reset, and 2D wheel slice navigation, zoom, pan and contrast."
               }
             },
             {
               "id": "devenv",
               "text": {
-                "fr": "Adaptation de l'environnement de développement pour faciliter les tests de modules partagés en local, sans devoir publier de nouvelles versions.",
-                "en": "Adapted the development environment so that shared modules can be tested locally, without having to publish new versions."
-              }
-            },
-            {
-              "id": "bugfixes",
-              "text": {
-                "fr": "Correction de bugs, documentation des vérifications effectuées et prise en compte des retours de l'équipe lors des revues de code.",
-                "en": "Fixed bugs, documented the checks I carried out and took the team's feedback into account during code reviews."
+                "fr": "Suppression de la boucle publication/réinstallation sur le paquet partagé modular-planning via des volumes Docker et la résolution Vite sur les sources locales, offrant le rechargement à chaud (HMR) entre dépôts.",
+                "en": "Eliminated the publish-and-reinstall loop on the shared modular-planning package by mounting it via Docker volumes and pointing Vite to local source for live HMR across repos."
               }
             }
           ]
@@ -150,8 +146,8 @@
             "start": "2026"
           },
           "summary": {
-            "fr": "Application web libre pour mener sa recherche d'emploi, sans compte ni serveur : candidatures et démarches, CV et lettres A4 sur plusieurs pages, assistant IA facultatif et relevé prêt à remettre.",
-            "en": "An open-source, local-first web app for running a job search, with no account or server: applications and activities, multi-page A4 CVs and letters, an optional AI assistant and a printable job-search record."
+            "fr": "Application web libre et locale pour sa recherche d'emploi, sans compte ni serveur : suivi, éditeur A4, assistant IA et relevé.",
+            "en": "Open-source, local-first job-search web app with no account or server: tracking, multi-page A4 editor, AI assistant and report."
           },
           "tags": [
             "TypeScript",
@@ -160,35 +156,36 @@
             "Tailwind CSS",
             "IndexedDB",
             "Zod",
-            "PWA"
+            "PWA",
+            "Playwright"
           ],
           "highlights": [
             {
               "id": "local-first",
               "text": {
-                "fr": "100 % navigateur et hors ligne : stockage IndexedDB, sauvegardes ZIP, sauvegarde automatique vers un dossier et Service Worker sur mesure.",
-                "en": "Runs entirely in the browser and offline: IndexedDB storage, ZIP backups, automatic backup to a folder and a custom Service Worker."
+                "fr": "100 % navigateur et hors ligne : stockage IndexedDB, sauvegardes ZIP, sync dossier (File System Access) et Service Worker dédié.",
+                "en": "100% browser-based and offline: IndexedDB storage, ZIP backups, folder sync (File System Access) and custom Service Worker."
               }
             },
             {
               "id": "editor",
               "text": {
-                "fr": "Éditeur A4 en direct sur une ou plusieurs pages : édition sur la feuille, glisser-déposer, pagination automatique et PDF fidèle sans serveur.",
-                "en": "Live A4 editor over one or more pages: editing directly on the sheet, drag and drop, automatic pagination and faithful PDFs with no backend."
+                "fr": "Éditeur A4 multi-pages en direct : édition sur la feuille, glisser-déposer, pagination automatique et PDF fidèle sans serveur.",
+                "en": "Live multi-page A4 editor: direct editing on the sheet, drag and drop, automatic pagination and faithful PDFs with no backend."
               }
             },
             {
               "id": "assistant",
               "text": {
-                "fr": "Assistant IA facultatif, appelé directement depuis le navigateur (OpenRouter OAuth PKCE, Anthropic, OpenAI, Gemini ou copier-coller) : propositions validées une à une sur la page, bilan et brouillons de relances.",
-                "en": "Optional AI assistant called directly from the browser (OpenRouter OAuth PKCE, Anthropic, OpenAI, Gemini or copy and paste): edits accepted one by one on the page, search overview and follow-up drafts."
+                "fr": "Assistant IA navigateur (OpenRouter OAuth PKCE, Anthropic, OpenAI, Gemini ou copier-coller) : modifications validées une à une.",
+                "en": "Browser-direct AI assistant (OpenRouter OAuth PKCE, Anthropic, OpenAI, Gemini or copy and paste): edits accepted one by one."
               }
             },
             {
               "id": "shared-core",
               "text": {
-                "fr": "Socle commun avec mon portfolio : format de profil bilingue JSON versionné (Zod et JSON Schema), modèles A4 partagés, CSP stricte et tests end-to-end Playwright.",
-                "en": "Shared core with my portfolio: versioned bilingual JSON profile format (Zod and JSON Schema), shared A4 templates, strict CSP and Playwright end-to-end tests."
+                "fr": "Monorepo partagé avec mon portfolio : profil bilingue JSON versionné (Zod, JSON Schema), modèles A4, CSP stricte et E2E Playwright.",
+                "en": "Shared monorepo core with my portfolio: versioned bilingual JSON profile (Zod, JSON Schema), shared A4 templates, CSP and E2E tests."
               }
             }
           ]
@@ -205,17 +202,18 @@
             "start": "2026"
           },
           "summary": {
-            "fr": "Plateforme web où les équipes d'Overwatch 2 recrutent des joueurs, organisent des matchs d'entraînement et suivent leurs résultats.",
-            "en": "A web platform where Overwatch 2 teams recruit players, organise practice matches and track their results."
+            "fr": "Plateforme web full-stack pour équipes d'Overwatch 2 : recrutement, matchs d'entraînement, extraction OCR et classement.",
+            "en": "Full-stack web platform for Overwatch 2 teams: recruitment, practice match scheduling, automated stats OCR and rankings."
           },
           "tags": [
             "TypeScript",
-            "React/Next.js",
-            "Hono/Bun",
+            "React",
+            "Next.js",
+            "Hono",
+            "Bun",
             "PostgreSQL",
             "Drizzle",
             "Redis",
-            "Gemini",
             "Docker Compose",
             "Caddy"
           ],
@@ -223,29 +221,29 @@
             {
               "id": "data-api",
               "text": {
-                "fr": "Conception de la base de données, de l'API et de l'interface web, avec messagerie et notifications en temps réel.",
-                "en": "Designed the database, the API and the web interface, with real-time messaging and notifications."
+                "fr": "Monorepo Next.js, Hono, Bun, PostgreSQL et Drizzle avec messagerie et notifications WebSockets, tests unitaires et E2E Playwright.",
+                "en": "Full-stack monorepo (Next.js, Hono, Bun, PostgreSQL, Drizzle) with real-time WebSocket messaging, unit tests and Playwright E2E."
               }
             },
             {
               "id": "auth",
               "text": {
-                "fr": "Authentification développée de A à Z : hachage Argon2, vérification de l'e-mail, double authentification (TOTP, passkeys) et limitation des tentatives.",
-                "en": "Built the authentication from scratch: Argon2 password hashing, email verification, two-factor authentication (TOTP, passkeys) and rate limiting."
+                "fr": "Authentification conçue de zéro : Argon2, vérification d'e-mail, 2FA (TOTP, passkeys WebAuthn), sessions et rate limiting.",
+                "en": "Custom authentication from scratch: Argon2 hashing, email verification, 2FA (TOTP, WebAuthn passkeys), sessions and rate limiting."
               }
             },
             {
               "id": "gemini",
               "text": {
-                "fr": "Intégration de Gemini pour lire les résultats depuis des captures d'écran, en arrière-plan, avec vérification et correction par l'utilisateur.",
-                "en": "Integrated Gemini to read results from screenshots in the background, which the user then checks and corrects."
+                "fr": "Worker OCR asynchrone (API Gemini, stockage S3, limiteur de débit) extrayant les scores, validés et corrigés par les équipes.",
+                "en": "Background OCR worker (Gemini API, S3 storage, custom rate limiter) extracting match stats, reviewed and confirmed by teams."
               }
             },
             {
               "id": "deploy",
               "text": {
-                "fr": "Déploiement de tous les services (base de données, cache, stockage, API, application) avec Docker Compose derrière Caddy.",
-                "en": "Deployed all the services (database, cache, storage, API, application) with Docker Compose behind Caddy."
+                "fr": "Déploiement de 9 services conteneurisés (PostgreSQL, migrations, Redis, S3, API, worker, front-end) avec Docker Compose et Caddy.",
+                "en": "Containerised 9-service deployment (PostgreSQL, migrations, Redis, S3, API, worker, web app) with Docker Compose behind Caddy."
               }
             }
           ]
@@ -265,37 +263,40 @@
             "start": "2026"
           },
           "summary": {
-            "fr": "Réseau séparé en zones de sécurité, hébergeant une plateforme de cours de langues dont j'ai développé et déployé l'application.",
-            "en": "A network split into security zones, hosting a language-course platform whose application I developed and deployed."
+            "fr": "Réseau segmenté en zones de sécurité hébergeant une plateforme de cours de langues que j'ai développée et déployée.",
+            "en": "Network segmented into security zones hosting a language-course web platform whose application and deployment I built."
           },
           "tags": [
-            "Linux",
-            "Docker",
+            "TypeScript",
             "Next.js",
             "PostgreSQL",
-            "Gitea",
+            "Drizzle",
+            "Socket.IO",
+            "Docker",
+            "Gitea CI",
+            "Linux",
             "SSH"
           ],
           "highlights": [
             {
               "id": "web-app",
               "text": {
-                "fr": "Développement de la plateforme avec Next.js : cours et quiz, espaces étudiant, tuteur et administrateur, et messagerie en temps réel.",
-                "en": "Developed the platform with Next.js: courses and quizzes, student, tutor and admin areas, and real-time messaging."
+                "fr": "Plateforme Next.js complète (cours, quiz, espaces étudiant, tuteur et admin) avec messagerie temps réel via Socket.IO.",
+                "en": "Full Next.js platform (courses, quizzes, student, tutor and admin dashboards) with real-time Socket.IO messaging."
               }
             },
             {
               "id": "docker-deploy",
               "text": {
-                "fr": "Déploiement automatisé avec Gitea : image Docker construite en zone sécurisée, envoyée par SSH à la DMZ, puis vérification de l'application.",
-                "en": "Automated the deployment with Gitea: the Docker image is built in the secure zone, sent over SSH to the DMZ, then checked."
+                "fr": "Pipeline CI/CD Gitea : lint/types, build Docker en zone sécurisée, transfert SCP/SSH vers la DMZ et contrôle /api/health.",
+                "en": "Gitea CI/CD pipeline: lint and type checks, Docker build in the secure zone, SCP/SSH transfer to the DMZ and /api/health check."
               }
             },
             {
               "id": "db-backups",
               "text": {
-                "fr": "Sauvegardes automatiques de PostgreSQL toutes les 12 heures depuis la zone sécurisée, avec une semaine d'historique.",
-                "en": "Set up automatic PostgreSQL backups every 12 hours from the secure zone, keeping one week of history."
+                "fr": "Conteneur de sauvegardes automatiques PostgreSQL (pg_dump toutes les 12 h en zone sécurisée, rétention 7 jours).",
+                "en": "Automated PostgreSQL backup container (pg_dump every 12 hours from the secure zone, 7-day rolling retention)."
               }
             }
           ]
@@ -312,8 +313,8 @@
             "start": "2025"
           },
           "summary": {
-            "fr": "Réalisation en équipe d'une sonnette connectée avec écran, qui prévient les professeurs d'une visite et affiche leur disponibilité.",
-            "en": "Built as a team: a connected doorbell with a display that tells teachers someone is at the door and shows whether they are available."
+            "fr": "Réalisation en équipe d'une sonnette connectée avec écran affichant la disponibilité des professeurs et notifiant les visites en temps réel.",
+            "en": "Team project: a connected doorbell with a display showing teachers' availability and notifying them of visits in real time."
           },
           "tags": [
             "TypeScript",
@@ -321,21 +322,29 @@
             "Express",
             "PostgreSQL",
             "Prisma",
-            "MQTT"
+            "MQTTS",
+            "Docker"
           ],
           "highlights": [
             {
               "id": "server",
               "text": {
-                "fr": "Développement de la partie serveur, qui enregistre les données et échange des messages avec les sonnettes et les écrans.",
-                "en": "Developed the server side, which stores the data and exchanges messages with the doorbells and displays."
+                "fr": "Développement du back-end Express, Prisma et PostgreSQL ainsi que du broker Mosquitto sécurisé en TLS (MQTTS) sous Docker pour dialoguer avec les sonnettes et écrans.",
+                "en": "Built the Express, Prisma and PostgreSQL backend and Dockerised TLS-secured Mosquitto broker (MQTTS) communicating with the doorbells and displays."
               }
             },
             {
               "id": "reconnect",
               "text": {
-                "fr": "Gestion des coupures de connexion : le serveur se reconnecte seul et renvoie les messages qui n'ont pas été reçus.",
-                "en": "Handled connection drops: the server reconnects on its own and resends the messages that were not received."
+                "fr": "Résilience MQTT : reconnexion automatique, réabonnement aux topics en QoS 1 et réessais de publication avec backoff exponentiel.",
+                "en": "MQTT resilience: automatic reconnection, QoS 1 topic re-subscription and publish retries with exponential backoff."
+              }
+            },
+            {
+              "id": "integrations",
+              "text": {
+                "fr": "Synchronisation des disponibilités via l'API Google Calendar, notifications par webhooks Microsoft Teams et tâches planifiées de nettoyage.",
+                "en": "Teacher availability sync via the Google Calendar API, Microsoft Teams webhook notifications and scheduled cleanup jobs."
               }
             }
           ]
@@ -352,13 +361,16 @@
             "start": "2025-07"
           },
           "summary": {
-            "fr": "Application mobile pour suivre ses lectures et partager des livres, développée à Toronto. Elle permet de classer ses livres en trois listes : lus, en cours et à lire.",
-            "en": "A mobile app to keep track of your reading and share books, built in Toronto. You can sort your books into three lists: read, reading and to read."
+            "fr": "Application mobile de suivi de lecture et de partage de livres développée en 3 jours à Toronto : 4 listes (lus, en cours, à lire, envies), objectifs de lecture et carte interactive des boîtes à livres communautaires.",
+            "en": "A mobile app for reading tracking and community book sharing built in a 3-day sprint in Toronto: 4 lists (read, reading, to read, wishlist), reading goals and an interactive map of nearby book boxes."
           },
           "tags": [
             "React Native",
             "Expo",
-            "TypeScript"
+            "TypeScript",
+            "Supabase",
+            "TanStack Query",
+            "NativeWind"
           ]
         },
         {
@@ -369,15 +381,19 @@
             "en": "Personal project"
           },
           "repository": "https://github.com/Simon-Fontaine/surviecraft-v3",
+          "period": {
+            "start": "2023"
+          },
           "summary": {
-            "fr": "Bot Discord qui gère les demandes d'aide des membres, la modération et les événements d'une communauté.",
-            "en": "A Discord bot that handles members' requests for help, moderation and events for a community."
+            "fr": "Bot Discord exploité en production pour une communauté francophone de plusieurs milliers de membres : support par tickets avec archives HTML, modération tracée en base de données, giveaways et annonces.",
+            "en": "A Discord bot run in production for a French-speaking community of several thousand members: ticket support with HTML transcripts, database-logged moderation, giveaways and announcements."
           },
           "tags": [
             "JavaScript",
             "Node.js",
             "Discord.js",
-            "MongoDB/Mongoose"
+            "MongoDB",
+            "Mongoose"
           ]
         }
       ]
@@ -430,8 +446,8 @@
             "country": "Canada"
           },
           "summary": {
-            "fr": "Conception et développement de Bookworm, une application mobile permettant de suivre ses lectures et de partager des livres, avec React Native et Expo, au sein d'une équipe internationale.",
-            "en": "Designed and developed Bookworm, a mobile app to keep track of your reading and share books, with React Native and Expo, in an international team."
+            "fr": "Développement de Bookworm en équipe internationale : application mobile de suivi et partage de livres (React Native, Expo).",
+            "en": "Built Bookworm in an international team: mobile app for reading tracking and book sharing (React Native, Expo, Supabase)."
           }
         },
         {
@@ -490,16 +506,27 @@
           "items": [
             "TypeScript",
             "JavaScript",
-            "Python",
-            "Java",
-            "Spring Boot",
             "React",
             "Next.js",
             "Vue.js",
+            "Tailwind CSS",
             "Node.js",
+            "Hono",
+            "Express",
+            "Zod",
+            "WebSockets",
             {
               "fr": "API REST",
               "en": "REST APIs"
+            },
+            "Python",
+            {
+              "fr": "Java (notions)",
+              "en": "Java (basics)"
+            },
+            {
+              "fr": "Go (notions)",
+              "en": "Go (basics)"
             }
           ]
         },
@@ -512,13 +539,14 @@
           "items": [
             "SQL",
             "PostgreSQL",
+            "Drizzle",
+            "Prisma",
             "MariaDB",
             "Redis",
             {
               "fr": "modélisation de données",
               "en": "data modelling"
-            },
-            "Excel"
+            }
           ]
         },
         {
@@ -537,6 +565,7 @@
             },
             "DNS",
             "Nginx",
+            "Caddy",
             "SSH",
             "MQTT"
           ]
@@ -551,7 +580,9 @@
             "Docker",
             "Docker Compose",
             "Git",
+            "CI/CD",
             "GitLab CI",
+            "GitHub Actions",
             "Vitest",
             "Playwright"
           ]
