@@ -94,6 +94,7 @@
   "ai.empty.letterTitle": "Working on this letter",
   "ai.empty.profileTitle": "Your profile",
   "ai.empty.workspaceTitle": "How can I help?",
+  "ai.emptyReply": "The assistant didn't return a reply. Try sending your request again.",
   "ai.failed": "The AI failed: {error}",
   "ai.followUpLogged": "Follow-up logged",
   "ai.followUpLoggedShort": "Logged",
@@ -193,6 +194,7 @@
     "one": "{count} proposed profile update",
     "other": "{count} proposed profile updates"
   },
+  "ai.proposalFailed": "The assistant couldn't format its proposal cleanly. Try rephrasing your request.",
   "ai.proposalsReadyToReview": "Proposals ready to review.",
   "ai.proposedActionsCount": {
     "one": "{count} proposed action",
@@ -217,6 +219,7 @@
   "ai.refuse": "Refuse: {label}",
   "ai.refuse2": "Refuse",
   "ai.refused": "Refused",
+  "ai.refusedByModel": "The AI refused to answer this request.",
   "ai.refusesThisKeyCheckThat": "{label} refuses this key: check that it's complete and still active.",
   "ai.removeAPoint": "Remove a point",
   "ai.removeParagraph": "Remove paragraph {value}",

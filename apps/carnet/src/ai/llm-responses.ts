@@ -166,7 +166,7 @@ export async function responsesTurn(request: TurnRequest): Promise<TurnResult> {
   const calls: ToolCall[] = items
     .filter((item) => item.type === "function_call")
     .map((item) => ({
-      id: String(item.call_id),
+      id: String(item.call_id ?? item.id ?? ""),
       name: String(item.name),
       input: parseArguments(String(item.arguments ?? "")),
     }));
@@ -174,7 +174,8 @@ export async function responsesTurn(request: TurnRequest): Promise<TurnResult> {
     for (const item of items)
       if (item.type === "message" && Array.isArray(item.content))
         for (const part of item.content as Json[])
-          if (part.type === "output_text") text += String(part.text ?? "");
+          if (part.type === "output_text" || part.type === "text")
+            text += String(part.text ?? "");
 
   const usage = (final.usage ?? {}) as {
     input_tokens?: number;

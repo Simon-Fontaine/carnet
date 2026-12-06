@@ -261,6 +261,44 @@ function answerFor(body: Body | null): Answer {
       text: say("Réponse après nouvelle tentative.", "Reply after retry."),
     };
 
+  if (/simuler proposition invalide/i.test(said))
+    return {
+      text: "",
+      tool: {
+        name: "propose_profile_edits",
+        input: { edits: [{ op: "update_highlight", lang: "fr" }] },
+      },
+    };
+
+  if (/retire mailchimp|remove mailchimp/i.test(said)) {
+    if (!hasToolResultAfterLastUser(body, "get_profile")) {
+      return {
+        text: "",
+        tool: { name: "get_profile", input: {} },
+      };
+    }
+    return {
+      text: say(
+        "Voici les modifications proposées pour votre profil.",
+        "Here are the proposed updates to your profile.",
+      ),
+      tool: {
+        name: "propose_profile_edits",
+        input: {
+          edits: [
+            {
+              op: "set_entry_tags",
+              sectionId: "experience",
+              entryId: "corail",
+              tags: ["Canva", "InDesign", "Meta Business Suite"],
+              reason: "Retire Mailchimp des outils.",
+            },
+          ],
+        },
+      },
+    };
+  }
+
   // Two-step read tool -> Action Review Card test flow
   if (/détails de studio pastel|entretien studio pastel/i.test(said)) {
     const appId = findAppId(body, "Studio Pastel");

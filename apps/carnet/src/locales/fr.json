@@ -94,6 +94,7 @@
   "ai.empty.letterTitle": "Sur cette lettre",
   "ai.empty.profileTitle": "Votre profil",
   "ai.empty.workspaceTitle": "Comment puis-je vous aider ?",
+  "ai.emptyReply": "L'assistant n'a renvoyé aucune réponse. Réessayez ou reformulez votre demande.",
   "ai.failed": "L'IA a échoué : {error}",
   "ai.followUpLogged": "Relance enregistrée",
   "ai.followUpLoggedShort": "Relance notée",
@@ -193,6 +194,7 @@
     "one": "{count} mise à jour du profil proposée",
     "other": "{count} mises à jour du profil proposées"
   },
+  "ai.proposalFailed": "L'assistant n'a pas réussi à formuler sa proposition. Essayez de reformuler votre demande.",
   "ai.proposalsReadyToReview": "Propositions prêtes à vérifier.",
   "ai.proposedActionsCount": {
     "one": "{count} action proposée",
@@ -217,6 +219,7 @@
   "ai.refuse": "Refuser : {label}",
   "ai.refuse2": "Refuser",
   "ai.refused": "Refusée",
+  "ai.refusedByModel": "L'IA a refusé de répondre à cette demande.",
   "ai.refusesThisKeyCheckThat": "{label} refuse cette clé : vérifiez qu'elle est complète et toujours active.",
   "ai.removeAPoint": "Retirer un point",
   "ai.removeParagraph": "Retirer le paragraphe {value}",

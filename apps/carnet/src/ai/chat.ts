@@ -320,6 +320,29 @@ export async function runTurn(options: {
 
   let readRounds = 0;
   let retryRounds = 0;
+  let hasVisibleOutput = false;
+
+  // Appends a standalone failed marker (filtered out on future turns) so prior
+  // tool_use / tool_result pairs stay balanced for provider replay.
+  const failTurn = (message: string) => {
+    commit({
+      ...conversation,
+      items: [
+        ...conversation.items,
+        {
+          kind: "assistant",
+          id: newId(),
+          text: "",
+          calls: [],
+          provider: target.provider,
+          model: target.model,
+          stop: "end",
+          at: now(),
+          failed: message,
+        },
+      ],
+    });
+  };
 
   for (let round = 0; round < 8; round++) {
     let draft = "";
@@ -397,13 +420,26 @@ export async function runTurn(options: {
     };
     commit({ ...conversation, items: [...conversation.items, assistant] });
 
+    if (result.text.trim()) hasVisibleOutput = true;
+
     // Server-side pause (e.g. Anthropic web_fetch): continue seamlessly.
     if (result.stop === "pause" && !result.calls.length) {
-      if (readRounds++ >= 6) return;
+      if (readRounds++ >= 6) {
+        if (!hasVisibleOutput) failTurn(t("ai.emptyReply"));
+        return;
+      }
       options.onDraft({ text: "", activity: "reading" });
       continue;
     }
-    if (!result.calls.length) return;
+    if (!result.calls.length) {
+      if (!hasVisibleOutput)
+        failTurn(
+          result.stop === "refusal"
+            ? t("ai.refusedByModel")
+            : t("ai.emptyReply"),
+        );
+      return;
+    }
 
     const batches = { ...conversation.batches };
     const actionBatches = { ...(conversation.actionBatches ?? {}) };
@@ -449,6 +485,14 @@ export async function runTurn(options: {
       if (handled.actionBatch) actionBatches[call.id] = handled.actionBatch;
       if (handled.profileBatch) profileBatches[call.id] = handled.profileBatch;
       if (handled.docProposal) docProposals[call.id] = handled.docProposal;
+      if (
+        handled.batch ||
+        handled.actionBatch ||
+        handled.profileBatch ||
+        handled.docProposal ||
+        (call.name === "draft_message" && !handled.result.isError)
+      )
+        hasVisibleOutput = true;
       if (handled.retry) shouldRetry = true;
       return handled.result;
     });
@@ -470,14 +514,23 @@ export async function runTurn(options: {
       ],
     });
 
-    if (result.stop === "refusal") return;
+    if (result.stop === "refusal") {
+      if (!hasVisibleOutput) failTurn(t("ai.refusedByModel"));
+      return;
+    }
     if (allRead) {
-      if (readRounds++ >= 6) return;
+      if (readRounds++ >= 6) {
+        if (!hasVisibleOutput) failTurn(t("ai.emptyReply"));
+        return;
+      }
       continue;
     }
     if (shouldRetry && retryRounds++ < 2) continue;
+    if (!hasVisibleOutput)
+      failTurn(shouldRetry ? t("ai.proposalFailed") : t("ai.emptyReply"));
     return;
   }
+  if (!hasVisibleOutput) failTurn(t("ai.emptyReply"));
 }
 
 /** Cost of the turns since the person's last message, for the line under it. */

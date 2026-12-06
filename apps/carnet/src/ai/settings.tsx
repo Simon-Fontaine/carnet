@@ -129,7 +129,7 @@ function KeyForm({ id }: { id: ProviderId }) {
             aria-invalid={Boolean(error)}
             placeholder={
               id === "gemini"
-                ? "AIza…"
+                ? "AQ.… / AIza…"
                 : id === "anthropic"
                   ? "sk-ant-…"
                   : id === "openrouter"
