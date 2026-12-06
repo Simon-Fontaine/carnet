@@ -6,7 +6,7 @@
 import { useRef, useState, useTransition } from "react";
 import { DateField } from "~/components/date-field";
 import { Icon } from "~/components/icons";
-import { Dialog, toast, toastError } from "~/components/overlays";
+import { Dialog, toastError, undoToast } from "~/components/overlays";
 import {
   Button,
   ChannelSelect,
@@ -15,9 +15,10 @@ import {
   Select,
 } from "~/components/ui";
 import { t } from "~/i18n";
-import { markSent, uploadFile } from "~/lib/actions";
+import { markSent, restoreSent } from "~/lib/actions";
 import { addDays, describe, today } from "~/lib/dates";
-import { getStore, useStore } from "~/lib/store";
+import { putBlob } from "~/lib/files";
+import { useStore } from "~/lib/store";
 import type { Application } from "~/lib/types";
 import type { Attachment, DocCard, Templates } from "./application-view";
 
@@ -100,6 +101,7 @@ export function SendDialog({
     [newest("cv"), newest("letter")].filter((id): id is string => Boolean(id)),
   );
   const [pdfs, setPdfs] = useState<Record<string, File | null>>({});
+  const [templatePdf, setTemplatePdf] = useState<File | null>(null);
   const [template, setTemplate] = useState(
     hasCv ? "" : (cvTemplates[0]?.id ?? ""),
   );
@@ -117,30 +119,48 @@ export function SendDialog({
   const submit = () =>
     start(async () => {
       try {
-        markSent(application.id, {
+        // Validate & store any attached PDFs BEFORE freezing/mutating the store.
+        const documentPdfs: Record<
+          string,
+          { sha: string; size: number; mime: string }
+        > = {};
+        let added = 0;
+        for (const id of selected) {
+          const file = pdfs[id];
+          if (!file) continue;
+          if (file.size === 0)
+            throw new Error(t("Ce fichier est vide.", "This file is empty."));
+          const { sha, size } = await putBlob(file);
+          documentPdfs[id] = {
+            sha,
+            size,
+            mime: file.type || "application/pdf",
+          };
+          added++;
+        }
+        if (template && templatePdf) {
+          if (templatePdf.size === 0)
+            throw new Error(t("Ce fichier est vide.", "This file is empty."));
+          const { sha, size } = await putBlob(templatePdf);
+          documentPdfs.template = {
+            sha,
+            size,
+            mime: templatePdf.type || "application/pdf",
+          };
+          added++;
+        }
+        const snapshot = markSent(application.id, {
           date,
           channel,
           documentIds: selected,
           cvTemplateId: template || undefined,
+          documentPdfs,
           attachments: library.filter((a) => attachments.includes(a.sha)),
           remindOn: remind ? remindOn : "",
         });
-        let added = 0;
-        for (const id of selected) {
-          const file = pdfs[id];
-          const record = getStore().files.find(
-            (f) =>
-              f.documentId === id &&
-              f.applicationId === application.id &&
-              !f.sha,
-          );
-          if (!file || !record) continue;
-          await uploadFile({ file, fillId: record.id });
-          added++;
-        }
         onClose();
         const frozen = selected.length + (template ? 1 : 0);
-        toast(
+        undoToast(
           frozen === 0
             ? t("Candidature envoyée", "Application sent")
             : added
@@ -152,6 +172,7 @@ export function SendDialog({
                   `Candidature envoyée · ${frozen} document${frozen > 1 ? "s" : ""} figé${frozen > 1 ? "s" : ""}`,
                   `Application sent · ${frozen} document${frozen > 1 ? "s" : ""} frozen`,
                 ),
+          () => restoreSent(snapshot),
         );
       } catch (error) {
         toastError(error);
@@ -225,28 +246,39 @@ export function SendDialog({
               </div>
             ))}
             {!hasCv && (
-              <div className="flex flex-wrap items-center gap-3">
-                <Checkbox
-                  checked={Boolean(template)}
-                  onChange={(on) =>
-                    setTemplate(on ? (cvTemplates[0]?.id ?? "") : "")
-                  }
-                  label="CV"
-                  disabled={cvTemplates.length === 0}
-                />
+              <div className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Checkbox
+                    checked={Boolean(template)}
+                    onChange={(on) =>
+                      setTemplate(on ? (cvTemplates[0]?.id ?? "") : "")
+                    }
+                    label="CV"
+                    disabled={cvTemplates.length === 0}
+                  />
+                  {cvTemplates.length === 0 ? (
+                    <span className="text-sm text-ink-3">
+                      {t("Aucun modèle de CV encore créé", "No CV template yet")}
+                    </span>
+                  ) : (
+                    template && (
+                      <Select
+                        aria-label={t("Quel CV ?", "Which CV?")}
+                        value={template}
+                        onChange={(e) => setTemplate(e.target.value)}
+                        className="min-w-0 flex-1"
+                      >
+                        {cvTemplates.map((cv) => (
+                          <option key={cv.id} value={cv.id}>
+                            {cv.title} ({cv.lang.toUpperCase()})
+                          </option>
+                        ))}
+                      </Select>
+                    )
+                  )}
+                </div>
                 {template && (
-                  <Select
-                    aria-label={t("Quel CV ?", "Which CV?")}
-                    value={template}
-                    onChange={(e) => setTemplate(e.target.value)}
-                    className="min-w-0 flex-1"
-                  >
-                    {cvTemplates.map((cv) => (
-                      <option key={cv.id} value={cv.id}>
-                        {cv.title} ({cv.lang.toUpperCase()})
-                      </option>
-                    ))}
-                  </Select>
+                  <PdfPicker file={templatePdf} onChange={setTemplatePdf} />
                 )}
               </div>
             )}

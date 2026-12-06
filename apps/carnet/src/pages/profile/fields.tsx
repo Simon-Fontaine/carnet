@@ -129,6 +129,42 @@ const missingBox = "border-amber/50 bg-amber-soft/60";
 const sideLabel = (label: string, lang: Lang, missing: boolean) =>
   `${label} (${langName(lang)}${missing ? t(", à traduire", ", to translate") : ""})`;
 
+/** Keep typing local and flush to the store shortly after (or on blur/unmount). */
+function useDebounced<T>(value: T, onCommit: (next: T) => void, delay = 200) {
+  const [draft, setDraft] = useState(value);
+  const dirty = useRef(false);
+  const latest = useRef(draft);
+  const commitRef = useRef(onCommit);
+  commitRef.current = onCommit;
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    if (!dirty.current) {
+      setDraft(value);
+      latest.current = value;
+    }
+  }, [value]);
+
+  const flush = () => {
+    clearTimeout(timer.current);
+    if (!dirty.current) return;
+    dirty.current = false;
+    commitRef.current(latest.current);
+  };
+
+  useEffect(() => () => flush(), []);
+
+  const change = (next: T) => {
+    dirty.current = true;
+    latest.current = next;
+    setDraft(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, delay);
+  };
+
+  return { draft, change, flush };
+}
+
 /** A text in the profile's language(s). */
 export function TextField({
   label,
@@ -153,6 +189,7 @@ export function TextField({
 }) {
   const writing = useContext(WritingContext);
   const id = useId();
+  const { draft, change, flush } = useDebounced(value, onChange);
   const langs: Lang[] = writing === "both" ? ["fr", "en"] : [writing];
   const side = langs.length > 1;
   return (
@@ -163,23 +200,24 @@ export function TextField({
       <div className={cn("grid gap-2", side && "sm:grid-cols-2")}>
         {langs.map((lang) => {
           const other: Lang = lang === "fr" ? "en" : "fr";
-          const missing = side && lacking(value) === lang;
+          const missing = side && lacking(draft) === lang;
           const props = {
             id: `${id}-${lang}`,
             lang,
             spellCheck: true,
             maxLength,
             autoFocus: autoFocus && lang === langs[0],
-            value: own(value, lang),
+            value: own(draft, lang),
             // The other language's wording shows what to translate.
             placeholder:
-              (typeof value === "object" ? value[other] : undefined) ||
+              (typeof draft === "object" ? draft[other] : undefined) ||
               placeholder,
             "aria-label": side ? sideLabel(label, lang, missing) : undefined,
             "data-missing": missing || undefined,
             onChange: (
               e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-            ) => onChange(writeText(value, lang, e.target.value, writing)),
+            ) => change(writeText(draft, lang, e.target.value, writing)),
+            onBlur: flush,
           };
           const className = cn(side && "pr-8", missing && missingBox);
           return (
@@ -219,6 +257,7 @@ export function PlainField({
   autoComplete?: string;
 }) {
   const id = useId();
+  const { draft, change, flush } = useDebounced(value ?? "", onChange);
   return (
     <div>
       <FieldLabel htmlFor={id} hint={hint}>
@@ -227,11 +266,12 @@ export function PlainField({
       <input
         id={id}
         type={type}
-        value={value ?? ""}
+        value={draft}
         placeholder={placeholder}
         maxLength={maxLength}
         autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => change(e.target.value)}
+        onBlur={flush}
         className={lineBox}
       />
     </div>
@@ -572,6 +612,8 @@ export function BulletsField({
   onChange: (value: Highlight[] | undefined) => void;
 }) {
   const items = value ?? [];
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const set = (next: Highlight[]) => onChange(next.length ? next : undefined);
   return (
     <div>
@@ -616,11 +658,15 @@ export function BulletsField({
                 size="sm"
                 className="mt-0.5 pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100"
                 onClick={() => {
-                  const before = items;
+                  const index = items.findIndex((x) => x.id === h.id);
                   set(items.filter((x) => x.id !== h.id));
-                  undoToast(t("Point supprimé", "Point deleted"), () =>
-                    set(before),
-                  );
+                  undoToast(t("Point supprimé", "Point deleted"), () => {
+                    const current = itemsRef.current;
+                    if (current.some((x) => x.id === h.id)) return;
+                    const next = [...current];
+                    next.splice(Math.min(index, next.length), 0, h);
+                    set(next);
+                  });
                 }}
               />
             </div>

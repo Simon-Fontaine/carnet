@@ -9,6 +9,7 @@ import {
   InlineSelect,
   InlineTime,
 } from "~/components/inline-field";
+import { openNewApplicationWith } from "~/components/new-application";
 import { attempt, toast, undoToast } from "~/components/overlays";
 import {
   Badge,
@@ -35,6 +36,7 @@ import {
   type FileRecord,
 } from "~/lib/types";
 import { activityInfo } from "~/lib/vocab";
+import { useHash } from "~/router";
 
 function NewActivity({
   organisations,
@@ -285,7 +287,27 @@ function ActivityRow({
               </p>
             )}
           </div>
-          <div className="flex justify-end md:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              icon="plus"
+              onClick={() =>
+                openNewApplicationWith({
+                  company: activity.organisation,
+                  location: activity.place,
+                  description: [activity.title, activity.detail]
+                    .filter(Boolean)
+                    .join(" — "),
+                  kind: activity.kind === "contact" ? "spontaneous" : "offer",
+                })
+              }
+            >
+              {t(
+                "Créer une candidature depuis cette démarche",
+                "Create an application from this activity",
+              )}
+            </Button>
             <Button
               size="sm"
               variant="danger"
@@ -323,21 +345,15 @@ export function ActivitiesView({
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<ActivityFilter>("all");
+  const hash = useHash();
 
   // /activities#id opens that activity (links from Aujourd'hui).
   useEffect(() => {
-    const id = window.location.hash.slice(1);
-    if (id) {
-      setOpen(id);
-      setTimeout(
-        () =>
-          document
-            .getElementById(id)
-            ?.scrollIntoView({ block: "center", behavior: "smooth" }),
-        50,
-      );
+    if (hash) {
+      setFilter("all");
+      setOpen(hash);
     }
-  }, []);
+  }, [hash]);
 
   const now = today();
   const upcomingCount = useMemo(

@@ -13,7 +13,9 @@ import {
 import { uiLang } from "~/i18n";
 import { addDays, today } from "./dates";
 import { idb } from "./db";
+import { writePref } from "./prefs";
 import { emptyStore, newId, now, replaceStore } from "./store";
+import { stopSync } from "./sync";
 import type {
   Activity,
   ActivityKind,
@@ -843,7 +845,20 @@ export async function startDemo(lang: Lang = uiLang()) {
 
 /** Remove the demo and everything done with it; back to the welcome page. */
 export async function clearDemo() {
-  await replaceStore({ ...emptyStore(uiLang()), startedAt: "" });
+  await stopSync();
+  await replaceStore(
+    { ...emptyStore(uiLang()), startedAt: "" },
+    { sync: false },
+  );
   await idb.clear("chats");
   await idb.clear("files");
+  for (const key of [
+    "carnet-tour",
+    "carnet-profile-writing",
+    "carnet-assistant",
+    "carnet-editor-left",
+    "carnet-editor-assistant",
+  ])
+    writePref(key, null);
+  window.dispatchEvent(new CustomEvent("carnet:reset-tour"));
 }

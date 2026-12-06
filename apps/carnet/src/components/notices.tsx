@@ -4,11 +4,16 @@
  */
 import { type ReactNode, useEffect, useState } from "react";
 import { t } from "~/i18n";
-import { downloadBackup, undoIncoming } from "~/lib/backup";
+import { downloadBackup } from "~/lib/backup";
 import { addDays, daysBetween, today } from "~/lib/dates";
 import { setMeta, useMeta } from "~/lib/meta";
 import { useStore } from "~/lib/store";
-import { keepBrowserVersion, reconnect, takeFolderVersion } from "~/lib/sync";
+import {
+  keepBrowserVersion,
+  reconnect,
+  takeFolderVersion,
+  undoFolderRestore,
+} from "~/lib/sync";
 import { navigate } from "~/router";
 import { Icon, type IconName } from "./icons";
 import { Dialog, toast, toastError, undoToast } from "./overlays";
@@ -76,8 +81,13 @@ function useSaveError() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const failedNow = () => setFailed(true);
+    const savedNow = () => setFailed(false);
     window.addEventListener("carnet:save-error", failedNow);
-    return () => window.removeEventListener("carnet:save-error", failedNow);
+    window.addEventListener("carnet:save-ok", savedNow);
+    return () => {
+      window.removeEventListener("carnet:save-error", failedNow);
+      window.removeEventListener("carnet:save-ok", savedNow);
+    };
   }, []);
   return failed;
 }
@@ -222,7 +232,7 @@ export function Notices() {
                 const before = await takeFolderVersion();
                 undoToast(
                   t("Données du dossier reprises.", "Folder's data restored."),
-                  () => void run(() => undoIncoming(before)),
+                  () => void run(() => undoFolderRestore(before)),
                 );
               })}
             >

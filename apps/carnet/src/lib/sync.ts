@@ -21,6 +21,7 @@ import {
   ImportError,
   type Incoming,
   readFolder,
+  undoIncoming,
 } from "./backup";
 import { today } from "./dates";
 import { idb } from "./db";
@@ -333,7 +334,10 @@ export async function connectFolder(
     syncStamp: picked.stamp,
   });
   if (keep === "folder" && picked.existing)
-    return applyIncoming(picked.existing);
+    return applyIncoming(picked.existing, {
+      updatedAt: picked.stamp || undefined,
+      sync: false,
+    });
   await syncNow();
   return null;
 }
@@ -371,7 +375,10 @@ export async function reconnect(): Promise<boolean> {
 
 /** The folder changed elsewhere: take its version (returns the replaced state). */
 export async function takeFolderVersion(): Promise<Store> {
-  if (!folder) throw new Error("No sync folder.");
+  if (!folder)
+    throw new Error(
+      t("Aucun dossier de synchronisation.", "No sync folder."),
+    );
   if ((await permission(folder, true)) !== "granted")
     throw new Error(t("Accès refusé.", "Access denied."));
   const text = await readText(folder, "carnet.json");
@@ -383,8 +390,17 @@ export async function takeFolderVersion(): Promise<Store> {
       ),
     ]);
   const incoming = await readContent(folder, text);
-  setMeta({ syncStamp: stampOf(text), syncState: "on", syncError: "" });
-  return applyIncoming(incoming);
+  const stamp = stampOf(text);
+  setMeta({ syncStamp: stamp, syncState: "on", syncError: "" });
+  return applyIncoming(incoming, { updatedAt: stamp, sync: false });
+}
+
+/** Undo restoring from the folder without silently overwriting the folder. */
+export async function undoFolderRestore(before: Store) {
+  clearTimeout(timer);
+  timer = undefined;
+  setMeta({ syncState: "conflict" });
+  await undoIncoming(before, { sync: false });
 }
 
 /** The folder changed elsewhere: write this browser's version over it. */

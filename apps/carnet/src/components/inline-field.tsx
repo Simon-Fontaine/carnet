@@ -126,7 +126,7 @@ export function InlineField({
           }
           className={cn(
             box,
-            "border-transparent transition-colors hover:bg-hover",
+            "border-transparent transition-colors hover:bg-hover pointer-coarse:border-line/70 pointer-coarse:bg-sunken/40",
             multiline
               ? "min-h-8 py-1 break-words whitespace-pre-wrap"
               : "flex h-8 items-center",
@@ -170,7 +170,7 @@ export function InlineSelect<T extends string>({
           aria-label={label}
           value={value}
           onChange={(e) => attempt(() => onSave(e.target.value as T))}
-          className="h-8 w-full cursor-pointer appearance-none rounded-md border border-transparent bg-transparent pr-7 pl-2 text-ink transition-colors hover:bg-hover focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent-soft focus:outline-none"
+          className="h-8 w-full cursor-pointer appearance-none rounded-md border border-transparent bg-transparent pr-7 pl-2 text-ink transition-colors hover:bg-hover focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent-soft focus:outline-none pointer-coarse:border-line/70 pointer-coarse:bg-sunken/40"
         >
           {options.map((o) => (
             <option key={o.value} value={o.value}>
@@ -181,7 +181,7 @@ export function InlineSelect<T extends string>({
         <Icon
           name="chevronDown"
           size="sm"
-          className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-ink-3 opacity-0 transition-opacity group-hover/select:opacity-100"
+          className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-ink-3 opacity-0 transition-opacity group-hover/select:opacity-100 pointer-coarse:opacity-100"
         />
       </span>
     </div>

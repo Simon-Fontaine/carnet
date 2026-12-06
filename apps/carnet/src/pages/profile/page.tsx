@@ -30,12 +30,13 @@ import {
   IconButton,
   PageHeader,
   Segmented,
+  Select,
 } from "~/components/ui";
 import { t, uiLang } from "~/i18n";
-import { createCv, saveProfile } from "~/lib/actions";
+import { createCv, editProfile, saveProfile } from "~/lib/actions";
 import { downloadBlob } from "~/lib/files";
 import { readPref, writePref } from "~/lib/prefs";
-import { getStore, useStore } from "~/lib/store";
+import { useStore } from "~/lib/store";
 import { navigate } from "~/router";
 import {
   FieldLabel,
@@ -63,31 +64,15 @@ import {
   untranslated,
 } from "./sections";
 
-/** Problems that would stop the profile from being exported or restored. */
-function issuesOf(profile: Profile): string[] {
-  // The name may stay empty while the profile is being written.
-  const result = parseProfile(
-    { ...profile, name: profile.name || "?" },
-    uiLang(),
-  );
-  return result.ok ? [] : result.issues;
-}
-
 let warnedAt = 0;
 const update: Update = (change) => {
-  const next = structuredClone(getStore().profile);
-  change(next);
-  const issues = issuesOf(next);
-  if (issues.length) {
-    if (Date.now() - warnedAt > 4000) {
-      warnedAt = Date.now();
-      toast(`${t("Pas enregistré :", "Not saved:")} ${issues[0]}`, {
-        tone: "error",
-      });
-    }
-    return;
+  const res = editProfile(change);
+  if (!res.ok && Date.now() - warnedAt > 4000) {
+    warnedAt = Date.now();
+    toast(`${t("Pas enregistré :", "Not saved:")} ${res.issue}`, {
+      tone: "error",
+    });
   }
-  saveProfile(next);
 };
 
 const WRITING_KEY = "carnet-profile-writing";
@@ -265,7 +250,9 @@ function LinkRow({ link, index }: { link: Link; index: number }) {
     undoToast(t("Lien supprimé", "Link deleted"), () =>
       update((p) => {
         const links = p.contact.links ?? [];
-        links.splice(index, 0, link);
+        if (links.some((l) => l.url === link.url && l.label === link.label))
+          return;
+        links.splice(Math.min(index, links.length), 0, link);
         p.contact.links = links;
       }),
     );
@@ -546,6 +533,25 @@ export default function ProfilePage() {
             </>
           }
         />
+
+        <div className="mb-4 lg:hidden">
+          <Select
+            aria-label={t("Aller à une partie", "Jump to a section")}
+            value=""
+            onChange={(e) => {
+              if (e.target.value) jump(e.target.value);
+            }}
+          >
+            <option value="">
+              {t("Aller à une partie…", "Jump to a section…")}
+            </option>
+            {parts.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </div>
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[12rem_minmax(0,1fr)]">
           <nav

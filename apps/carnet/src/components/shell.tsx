@@ -395,19 +395,33 @@ function TabBar({
 }
 
 function MoreMenu({ items, close }: { items: NavItem[]; close: () => void }) {
+  const pathname = usePathname();
   return (
     <div className="flex flex-col">
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          onClick={close}
-          className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base hover:bg-hover"
-        >
-          <Icon name={item.icon} size="sm" className="text-ink-3" />
-          {item.label()}
-        </Link>
-      ))}
+      {items.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            onClick={close}
+            className={cn(
+              "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base transition-colors",
+              active
+                ? "bg-accent-soft font-medium text-accent"
+                : "hover:bg-hover",
+            )}
+          >
+            <Icon
+              name={item.icon}
+              size="sm"
+              className={active ? "text-accent" : "text-ink-3"}
+            />
+            {item.label()}
+          </Link>
+        );
+      })}
       <MenuSeparator />
       <DisplayItems close={close} />
     </div>

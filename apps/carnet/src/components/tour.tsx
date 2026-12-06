@@ -27,6 +27,7 @@ import { t } from "~/i18n";
 import { consent } from "~/lib/consent";
 import { readPref, writePref } from "~/lib/prefs";
 import { useStore } from "~/lib/store";
+import { usePathname } from "~/router";
 import { Button } from "./ui";
 
 const PREF = "carnet-tour";
@@ -117,6 +118,13 @@ export function startTour() {
   go(0);
 }
 
+if (typeof window !== "undefined") {
+  window.addEventListener("carnet:reset-tour", () => {
+    started = false;
+    go(null);
+  });
+}
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -124,15 +132,23 @@ const subscribe = (listener: () => void) => {
 
 export function Tour() {
   const store = useStore();
-  // After the analytics question: never two cards at once.
+  const pathname = usePathname();
+  // After the analytics question: never two cards at once. Wait for Today
+  // ("/") so finishing /welcome → /profile isn't interrupted mid-typing.
   const decided = useChoice(consent) !== null;
   const stop = useSyncExternalStore(subscribe, () => current);
   useEffect(() => {
-    if (started || !store.startedAt || !decided || readPref(PREF) === "done")
+    if (
+      started ||
+      pathname !== "/" ||
+      !store.startedAt ||
+      !decided ||
+      readPref(PREF) === "done"
+    )
       return;
     started = true;
     go(0);
-  }, [store.startedAt, decided]);
+  }, [pathname, store.startedAt, decided]);
   return stop === null ? null : <Card key={stop} index={stop} />;
 }
 

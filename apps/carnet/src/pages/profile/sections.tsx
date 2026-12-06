@@ -18,9 +18,10 @@ import {
   type SkillsSection,
 } from "@carnet/core/profile";
 import { tr } from "@carnet/core/text";
-import { type ReactNode, useContext, useId } from "react";
+import { type ReactNode, useContext, useId, useState } from "react";
 import { Icon } from "~/components/icons";
 import {
+  ConfirmDialog,
   MenuItem,
   MenuLabel,
   MenuSeparator,
@@ -29,7 +30,12 @@ import {
 } from "~/components/overlays";
 import { type HandleProps, SortableList } from "~/components/sortable";
 import { Button, IconButton } from "~/components/ui";
-import { type Pair, pick, t, uiLang } from "~/i18n";
+import { pick, t, uiLang } from "~/i18n";
+import {
+  presetOf,
+  type SectionPreset,
+  sectionPresets,
+} from "~/lib/section-presets";
 import {
   BulletsField,
   ItemsField,
@@ -129,108 +135,7 @@ export function untranslated(profile: Profile) {
   return { places, count };
 }
 
-interface Preset {
-  id: string;
-  kind: Section["kind"];
-  name: Pair;
-  add?: Pair;
-  /** What an entry's title and subtitle are, in this kind of section. */
-  labels?: { title: Pair; subtitle: Pair; note?: Pair };
-  repository?: boolean;
-  /** Skill groups: what the group's name and items are. */
-  group?: { name: Pair; items: Pair };
-}
-
-const presets: Preset[] = [
-  {
-    id: "experience",
-    kind: "entries",
-    name: { fr: "Expérience professionnelle", en: "Work Experience" },
-    add: { fr: "Ajouter une expérience", en: "Add an experience" },
-    labels: {
-      title: { fr: "Poste", en: "Job title" },
-      subtitle: { fr: "Employeur", en: "Employer" },
-    },
-  },
-  {
-    id: "education",
-    kind: "entries",
-    name: { fr: "Formation", en: "Education" },
-    add: { fr: "Ajouter une formation", en: "Add a course" },
-    labels: {
-      title: { fr: "Diplôme ou formation", en: "Degree or course" },
-      subtitle: { fr: "École ou organisme", en: "School or provider" },
-    },
-  },
-  {
-    id: "projects",
-    kind: "entries",
-    name: { fr: "Projets", en: "Projects" },
-    add: { fr: "Ajouter un projet", en: "Add a project" },
-    labels: {
-      title: { fr: "Nom du projet", en: "Project name" },
-      subtitle: {
-        fr: "Cadre (entreprise, cours…)",
-        en: "Setting (company, course…)",
-      },
-      note: { fr: "Contexte", en: "Context" },
-    },
-    repository: true,
-  },
-  {
-    id: "volunteering",
-    kind: "entries",
-    name: { fr: "Bénévolat", en: "Volunteering" },
-    add: { fr: "Ajouter un engagement", en: "Add a role" },
-    labels: {
-      title: { fr: "Rôle", en: "Role" },
-      subtitle: { fr: "Association", en: "Organisation" },
-    },
-  },
-  {
-    id: "certifications",
-    kind: "entries",
-    name: { fr: "Certifications", en: "Certifications" },
-    add: { fr: "Ajouter une certification", en: "Add a certification" },
-    labels: {
-      title: { fr: "Certification", en: "Certification" },
-      subtitle: { fr: "Délivrée par", en: "Issued by" },
-    },
-  },
-  {
-    id: "skills",
-    kind: "skills",
-    name: { fr: "Compétences", en: "Skills" },
-    group: {
-      name: { fr: "Nom du groupe", en: "Group name" },
-      items: { fr: "Éléments", en: "Items" },
-    },
-  },
-  {
-    id: "languages",
-    kind: "skills",
-    name: { fr: "Langues", en: "Languages" },
-    add: { fr: "Ajouter une langue", en: "Add a language" },
-    group: {
-      name: { fr: "Langue", en: "Language" },
-      items: { fr: "Niveau, certificat…", en: "Level, certificate…" },
-    },
-  },
-  {
-    id: "interests",
-    kind: "text",
-    name: { fr: "Centres d'intérêt", en: "Interests" },
-  },
-];
-
-const presetOf = (section: Section) =>
-  presets.find(
-    (p) =>
-      p.kind === section.kind &&
-      (section.id === p.id || section.id.startsWith(`${p.id}-`)),
-  );
-
-const genericLabels: NonNullable<Preset["labels"]> = {
+const genericLabels: NonNullable<SectionPreset["labels"]> = {
   title: { fr: "Intitulé", en: "Title" },
   subtitle: { fr: "Organisation", en: "Organisation" },
 };
@@ -717,11 +622,22 @@ export function SectionBlock({
   setRenaming: (on: boolean) => void;
 }) {
   const writing = useContext(WritingContext);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const shown = shownIn(writing);
   const { update, setOpen, setFresh } = state;
   const sid = section.id;
   const preset = presetOf(section);
   const title = shown(section.title);
+  const hasContent =
+    section.kind === "entries"
+      ? section.entries.length > 0
+      : section.kind === "skills"
+        ? section.groups.length > 0
+        : Boolean(
+            typeof section.text === "string"
+              ? section.text.trim()
+              : Object.values(section.text).some((v) => v?.trim()),
+          );
 
   const moveTo = (to: number) =>
     update((p) => {
@@ -840,7 +756,8 @@ export function SectionBlock({
                   danger
                   onSelect={() => {
                     close();
-                    remove();
+                    if (hasContent) setConfirmDelete(true);
+                    else remove();
                   }}
                 >
                   {t("Supprimer la section", "Delete the section")}
@@ -905,6 +822,18 @@ export function SectionBlock({
           />
         </div>
       )}
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={t("Supprimer cette section ?", "Delete this section?")}
+        message={t(
+          `La section « ${title || t("Section sans titre", "Untitled section")} » et son contenu seront retirés de votre profil.`,
+          `The section "${title || t("Section sans titre", "Untitled section")}" and its content will be removed from your profile.`,
+        )}
+        confirmLabel={t("Supprimer", "Delete")}
+        danger
+        onConfirm={remove}
+      />
     </section>
   );
 }
@@ -920,8 +849,8 @@ export function AddSection({
   onAdded: (id: string, rename: boolean) => void;
 }) {
   const taken = profile.sections.map((s) => s.id);
-  const available = presets.filter(
-    (p) => !profile.sections.some((s) => presetOf(s) === p),
+  const available = sectionPresets.filter(
+    (p) => !profile.sections.some((s) => presetOf(s)?.id === p.id),
   );
   const add = (kind: Section["kind"], title: ProfileText, base?: string) => {
     const id = base && !taken.includes(base) ? base : newId(taken);

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "~/components/icons";
 import {
   attempt,
+  ConfirmDialog,
   Dialog,
   MenuItem,
   MenuSeparator,
@@ -30,7 +31,7 @@ import { describe } from "~/lib/dates";
 import { openFile } from "~/lib/files";
 import { useStore } from "~/lib/store";
 import type { Doc, Lang } from "~/lib/types";
-import { navigate } from "~/router";
+import { navigate, useSearchParams } from "~/router";
 
 /** The editor's top bar: back, panels, name, language, history, actions, print. */
 export function EditorHeader({
@@ -65,8 +66,10 @@ export function EditorHeader({
   onAssistant: (open: boolean) => void;
 }) {
   const store = useStore();
+  const params = useSearchParams();
   const [title, setTitle] = useState(doc.title);
   const [linking, setLinking] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   // Renamed elsewhere, or trimmed: the field shows the name kept.
   useEffect(() => setTitle(doc.title), [doc.title]);
   const rename = () => {
@@ -77,9 +80,21 @@ export function EditorHeader({
   const application = store.applications.find(
     (a) => a.id === doc.applicationId,
   );
-  const back = application
-    ? { href: `/applications/${application.id}`, label: application.company }
-    : { href: "/documents", label: t("Documents", "Documents") };
+  const back =
+    params.get("from") === "documents"
+      ? { href: "/documents", label: t("Documents", "Documents") }
+      : application
+        ? { href: `/applications/${application.id}`, label: application.company }
+        : { href: "/documents", label: t("Documents", "Documents") };
+  const remove = () =>
+    attempt(() => {
+      const removed = deleteDoc(doc.id);
+      navigate(back.href);
+      undoToast(
+        t(`« ${doc.title} » supprimé`, `"${doc.title}" deleted`),
+        () => restoreDoc(removed),
+      );
+    });
   // A sent document stays with its application.
   const applications = store.applications
     .filter((a) => !doc.sentAt || a.id === doc.applicationId)
@@ -143,11 +158,11 @@ export function EditorHeader({
             ]}
             className={cn(
               readOnly || reviewing ? "pointer-events-none opacity-60" : "",
-              "max-md:hidden",
+              "max-sm:hidden",
             )}
           />
           {!readOnly && (
-            <div className="flex items-center max-md:hidden">
+            <div className="flex items-center max-sm:hidden">
               <IconButton
                 icon="undo"
                 label={t("Annuler (Ctrl+Z)", "Undo (Ctrl+Z)")}
@@ -211,17 +226,8 @@ export function EditorHeader({
                   danger
                   onSelect={() => {
                     close();
-                    attempt(() => {
-                      const removed = deleteDoc(doc.id);
-                      navigate(back.href);
-                      undoToast(
-                        t(
-                          `« ${doc.title} » supprimé`,
-                          `"${doc.title}" deleted`,
-                        ),
-                        () => restoreDoc(removed),
-                      );
-                    });
+                    if (doc.sentAt) setConfirmDelete(true);
+                    else remove();
                   }}
                 >
                   {t("Supprimer", "Delete")}
@@ -253,6 +259,7 @@ export function EditorHeader({
       </header>
 
       <LinkDialog
+        key={linking ? "open" : "closed"}
         open={linking}
         onClose={() => setLinking(false)}
         current={doc.applicationId}
@@ -273,6 +280,18 @@ export function EditorHeader({
               : t("Document détaché", "Document unlinked"),
           );
         }}
+      />
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={t("Supprimer ce document envoyé ?", "Delete this sent document?")}
+        message={t(
+          `« ${doc.title} » a été figé lors de l'envoi. Le supprimer retire aussi son PDF lié.`,
+          `"${doc.title}" was frozen when sent. Deleting it also removes its linked PDF record.`,
+        )}
+        confirmLabel={t("Supprimer", "Delete")}
+        danger
+        onConfirm={remove}
       />
     </>
   );

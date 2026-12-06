@@ -92,6 +92,7 @@ export function lastEvent(
 }
 
 export interface Upcoming {
+  id: string;
   date: string;
   time: string;
   place: string;
@@ -128,6 +129,7 @@ export function attention(store: Store, ref = today()) {
     for (const event of application.events)
       if (eventInfo[event.kind].scheduled && startOf(event.date) >= ref)
         upcoming.push({
+          id: `e:${application.id}:${event.id}`,
           date: event.date,
           time: event.time,
           place: event.place,
@@ -138,6 +140,7 @@ export function attention(store: Store, ref = today()) {
   for (const activity of store.activities)
     if (activity.date && startOf(activity.date) >= ref)
       upcoming.push({
+        id: `a:${activity.id}`,
         date: activity.date,
         time: activity.time,
         place: activity.place,

@@ -14,10 +14,11 @@ import {
 import type { Entry, Profile } from "@carnet/core/profile";
 import { tr } from "@carnet/core/text";
 import { Icon } from "~/components/icons";
-import { Floating, toast } from "~/components/overlays";
+import { Floating, toast, undoToast } from "~/components/overlays";
 import { Button, IconButton } from "~/components/ui";
 import { t } from "~/i18n";
-import { editProfile } from "~/lib/actions";
+import { editProfile, saveProfile } from "~/lib/actions";
+import { getStore } from "~/lib/store";
 import type { CvDoc, Lang } from "~/lib/types";
 import {
   PeriodFields,
@@ -87,6 +88,7 @@ export function EntryDetailsPopover({
   });
 
   const patchEntry = (recipe: (e: Entry) => void) => {
+    const before = structuredClone(getStore().profile);
     const res = editProfile((p) => {
       const s = p.sections.find((x) => x.id === sectionId);
       const target =
@@ -99,6 +101,11 @@ export function EntryDetailsPopover({
       toast(`${t("Pas enregistré :", "Not saved:")} ${res.issue}`, {
         tone: "error",
       });
+    else
+      undoToast(
+        t("Profil mis à jour (tous vos brouillons)", "Profile updated (all drafts)"),
+        () => saveProfile(before),
+      );
   };
 
   return (
@@ -221,8 +228,16 @@ export function EntryDetailsPopover({
             )}
 
             <div className="flex flex-col gap-3 border-t border-line pt-3">
-              <div className="text-xs font-medium text-ink-3 uppercase">
-                {t("Modifier dans le profil", "Edit in profile")}
+              <div>
+                <div className="text-xs font-medium text-ink-3 uppercase">
+                  {t("Modifier dans le profil", "Edit in profile")}
+                </div>
+                <p className="mt-0.5 text-xs text-ink-3">
+                  {t(
+                    "Ces champs mettent à jour votre profil et tous vos brouillons de CV.",
+                    "These fields update your profile and all draft CVs.",
+                  )}
+                </p>
               </div>
               <PeriodFields
                 value={entry.period}

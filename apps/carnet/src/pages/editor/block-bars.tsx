@@ -153,7 +153,6 @@ export function blockBars({
   lang,
   updateCv,
   updateLetter,
-  undo,
   details,
   setDetails,
   onAdd,
@@ -164,8 +163,6 @@ export function blockBars({
   lang: Lang;
   updateCv: (change: (d: CvDoc) => CvDoc) => void;
   updateLetter: (change: (d: LetterDoc) => LetterDoc) => void;
-  /** Offered after hiding something. */
-  undo: () => void;
   /** The entry whose details are open. */
   details: Details | null;
   setDetails: (details: Details | null) => void;
@@ -235,7 +232,8 @@ export function blockBars({
                     "Section masquée sur ce CV (toujours dans votre profil)",
                     "Section hidden on this CV (still in your profile)",
                   ),
-                  undo,
+                  () =>
+                    updateCv((d) => cvEdit.setSection(d, profile, sid, true)),
                 );
               },
             },
@@ -306,7 +304,10 @@ export function blockBars({
                     "Élément masqué sur ce CV (toujours dans votre profil)",
                     "Entry hidden on this CV (still in your profile)",
                   ),
-                  undo,
+                  () =>
+                    updateCv((d) =>
+                      cvEdit.setEntry(d, profile, sid, entryId, true),
+                    ),
                 );
               },
             },
@@ -344,7 +345,10 @@ export function blockBars({
                 );
                 undoToast(
                   t("Groupe masqué sur ce CV", "Group hidden on this CV"),
-                  undo,
+                  () =>
+                    updateCv((d) =>
+                      cvEdit.setEntry(d, profile, sid, groupId, true),
+                    ),
                 );
               },
             },

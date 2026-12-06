@@ -28,7 +28,7 @@ import {
 } from "~/lib/report";
 import { useStore } from "~/lib/store";
 import { xlsx } from "~/lib/xlsx";
-import { Link, useSearchParams } from "~/router";
+import { Link, useHash, useSearchParams } from "~/router";
 import { readPeriod } from "./period";
 import { PeriodPicker } from "./period-picker";
 
@@ -172,13 +172,14 @@ export default function ReportPage() {
   const save = (field: keyof typeof settings) => (value: string) =>
     updateReportSettings({ [field]: value });
 
+  const hash = useHash();
   // /report#header (from "Avant d'imprimer") opens on the header.
   useEffect(() => {
-    if (location.hash === "#header")
+    if (hash === "header")
       document
         .getElementById("header")
         ?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, []);
+  }, [hash]);
 
   return (
     <Page>

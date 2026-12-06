@@ -17,15 +17,33 @@ import {
   Textarea,
 } from "./ui";
 
+export interface NewApplicationPrefill {
+  company?: string;
+  position?: string;
+  location?: string;
+  contact?: string;
+  description?: string;
+  kind?: ApplicationKind;
+}
+
 // One dialog, in the shell, that any page can open.
 let opened = false;
+let pendingPrefill: NewApplicationPrefill | null = null;
 const listeners = new Set<() => void>();
 function setOpened(next: boolean) {
   opened = next;
   for (const listener of listeners) listener();
 }
 
-export const openNewApplication = () => setOpened(true);
+export const openNewApplication = () => {
+  pendingPrefill = null;
+  setOpened(true);
+};
+
+export const openNewApplicationWith = (prefill: NewApplicationPrefill) => {
+  pendingPrefill = prefill;
+  setOpened(true);
+};
 
 /** Four fields to start; the rest can wait. */
 export function NewApplicationDialog({ companies }: { companies: string[] }) {
@@ -67,7 +85,19 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
   };
 
   useEffect(() => {
-    if (open) setLang(uiLang());
+    if (!open) return;
+    setLang(uiLang());
+    const p = pendingPrefill;
+    if (p) {
+      pendingPrefill = null;
+      if (p.company) setCompany(p.company);
+      if (p.position) setPosition(p.position);
+      if (p.kind) setKind(p.kind);
+      if (p.location) setLocation(p.location);
+      if (p.contact) setContact(p.contact);
+      if (p.description) setDescription(p.description);
+      if (p.location || p.contact || p.description) setMore(true);
+    }
   }, [open]);
 
   const close = () => {
@@ -77,6 +107,7 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
 
   const submit = () =>
     attempt(() => {
+      const applied = sent ? appliedOn.trim() || today() : "";
       const id = createApplication({
         company,
         position,
@@ -87,11 +118,11 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
         channel,
         lang,
         description,
-        appliedOn: sent ? appliedOn : "",
+        appliedOn: applied,
       });
       close();
       toast(
-        sent
+        applied
           ? t("Candidature enregistrée", "Application saved")
           : t(
               "Candidature créée, en préparation",

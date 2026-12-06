@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon } from "~/components/icons";
 import {
   attempt,
+  ConfirmDialog,
   Dialog,
   MenuItem,
   MenuSeparator,
@@ -87,6 +88,15 @@ function TemplateCard({
   kindLabel: string;
 }) {
   const [renaming, setRenaming] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const remove = () =>
+    attempt(() => {
+      const removed = deleteDoc(doc.id);
+      undoToast(
+        t(`« ${removed.doc.title} » supprimé`, `"${removed.doc.title}" deleted`),
+        () => restoreDoc(removed),
+      );
+    });
   return (
     <div className="group relative flex min-w-0 flex-col gap-2.5">
       <Link
@@ -154,7 +164,7 @@ function TemplateCard({
                 icon="print"
                 onSelect={() => {
                   close();
-                  navigate(`/print/${doc.id}`);
+                  navigate(`/print/${doc.id}?from=documents`);
                 }}
               >
                 {t("Imprimer / PDF", "Print / PDF")}
@@ -165,16 +175,8 @@ function TemplateCard({
                 danger
                 onSelect={() => {
                   close();
-                  attempt(() => {
-                    const removed = deleteDoc(doc.id);
-                    undoToast(
-                      t(
-                        `« ${removed.title} » supprimé`,
-                        `"${removed.title}" deleted`,
-                      ),
-                      () => restoreDoc(removed),
-                    );
-                  });
+                  if (doc.sentAt) setConfirmDelete(true);
+                  else remove();
                 }}
               >
                 {t("Supprimer", "Delete")}
@@ -188,6 +190,18 @@ function TemplateCard({
         doc={doc}
         open={renaming}
         onClose={() => setRenaming(false)}
+      />
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={t("Supprimer ce document envoyé ?", "Delete this sent document?")}
+        message={t(
+          `« ${doc.title} » a été figé lors de l'envoi. Le supprimer retire aussi son PDF lié.`,
+          `"${doc.title}" was frozen when sent. Deleting it also removes its linked PDF record.`,
+        )}
+        confirmLabel={t("Supprimer", "Delete")}
+        danger
+        onConfirm={remove}
       />
     </div>
   );
@@ -235,9 +249,15 @@ export default function DocumentsPage() {
         actions={
           <DocumentsActions
             // Before the first CV, the empty list below offers to create it.
-            newCv={templates.length > 0}
-            cvTemplates={templates
+            newCv={store.documents.some((d) => d.kind === "cv")}
+            cvTemplates={store.documents
               .filter((d) => d.kind === "cv")
+              .sort(
+                (a, b) =>
+                  Number(Boolean(a.applicationId)) -
+                    Number(Boolean(b.applicationId)) ||
+                  b.updatedAt.localeCompare(a.updatedAt),
+              )
               .map((d) => ({ id: d.id, title: d.title }))}
             letters={store.documents
               .filter((d) => d.kind === "letter")
@@ -327,7 +347,7 @@ export default function DocumentsPage() {
                   {docs.map((doc) => (
                     <Link
                       key={doc.id}
-                      href={`/editor/${doc.id}`}
+                      href={`/editor/${doc.id}?from=documents`}
                       className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm transition-colors hover:border-line-strong hover:bg-bg"
                     >
                       <Icon
@@ -349,8 +369,22 @@ export default function DocumentsPage() {
                         `sent on ${compact(application.appliedOn)}`,
                       )
                     : t(
-                        `modifiée ${relative((docs[0]?.updatedAt ?? application.updatedAt).slice(0, 10))}`,
-                        `edited ${relative((docs[0]?.updatedAt ?? application.updatedAt).slice(0, 10))}`,
+                        `modifiée ${relative(
+                          (
+                            docs
+                              .map((d) => d.updatedAt)
+                              .sort()
+                              .at(-1) ?? application.updatedAt
+                          ).slice(0, 10),
+                        )}`,
+                        `edited ${relative(
+                          (
+                            docs
+                              .map((d) => d.updatedAt)
+                              .sort()
+                              .at(-1) ?? application.updatedAt
+                          ).slice(0, 10),
+                        )}`,
                       )}
                 </div>
               </li>

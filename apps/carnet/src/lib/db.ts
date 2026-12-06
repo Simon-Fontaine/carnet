@@ -7,10 +7,37 @@
  *   secrets  provider → API key (never exported, never synced)
  *   meta     small facts: sync folder handle, last backup…
  */
+import { t } from "~/i18n";
+
 /** The key of the conversation beside every page: no document id has an "@". */
 export const OVERVIEW = "@carnet";
 
 export type StoreName = "data" | "files" | "chats" | "secrets" | "meta";
+
+const channel =
+  typeof BroadcastChannel === "undefined"
+    ? null
+    : new BroadcastChannel("carnet");
+
+export type ChannelMessage =
+  | { type: "changed"; at: string }
+  | { type: "meta" }
+  | { type: "chats"; id: string }
+  | { type: "erased" };
+
+export function broadcast(message: ChannelMessage) {
+  channel?.postMessage(message);
+}
+
+export function onBroadcast(listener: (message: ChannelMessage) => void) {
+  if (!channel) return () => {};
+  const handler = (event: MessageEvent) => {
+    if (event.data && typeof event.data.type === "string")
+      listener(event.data as ChannelMessage);
+  };
+  channel.addEventListener("message", handler);
+  return () => channel.removeEventListener("message", handler);
+}
 
 const NAME = "carnet";
 const VERSION = 1;
@@ -37,8 +64,17 @@ function open(): Promise<IDBDatabase> {
       opening = null;
       reject(request.error);
     };
-    request.onblocked = () =>
-      reject(new Error("Carnet is open in an older tab: close it."));
+    request.onblocked = () => {
+      opening = null;
+      reject(
+        new Error(
+          t(
+            "Carnet est ouvert dans un onglet plus ancien : fermez-le.",
+            "Carnet is open in an older tab: close it.",
+          ),
+        ),
+      );
+    };
   });
   return opening;
 }
@@ -55,7 +91,16 @@ function run<T>(
         const request = action(tx.objectStore(store));
         tx.oncomplete = () => resolve(request.result);
         tx.onerror = () => reject(tx.error ?? request.error);
-        tx.onabort = () => reject(tx.error ?? new Error("Transaction aborted"));
+        tx.onabort = () =>
+          reject(
+            tx.error ??
+              new Error(
+                t(
+                  "L'enregistrement a été interrompu.",
+                  "The save was interrupted.",
+                ),
+              ),
+          );
       }),
   );
 }

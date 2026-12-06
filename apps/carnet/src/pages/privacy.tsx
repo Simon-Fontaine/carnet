@@ -5,6 +5,7 @@ import { PublicFrame } from "~/components/public-frame";
 import { ButtonLink } from "~/components/ui";
 import { t, useUiLang } from "~/i18n";
 import { useStore } from "~/lib/store";
+import { useHash } from "~/router";
 
 const UPDATED = { fr: "6 décembre 2026", en: "6 December 2026" };
 const SOURCE = "https://github.com/Simon-Fontaine/carnet";
@@ -246,11 +247,11 @@ export default function Privacy() {
   const lang = useUiLang();
   const store = useStore();
   const started = Boolean(store.startedAt);
+  const hash = useHash();
   // /privacy#analytics: this page loads after the app, so it scrolls itself.
   useEffect(() => {
-    const id = location.hash.slice(1);
-    if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
-  }, []);
+    if (hash) document.getElementById(hash)?.scrollIntoView({ block: "start" });
+  }, [hash]);
   return (
     <PublicFrame
       action={

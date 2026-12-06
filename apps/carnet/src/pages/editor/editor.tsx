@@ -68,12 +68,16 @@ function usePanel(key: string, readOnly: boolean) {
 
 export function Editor({ initial }: { initial: Doc }) {
   const store = useStore();
-  const readOnly = Boolean(initial.sentAt);
+  const storedDoc = store.documents.find((d) => d.id === initial.id);
+  const readOnly = Boolean(storedDoc?.sentAt ?? initial.sentAt);
   // On a phone the page is a preview: read and print, edit on a wider screen.
   const phone = usePhone();
+  // Lock Ctrl+Z while proposals are under review (wired via ref below).
+  const reviewingRef = useRef(false);
   const { doc, update, undo, redo, canUndo, canRedo, save } = useDocument(
     initial,
     readOnly,
+    reviewingRef,
   );
   const source = { profile: store.profile, settings: store.settings };
   const profile = doc.frozen?.profile ?? store.profile;
@@ -141,6 +145,7 @@ export function Editor({ initial }: { initial: Doc }) {
     announce.current = pagination.pages;
     update(() => next);
   });
+  reviewingRef.current = reviewing;
   const view =
     shown.kind === "cv" ? cvView(shown, store) : letterView(shown, store);
   const version = JSON.stringify(view);
@@ -343,7 +348,6 @@ export function Editor({ initial }: { initial: Doc }) {
             lang,
             updateCv,
             updateLetter,
-            undo,
             details: entryDetails,
             setDetails: setEntryDetails,
             onAdd: (sectionId) => setAdding({ open: true, sectionId }),
@@ -487,7 +491,7 @@ export function Editor({ initial }: { initial: Doc }) {
 
       <div className="relative flex min-h-0 flex-1">
         {leftOpen && !readOnly && !phone && (
-          <aside className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-lg:fixed max-lg:inset-y-14 max-lg:left-0 max-lg:z-30 max-lg:w-[min(22rem,100vw)] max-lg:shadow-xl">
+          <aside className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-lg:fixed max-lg:top-14 max-lg:bottom-0 max-lg:left-0 max-lg:z-30 max-lg:w-[min(22rem,100vw)] max-lg:shadow-xl">
             {doc.kind === "cv" ? (
               <ContentDrawer
                 doc={doc}
@@ -572,7 +576,7 @@ export function Editor({ initial }: { initial: Doc }) {
         </Canvas>
 
         {assistantOpen && !readOnly && !phone && (
-          <aside className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:fixed max-lg:inset-y-14 max-lg:right-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-xl">
+          <aside className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:fixed max-lg:top-14 max-lg:right-0 max-lg:bottom-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-xl">
             <Suspense
               fallback={
                 <div className="flex flex-1 items-center justify-center text-ink-3">

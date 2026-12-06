@@ -10,7 +10,7 @@
 
 import { frenchSpacing, type Lang } from "@carnet/core/text";
 import { useSyncExternalStore } from "react";
-import { writePref } from "./lib/prefs";
+import { onPrefChange, writePref } from "./lib/prefs";
 
 export type { Lang };
 
@@ -36,6 +36,14 @@ export function setUiLang(next: Lang) {
   document.documentElement.lang = next;
   for (const listener of listeners) listener();
 }
+
+onPrefChange("carnet-lang", (value) => {
+  const next: Lang = value === "en" ? "en" : "fr";
+  if (next === current) return;
+  current = next;
+  document.documentElement.lang = next;
+  for (const listener of listeners) listener();
+});
 
 export function useUiLang(): Lang {
   return useSyncExternalStore(

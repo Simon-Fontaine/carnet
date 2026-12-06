@@ -13,9 +13,10 @@ import {
 } from "@carnet/core/cv";
 import type { RefObject } from "react";
 import { Icon } from "~/components/icons";
-import { toast, toastError } from "~/components/overlays";
+import { toastError, undoToast } from "~/components/overlays";
 import { t } from "~/i18n";
-import { adoptBullet, adoptWordings } from "~/lib/actions";
+import { adoptBullet, adoptWordings, saveProfile } from "~/lib/actions";
+import { getStore } from "~/lib/store";
 import type { CvDoc, Lang, Profile } from "~/lib/types";
 
 /** The text being edited on the page, and its block. */
@@ -77,6 +78,8 @@ export function TextToolbar({
   // A point of this CV becomes one of the entry's in the profile; an adapted
   // wording replaces the profile's.
   const adopt = () => {
+    const beforeProfile = structuredClone(getStore().profile);
+    const beforeDoc = structuredClone(doc);
     const point = /^([^:]+):([^:]+):b:(x-.+)$/.exec(field.key);
     if (point) {
       const [, section, entry, localId] = point;
@@ -121,11 +124,15 @@ export function TextToolbar({
       updateCv((d) => cvEdit.resetText(d, field.key, lang));
     }
     leave();
-    toast(
+    undoToast(
       t(
         "Repris dans le profil : vos prochains CV l'auront aussi",
         "Saved to your profile: your next CVs will have it too",
       ),
+      () => {
+        saveProfile(beforeProfile);
+        updateCv(() => beforeDoc);
+      },
     );
   };
 

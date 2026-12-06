@@ -2,13 +2,14 @@
 import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { AccentPicker, colourName } from "~/components/accent-picker";
 import { ConsentLink } from "~/components/consent";
-import { toastError } from "~/components/overlays";
+import { attempt, toastError } from "~/components/overlays";
 import { LanguageSwitch, Page, ThemeSwitch } from "~/components/shell";
 import { startTour } from "~/components/tour";
 import { Button, Card, Input, PageHeader, Spinner } from "~/components/ui";
 import { t } from "~/i18n";
 import { addAccent, removeAccent, updateSettings } from "~/lib/actions";
 import { useStore } from "~/lib/store";
+import { useHash } from "~/router";
 import { DataCard, EraseCard } from "./storage";
 
 const AiSettings = lazy(() => import("~/ai/settings"));
@@ -30,8 +31,10 @@ function AccentCard() {
         favourites={accents}
         onPick={(hex, final) => {
           if (!final) return;
-          if (accents.includes(hex)) updateSettings({ defaultAccent: hex });
-          else addAccent(hex);
+          attempt(() => {
+            if (!accents.includes(hex)) addAccent(hex);
+            updateSettings({ defaultAccent: hex });
+          });
         }}
         onRemove={removeAccent}
       />
@@ -145,15 +148,12 @@ function DelaysCard() {
 }
 
 export default function SettingsPage() {
+  const hash = useHash();
   // /settings#backup, #assistant: straight to that part.
   useEffect(() => {
-    const id = location.hash.slice(1);
-    if (id)
-      setTimeout(
-        () => document.getElementById(id)?.scrollIntoView({ block: "start" }),
-        50,
-      );
-  }, []);
+    if (hash)
+      document.getElementById(hash)?.scrollIntoView({ block: "start" });
+  }, [hash]);
   return (
     <Page>
       <PageHeader title={t("Réglages", "Settings")} />

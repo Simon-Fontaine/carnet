@@ -76,7 +76,12 @@ export default function ApplicationPage({ id }: { id: string }) {
       });
 
   const cvTemplates = store.documents
-    .filter((d) => d.kind === "cv" && !d.applicationId)
+    .filter((d) => d.kind === "cv" && d.applicationId !== id)
+    .sort(
+      (a, b) =>
+        Number(Boolean(a.applicationId)) - Number(Boolean(b.applicationId)) ||
+        b.updatedAt.localeCompare(a.updatedAt),
+    )
     .map((d) => ({ id: d.id, title: d.title, lang: d.lang }));
   const letters = store.documents
     .filter((d) => d.kind === "letter" && d.applicationId !== id)

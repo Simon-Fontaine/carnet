@@ -81,7 +81,11 @@ function RenameDialog({
           <Button variant="ghost" onClick={onClose}>
             {t("Annuler", "Cancel")}
           </Button>
-          <Button variant="primary" onClick={save}>
+          <Button
+            variant="primary"
+            disabled={!label.trim()}
+            onClick={save}
+          >
             {t("Enregistrer", "Save")}
           </Button>
         </>
@@ -93,7 +97,7 @@ function RenameDialog({
         className="w-full"
         onChange={(e) => setLabel(e.target.value)}
         aria-label={t("Nom", "Name")}
-        onKeyDown={(e) => e.key === "Enter" && save()}
+        onKeyDown={(e) => e.key === "Enter" && label.trim() && save()}
       />
     </Dialog>
   );
@@ -169,18 +173,7 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
           icon="external"
           size="sm"
           label={t(`Ouvrir ${file.name}`, `Open ${file.name}`)}
-          onClick={() =>
-            openFile(file).catch(() =>
-              toastError(
-                new Error(
-                  t(
-                    "Ce fichier n'est plus dans ce navigateur. Restaurez une sauvegarde qui le contient.",
-                    "This file is no longer in this browser. Restore a backup that has it.",
-                  ),
-                ),
-              ),
-            )
-          }
+          onClick={() => void openFile(file).catch(toastError)}
         />
       )}
       <Popover
@@ -201,16 +194,7 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
                 icon="download"
                 onSelect={() => {
                   close();
-                  downloadFile(file).catch(() =>
-                    toastError(
-                      new Error(
-                        t(
-                          "Ce fichier n'est plus dans ce navigateur. Restaurez une sauvegarde qui le contient.",
-                          "This file is no longer in this browser. Restore a backup that has it.",
-                        ),
-                      ),
-                    ),
-                  );
+                  void downloadFile(file).catch(toastError);
                 }}
               >
                 {t("Télécharger", "Download")}

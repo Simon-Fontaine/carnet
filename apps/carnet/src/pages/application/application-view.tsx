@@ -10,6 +10,7 @@ import {
 } from "~/components/inline-field";
 import {
   attempt,
+  ConfirmDialog,
   MenuItem,
   MenuLabel,
   MenuSeparator,
@@ -18,6 +19,7 @@ import {
   toastError,
   undoToast,
 } from "~/components/overlays";
+import { PostponeMenu } from "~/components/postpone-menu";
 import { Page } from "~/components/shell";
 import {
   Badge,
@@ -42,7 +44,6 @@ import {
 import {
   addDays,
   compact,
-  describe,
   onDate,
   relative,
   today,
@@ -55,9 +56,8 @@ import type {
   NextStep,
   ShownStatus,
 } from "~/lib/types";
-import { statuses } from "~/lib/types";
+import { openStatuses, statuses } from "~/lib/types";
 import { channelLabel, channels, kindInfo, statusInfo } from "~/lib/vocab";
-import { movedToLabel } from "~/pages/today-actions";
 import { Link, navigate } from "~/router";
 import { SendDialog } from "./send-dialog";
 import { Timeline } from "./timeline";
@@ -128,9 +128,17 @@ function StatusMenu({
           {statuses.map((status) => (
             <MenuItem
               key={status}
-              hint={statusInfo[status].hint}
+              hint={
+                status === "sent" && shown.status === "no_response"
+                  ? t(
+                      `Affiché « Sans réponse » après ${shown.limit} jours sans réponse`,
+                      `Shown as "No response" after ${shown.limit} days without an answer`,
+                    )
+                  : statusInfo[status].hint
+              }
               onSelect={() => {
                 close();
+                if (status === application.status) return;
                 const before = application.status;
                 attempt(() => {
                   setStatus(application.id, status);
@@ -249,45 +257,7 @@ function NextStepCard({ application }: { application: Application }) {
             >
               {t("Fait", "Done")}
             </Button>
-            <Popover
-              button={(props) => (
-                <Button size="sm" variant="ghost" {...props}>
-                  {t("Reporter", "Postpone")}
-                </Button>
-              )}
-            >
-              {(close) => {
-                const now = new Date();
-                const nextMonth = `${now.getFullYear() + (now.getMonth() === 11 ? 1 : 0)}-${String(((now.getMonth() + 1) % 12) + 1).padStart(2, "0")}`;
-                return (
-                  <>
-                    {[
-                      [t("Dans 3 jours", "In 3 days"), addDays(today(), 3)],
-                      [t("Dans une semaine", "In a week"), addDays(today(), 7)],
-                      [
-                        t("Dans deux semaines", "In two weeks"),
-                        addDays(today(), 14),
-                      ],
-                      [t("Le mois prochain", "Next month"), nextMonth],
-                    ].map(([label, date]) => (
-                      <MenuItem
-                        key={label}
-                        hint={describe(date, false)}
-                        onSelect={() => {
-                          close();
-                          attempt(() => {
-                            setNextStep(application.id, { ...next, date });
-                            toast(movedToLabel(date));
-                          });
-                        }}
-                      >
-                        {label}
-                      </MenuItem>
-                    ))}
-                  </>
-                );
-              }}
-            </Popover>
+            <PostponeMenu applicationId={application.id} next={next} />
           </div>
         </div>
       ) : (
@@ -413,19 +383,31 @@ function DocumentsCard({
                   <span className="text-ink-3">· {doc.lang.toUpperCase()}</span>
                 </div>
               </div>
-              {doc.pdf ? (
-                <button
-                  type="button"
-                  title={doc.pdf.name}
-                  onClick={() => doc.pdf && openFile(doc.pdf).catch(toastError)}
-                  className="relative z-10 flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
-                >
-                  <Icon name="external" size="sm" />
-                  {t("PDF envoyé", "Sent PDF")}
-                </button>
-              ) : doc.waitingPdf ? (
-                <AttachSentPdfButton fileId={doc.waitingPdf.id} />
-              ) : null}
+              <div className="relative z-10 flex items-center gap-1.5">
+                {doc.pdf ? (
+                  <button
+                    type="button"
+                    title={doc.pdf.name}
+                    onClick={() =>
+                      doc.pdf && void openFile(doc.pdf).catch(toastError)
+                    }
+                    className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+                  >
+                    <Icon name="external" size="sm" />
+                    {t("PDF envoyé", "Sent PDF")}
+                  </button>
+                ) : doc.waitingPdf ? (
+                  <AttachSentPdfButton fileId={doc.waitingPdf.id} />
+                ) : null}
+                <IconButton
+                  icon="print"
+                  size="sm"
+                  label={t("Imprimer / PDF", "Print / PDF")}
+                  onClick={() =>
+                    navigate(`/print/${doc.id}?from=application`)
+                  }
+                />
+              </div>
               <span className="hidden items-center gap-1 text-sm font-medium text-ink-2 group-hover:text-accent sm:flex">
                 {doc.sentAt ? t("Voir", "View") : t("Ouvrir", "Open")}
                 <Icon name="arrowRight" size="sm" />
@@ -435,128 +417,136 @@ function DocumentsCard({
         </ul>
       )}
 
-      {(!hasCv || !hasLetter) && (
-        <div className="mb-4 flex flex-wrap gap-2">
-          {!hasCv && (
-            <Popover
-              button={(props) => (
-                <Button icon="plus" {...props}>
-                  {t("Créer le CV", "Create the CV")}
-                </Button>
-              )}
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Popover
+          button={(props) => (
+            <Button
+              icon="plus"
+              variant={hasCv ? "ghost" : "secondary"}
+              size={hasCv ? "sm" : "md"}
+              {...props}
             >
-              {(close) => (
+              {hasCv
+                ? t("Autre CV", "Another CV")
+                : t("Créer le CV", "Create the CV")}
+            </Button>
+          )}
+        >
+          {(close) => (
+            <div className="max-h-80 overflow-y-auto">
+              {cvTemplates.length > 0 && (
+                <MenuLabel>{t("À partir de", "Starting from")}</MenuLabel>
+              )}
+              {cvTemplates.map((template) => (
+                <MenuItem
+                  key={template.id}
+                  hint={
+                    template.lang === application.lang
+                      ? undefined
+                      : langName(template.lang)
+                  }
+                  onSelect={() => {
+                    close();
+                    open(() =>
+                      createCv({
+                        fromId: template.id,
+                        applicationId: application.id,
+                        lang: application.lang,
+                      }),
+                    );
+                  }}
+                >
+                  {template.title}
+                </MenuItem>
+              ))}
+              {cvTemplates.length > 0 && <MenuSeparator />}
+              <MenuItem
+                hint={t(
+                  "Tout votre profil, à trier ensuite",
+                  "Your whole profile, to sort afterwards",
+                )}
+                onSelect={() => {
+                  close();
+                  open(() =>
+                    createCv({
+                      applicationId: application.id,
+                      lang: application.lang,
+                    }),
+                  );
+                }}
+              >
+                {t("CV complet", "Full CV")}
+              </MenuItem>
+            </div>
+          )}
+        </Popover>
+        <Popover
+          button={(props) => (
+            <Button
+              icon="plus"
+              variant={hasLetter ? "ghost" : "secondary"}
+              size={hasLetter ? "sm" : "md"}
+              {...props}
+            >
+              {hasLetter
+                ? t("Autre lettre", "Another letter")
+                : t("Écrire la lettre", "Write the letter")}
+            </Button>
+          )}
+        >
+          {(close) => (
+            <div className="max-h-80 overflow-y-auto">
+              <MenuItem
+                hint={t(
+                  "Destinataire, objet et formule déjà remplis",
+                  "Recipient, subject and greeting filled in",
+                )}
+                onSelect={() => {
+                  close();
+                  open(() =>
+                    createLetter({
+                      applicationId: application.id,
+                      lang: application.lang,
+                    }),
+                  );
+                }}
+              >
+                {t("Nouvelle lettre", "New letter")}
+              </MenuItem>
+              {letters.length > 0 && (
                 <>
-                  {cvTemplates.length > 0 && (
-                    <MenuLabel>{t("À partir de", "Starting from")}</MenuLabel>
-                  )}
-                  {cvTemplates.map((template) => (
+                  <MenuSeparator />
+                  <MenuLabel>
+                    {t("Repartir d'une lettre", "Start from a letter")}
+                  </MenuLabel>
+                  {letters.map((letter) => (
                     <MenuItem
-                      key={template.id}
+                      key={letter.id}
                       hint={
-                        template.lang === application.lang
+                        letter.lang === application.lang
                           ? undefined
-                          : langName(template.lang)
+                          : langName(letter.lang)
                       }
                       onSelect={() => {
                         close();
                         open(() =>
-                          createCv({
-                            fromId: template.id,
+                          createLetter({
+                            fromId: letter.id,
                             applicationId: application.id,
                             lang: application.lang,
                           }),
                         );
                       }}
                     >
-                      {template.title}
+                      {letter.title}
                     </MenuItem>
                   ))}
-                  {cvTemplates.length > 0 && <MenuSeparator />}
-                  <MenuItem
-                    hint={t(
-                      "Tout votre profil, à trier ensuite",
-                      "Your whole profile, to sort afterwards",
-                    )}
-                    onSelect={() => {
-                      close();
-                      open(() =>
-                        createCv({
-                          applicationId: application.id,
-                          lang: application.lang,
-                        }),
-                      );
-                    }}
-                  >
-                    {t("CV complet", "Full CV")}
-                  </MenuItem>
                 </>
               )}
-            </Popover>
+            </div>
           )}
-          {!hasLetter && (
-            <Popover
-              button={(props) => (
-                <Button icon="plus" {...props}>
-                  {t("Écrire la lettre", "Write the letter")}
-                </Button>
-              )}
-            >
-              {(close) => (
-                <div className="max-h-80 overflow-y-auto">
-                  <MenuItem
-                    hint={t(
-                      "Destinataire, objet et formule déjà remplis",
-                      "Recipient, subject and greeting filled in",
-                    )}
-                    onSelect={() => {
-                      close();
-                      open(() =>
-                        createLetter({
-                          applicationId: application.id,
-                          lang: application.lang,
-                        }),
-                      );
-                    }}
-                  >
-                    {t("Nouvelle lettre", "New letter")}
-                  </MenuItem>
-                  {letters.length > 0 && (
-                    <>
-                      <MenuSeparator />
-                      <MenuLabel>
-                        {t("Repartir d'une lettre", "Start from a letter")}
-                      </MenuLabel>
-                      {letters.map((letter) => (
-                        <MenuItem
-                          key={letter.id}
-                          hint={
-                            letter.lang === application.lang
-                              ? undefined
-                              : langName(letter.lang)
-                          }
-                          onSelect={() => {
-                            close();
-                            open(() =>
-                              createLetter({
-                                fromId: letter.id,
-                                applicationId: application.id,
-                                lang: application.lang,
-                              }),
-                            );
-                          }}
-                        >
-                          {letter.title}
-                        </MenuItem>
-                      ))}
-                    </>
-                  )}
-                </div>
-              )}
-            </Popover>
-          )}
-        </div>
-      )}
+        </Popover>
+      </div>
 
       {sentFiles.length > 0 && (
         <div>
@@ -708,9 +698,22 @@ export function ApplicationView({
 }) {
   const [sending, setSending] = useState(false);
   const [composer, setComposer] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const preparing = application.status === "preparing";
   const info = statusInfo[shown.status];
   const safeOffer = /^https?:\/\//i.test(application.offerUrl);
+  const removeApplication = () =>
+    attempt(() => {
+      const snapshot = deleteApplication(application.id);
+      navigate("/applications");
+      undoToast(
+        t(
+          `Candidature ${application.company} supprimée`,
+          `Application ${application.company} deleted`,
+        ),
+        () => restoreApplication(snapshot),
+      );
+    });
 
   const documents = (
     <DocumentsCard
@@ -860,17 +863,9 @@ export function ApplicationView({
                   danger
                   onSelect={() => {
                     close();
-                    attempt(() => {
-                      const snapshot = deleteApplication(application.id);
-                      navigate("/applications");
-                      undoToast(
-                        t(
-                          `Candidature ${application.company} supprimée`,
-                          `Application ${application.company} deleted`,
-                        ),
-                        () => restoreApplication(snapshot),
-                      );
-                    });
+                    if (docs.length > 0 || files.length > 0)
+                      setConfirmDelete(true);
+                    else removeApplication();
                   }}
                 >
                   {t("Supprimer la candidature", "Delete the application")}
@@ -889,7 +884,7 @@ export function ApplicationView({
             `No answer for ${shown.days} days. An answer from the employer will reopen it.`,
           )}
         </div>
-      ) : info.tone === "red" || info.tone === "grey" ? (
+      ) : !openStatuses.includes(shown.status) ? (
         <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-4 py-2.5 text-ink-2">
           <Badge tone={info.tone}>{info.label}</Badge>
           {t(
@@ -934,10 +929,12 @@ export function ApplicationView({
                   label={t("Supprimer le résumé", "Delete summary")}
                   onClick={() => {
                     const before = application.offer;
-                    saveOffer(application.id, null);
-                    undoToast(t("Résumé supprimé", "Summary deleted"), () =>
-                      saveOffer(application.id, before),
-                    );
+                    attempt(() => {
+                      saveOffer(application.id, null);
+                      undoToast(t("Résumé supprimé", "Summary deleted"), () =>
+                        saveOffer(application.id, before),
+                      );
+                    });
                   }}
                 />
               }
@@ -996,6 +993,19 @@ export function ApplicationView({
           </Card>
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={t("Supprimer cette candidature ?", "Delete this application?")}
+        message={t(
+          `La candidature ${application.company} ainsi que ses documents et fichiers liés seront supprimés.`,
+          `The application to ${application.company} along with its linked documents and files will be deleted.`,
+        )}
+        confirmLabel={t("Supprimer", "Delete")}
+        danger
+        onConfirm={removeApplication}
+      />
 
       <SendDialog
         key={sending ? "open" : "closed"}

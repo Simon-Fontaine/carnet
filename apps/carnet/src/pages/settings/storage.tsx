@@ -10,9 +10,9 @@ import { Dialog, toast, toastError, undoToast } from "~/components/overlays";
 import { IncomingDetails, RestoreButton } from "~/components/restore";
 import { Badge, Button, Card, Checkbox } from "~/components/ui";
 import { t } from "~/i18n";
-import { downloadBackup, undoIncoming } from "~/lib/backup";
+import { downloadBackup } from "~/lib/backup";
 import { compact, relative } from "~/lib/dates";
-import { eraseEverything } from "~/lib/db";
+import { broadcast, eraseEverything } from "~/lib/db";
 import { askPersistence, useMeta } from "~/lib/meta";
 import { browserName } from "~/lib/print";
 import { useStore } from "~/lib/store";
@@ -26,6 +26,7 @@ import {
   syncNow,
   syncSupported,
   takeFolderVersion,
+  undoFolderRestore,
 } from "~/lib/sync";
 import { Link } from "~/router";
 
@@ -175,7 +176,7 @@ function SyncFolder() {
       if (before)
         undoToast(
           t("Données du dossier reprises.", "The folder's data was restored."),
-          () => void undoIncoming(before).catch(toastError),
+          () => void undoFolderRestore(before).catch(toastError),
         );
       else
         toast(
@@ -229,7 +230,12 @@ function SyncFolder() {
         {state === "permission" && (
           <Button
             busy={busy === "reconnect"}
-            onClick={run("reconnect", reconnect)}
+            onClick={run("reconnect", async () => {
+              if (!(await reconnect()))
+                toast(t("Accès non autorisé.", "Access not allowed."), {
+                  tone: "error",
+                });
+            })}
           >
             {t("Reconnecter", "Reconnect")}
           </Button>
@@ -238,7 +244,16 @@ function SyncFolder() {
           <>
             <Button
               busy={busy === "take"}
-              onClick={run("take", takeFolderVersion)}
+              onClick={run("take", async () => {
+                const before = await takeFolderVersion();
+                undoToast(
+                  t(
+                    "Données du dossier reprises.",
+                    "The folder's data was restored.",
+                  ),
+                  () => void undoFolderRestore(before).catch(toastError),
+                );
+              })}
             >
               {t("Reprendre les données du dossier", "Use the folder's data")}
             </Button>
@@ -457,6 +472,7 @@ export function EraseCard() {
                   try {
                     await stopSync();
                     await eraseEverything();
+                    broadcast({ type: "erased" });
                     try {
                       sessionStorage.clear();
                     } catch {}

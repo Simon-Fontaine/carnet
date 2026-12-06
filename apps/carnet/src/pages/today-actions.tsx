@@ -1,70 +1,22 @@
+import { useState } from "react";
 import { openNewApplication } from "~/components/new-application";
-import {
-  attempt,
-  MenuItem,
-  Popover,
-  toast,
-  undoToast,
-} from "~/components/overlays";
-import { Button } from "~/components/ui";
+import { attempt, Floating, undoToast, usePopover } from "~/components/overlays";
+import { PostponeMenu } from "~/components/postpone-menu";
+import { Button, Textarea } from "~/components/ui";
 import { t } from "~/i18n";
-import { followedUp, setNextStep, updateApplication } from "~/lib/actions";
+import {
+  followedUp,
+  setNextStep,
+  undoFollowUp,
+  updateActivity,
+} from "~/lib/actions";
 import { followUpAsk, openAssistant } from "~/lib/assistant";
-import { addDays, describe, parts, today } from "~/lib/dates";
-import type { Application, NextStep } from "~/lib/types";
-
-function nextMonth() {
-  const d = new Date();
-  return `${d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)}-${String(((d.getMonth() + 1) % 12) + 1).padStart(2, "0")}`;
-}
-
-export function movedToLabel(date: string) {
-  const p = parts(date);
-  const text = describe(date, false);
-  if (!p) return "";
-  if (p.approx) return t(`Reporté ${text}`, `Moved ${text}`);
-  if (!p.day) return t(`Reporté en ${text}`, `Moved to ${text}`);
-  return t(`Reporté au ${text}`, `Moved to ${text}`);
-}
+import type { Activity, Application, NextStep } from "~/lib/types";
 
 export function DueActions({ id, next }: { id: string; next: NextStep }) {
-  const postpone = (date: string) =>
-    attempt(() => {
-      setNextStep(id, { ...next, date });
-      toast(movedToLabel(date));
-    });
   return (
     <div className="flex shrink-0 items-center gap-1.5">
-      <Popover
-        align="end"
-        button={(props) => (
-          <Button size="sm" variant="ghost" {...props}>
-            {t("Reporter", "Postpone")}
-          </Button>
-        )}
-      >
-        {(close) => (
-          <>
-            {[
-              [t("Dans 3 jours", "In 3 days"), addDays(today(), 3)],
-              [t("Dans une semaine", "In a week"), addDays(today(), 7)],
-              [t("Dans deux semaines", "In two weeks"), addDays(today(), 14)],
-              [t("Le mois prochain", "Next month"), nextMonth()],
-            ].map(([label, date]) => (
-              <MenuItem
-                key={label}
-                onSelect={() => {
-                  close();
-                  postpone(date);
-                }}
-                hint={describe(date, false)}
-              >
-                {label}
-              </MenuItem>
-            ))}
-          </>
-        )}
-      </Popover>
+      <PostponeMenu applicationId={id} next={next} align="end" />
       <Button
         size="sm"
         icon="check"
@@ -100,29 +52,13 @@ export function QuietActions({ application }: { application: Application }) {
         icon="send"
         onClick={() =>
           attempt(() => {
-            followedUp(id);
-            toast(
+            const snapshot = followedUp(id);
+            undoToast(
               t(
                 "Relance notée dans le suivi",
                 "Follow-up added to the timeline",
               ),
-              {
-                action: {
-                  label: t(
-                    "Me le rappeler dans 1 semaine",
-                    "Remind me in a week",
-                  ),
-                  run: () =>
-                    attempt(() =>
-                      updateApplication(id, {
-                        next: {
-                          date: addDays(today(), 7),
-                          note: t("Relancer à nouveau", "Follow up again"),
-                        },
-                      }),
-                    ),
-                },
-              },
+              () => undoFollowUp(snapshot),
             );
           })
         }
@@ -130,6 +66,95 @@ export function QuietActions({ application }: { application: Application }) {
         {t("J'ai relancé", "I followed up")}
       </Button>
     </div>
+  );
+}
+
+/** Inline outcome entry right on Today, without leaving the page. */
+export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
+  const pop = usePopover();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [text, setText] = useState(activity.outcome);
+
+  const save = (close: () => void) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    attempt(() => {
+      const before = activity.outcome;
+      updateActivity(activity.id, { outcome: trimmed });
+      close();
+      undoToast(t("Suite notée", "Outcome noted"), () =>
+        updateActivity(activity.id, { outcome: before }),
+      );
+    });
+  };
+
+  return (
+    <span ref={setAnchor} className="inline-flex shrink-0">
+      <Button
+        size="sm"
+        variant="ghost"
+        popoverTarget={pop.id}
+        aria-expanded={pop.open}
+        onClick={() => setText(activity.outcome)}
+      >
+        {t("Compléter", "Complete")}
+      </Button>
+      <Floating
+        {...pop}
+        anchor={anchor}
+        placement="bottom-end"
+        role="dialog"
+        label={t("Suite, résultat", "Outcome")}
+        autoFocus
+        className="w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-line bg-surface p-3 shadow-lg"
+      >
+        {(close) => (
+          <form
+            className="flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save(close);
+            }}
+          >
+            <label
+              htmlFor={`${pop.id}-outcome`}
+              className="text-sm font-medium text-ink-2"
+            >
+              {t("Qu'est-ce que ça a donné ?", "What came of it?")}
+            </label>
+            <Textarea
+              id={`${pop.id}-outcome`}
+              rows={2}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={t(
+                "Prochain rendez-vous, contact, retour…",
+                "Next appointment, contact, feedback…",
+              )}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && text.trim()) {
+                  e.preventDefault();
+                  save(close);
+                }
+              }}
+            />
+            <div className="flex justify-end gap-1.5">
+              <Button size="sm" variant="ghost" onClick={close}>
+                {t("Annuler", "Cancel")}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                type="submit"
+                disabled={!text.trim()}
+              >
+                {t("Enregistrer", "Save")}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Floating>
+    </span>
   );
 }
 

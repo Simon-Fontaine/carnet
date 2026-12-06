@@ -13,6 +13,7 @@ import {
 } from "@carnet/core/profile";
 import { t, uiLang } from "~/i18n";
 import { today } from "./dates";
+import { idb } from "./db";
 import {
   collectGarbage,
   downloadBlob,
@@ -262,15 +263,21 @@ export function readFolder(
  * Replace the data with what was read. Returns the state it replaced, so the
  * caller can offer to undo (its files stay until Carnet next starts).
  */
-export async function applyIncoming(incoming: Incoming): Promise<Store> {
+export async function applyIncoming(
+  incoming: Incoming,
+  options: { updatedAt?: string; sync?: boolean } = {},
+): Promise<Store> {
   const before = getStore();
   if (incoming.kind === "profile") {
-    await replaceStore({
-      ...before,
-      profile: { ...incoming.profile, updated: now() },
-      startedAt: before.startedAt || now(),
-      demo: false,
-    });
+    await replaceStore(
+      {
+        ...before,
+        profile: { ...incoming.profile, updated: now() },
+        startedAt: before.startedAt || now(),
+        demo: false,
+      },
+      options,
+    );
     return before;
   }
   for (const blob of incoming.blobs.values()) await putBlob(blob);
@@ -282,12 +289,30 @@ export async function applyIncoming(incoming: Incoming): Promise<Store> {
       record.sha = "";
       record.size = 0;
     }
-  await replaceStore({ ...store, startedAt: store.startedAt || now() });
+  await replaceStore(
+    { ...store, startedAt: store.startedAt || now() },
+    options,
+  );
+  // Clear cached context fingerprints on stored conversations so the assistant
+  // re-reads the restored dataset cleanly on its next turn.
+  for (const id of await idb.keys("chats").catch(() => [] as string[])) {
+    const chat = await idb
+      .get<Record<string, unknown>>("chats", id)
+      .catch(() => undefined);
+    if (chat && typeof chat === "object")
+      await idb.put("chats", id, { ...chat, sent: {} }).catch(() => {});
+  }
   return before;
 }
 
 /** Put back the state an import replaced, then forget unused files. */
-export async function undoIncoming(before: Store) {
-  await replaceStore(before);
+export async function undoIncoming(
+  before: Store,
+  options: { sync?: boolean } = {},
+) {
+  await replaceStore(before, {
+    updatedAt: before.updatedAt,
+    sync: options.sync,
+  });
   void collectGarbage(before);
 }

@@ -3,7 +3,13 @@
  * the browser 400 ms after the last change, and at once when leaving the
  * page or hiding the tab.
  */
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+} from "react";
 import { saveDoc } from "~/lib/actions";
 import { useStore } from "~/lib/store";
 import type { Doc } from "~/lib/types";
@@ -14,7 +20,11 @@ interface History {
   future: Doc[];
 }
 
-export function useDocument(initial: Doc, readOnly: boolean) {
+export function useDocument(
+  initial: Doc,
+  readOnly: boolean,
+  lockedRef?: RefObject<boolean>,
+) {
   const [, render] = useReducer((n: number) => n + 1, 0);
   const history = useRef<History>({ past: [], present: initial, future: [] });
   const last = useRef<{ key?: string; at: number }>({ at: 0 });
@@ -87,17 +97,36 @@ export function useDocument(initial: Doc, readOnly: boolean) {
     [schedule],
   );
 
-  // The name and the application change elsewhere (renameDoc, linkDoc,
-  // another tab): every step of the history follows, so undo keeps them.
+  // The name, application and frozen state can change elsewhere (renameDoc,
+  // linkDoc, markSent in another tab): every step of the history follows.
   const stored = useStore().documents.find((d) => d.id === initial.id);
   const title = stored?.title;
   const applicationId = stored?.applicationId;
+  const sentAt = stored?.sentAt;
+  const frozen = stored?.frozen;
   useEffect(() => {
-    if (title === undefined || applicationId === undefined) return;
-    const h = history.current;
-    if (h.present.title === title && h.present.applicationId === applicationId)
+    if (
+      title === undefined ||
+      applicationId === undefined ||
+      sentAt === undefined ||
+      frozen === undefined
+    )
       return;
-    const follow = (doc: Doc): Doc => ({ ...doc, title, applicationId });
+    const h = history.current;
+    if (
+      h.present.title === title &&
+      h.present.applicationId === applicationId &&
+      h.present.sentAt === sentAt &&
+      h.present.frozen === frozen
+    )
+      return;
+    const follow = (doc: Doc): Doc => ({
+      ...doc,
+      title,
+      applicationId,
+      sentAt,
+      frozen,
+    });
     const present = follow(h.present);
     if (saved.current === h.present) saved.current = present;
     history.current = {
@@ -106,7 +135,7 @@ export function useDocument(initial: Doc, readOnly: boolean) {
       future: h.future.map(follow),
     };
     render();
-  }, [title, applicationId]);
+  }, [title, applicationId, sentAt, frozen]);
 
   // Leaving the editor, closing or hiding the tab: save what is pending.
   useEffect(() => {
@@ -122,10 +151,12 @@ export function useDocument(initial: Doc, readOnly: boolean) {
     };
   }, [save]);
 
-  // Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) outside the texts being typed in.
+  // Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) outside the texts being typed in
+  // (disabled while reviewing AI proposals).
   useEffect(() => {
     if (readOnly) return;
     const onKey = (event: KeyboardEvent) => {
+      if (lockedRef?.current) return;
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select")) return;
@@ -140,7 +171,7 @@ export function useDocument(initial: Doc, readOnly: boolean) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [readOnly, step]);
+  }, [readOnly, lockedRef, step]);
 
   return {
     doc: history.current.present,

@@ -35,7 +35,7 @@ function fieldClass(inline: boolean | undefined, invalid: boolean) {
   return cn(
     "h-8 w-full min-w-0 rounded-md border pr-8 text-ink transition-colors duration-150 focus:outline-none focus:ring-2",
     inline
-      ? "bg-transparent pl-2 hover:bg-hover focus:bg-surface"
+      ? "bg-transparent pl-2 hover:bg-hover focus:bg-surface pointer-coarse:border-line/70 pointer-coarse:bg-sunken/40"
       : "bg-surface pl-2.5 shadow-sm hover:border-line-strong",
     invalid
       ? "border-red focus:ring-red-soft"
@@ -54,7 +54,7 @@ function triggerClass(inline: boolean | undefined, open: boolean) {
       : "text-ink-3 hover:bg-hover hover:text-ink",
     inline &&
       !open &&
-      "opacity-0 group-focus-within/field:opacity-100 group-hover/field:opacity-100",
+      "opacity-0 group-focus-within/field:opacity-100 group-hover/field:opacity-100 pointer-coarse:opacity-100",
   );
 }
 

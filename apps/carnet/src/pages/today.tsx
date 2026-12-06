@@ -19,6 +19,7 @@ import { useStore } from "~/lib/store";
 import { activityInfo, statusInfo } from "~/lib/vocab";
 import { Link } from "~/router";
 import {
+  CompleteOutcomeButton,
   DueActions,
   NewApplicationButton,
   QuietActions,
@@ -125,10 +126,21 @@ export default function TodayPage() {
   const soon = upcoming.filter(
     (u) => daysBetween(now, startOf(u.date)) <= 7,
   ).length;
-  const freshStart =
-    store.applications.length === 0 &&
-    store.activities.length === 0 &&
-    store.documents.length === 0;
+  const profileDone = store.profile.sections.some((s) =>
+    s.kind === "entries"
+      ? s.entries.length > 0
+      : s.kind === "skills"
+        ? s.groups.length > 0
+        : Boolean(
+            typeof s.text === "string"
+              ? s.text.trim()
+              : Object.values(s.text).some((v) => v?.trim()),
+          ),
+  );
+  const cvDone = store.documents.some((d) => d.kind === "cv");
+  const appDone =
+    store.applications.length > 0 || store.activities.length > 0;
+  const freshStart = !appDone;
 
   const summary = freshStart
     ? t("Votre carnet est prêt.", "Your notebook is ready.")
@@ -179,7 +191,7 @@ export default function TodayPage() {
       <Group title={t("À venir", "Coming up")} count={upcoming.length}>
         {shownUpcoming.map((item) => (
           <li
-            key={`${item.href}-${item.date}-${item.title}`}
+            key={item.id}
             className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-bg"
           >
             <DayBadge date={item.date} time={item.time} />
@@ -272,15 +284,7 @@ export default function TodayPage() {
               </>
             }
             meta={`${activityInfo[activity.kind].label} · ${compact(activity.date)} · ${activity.organisation}`}
-            actions={
-              <ButtonLink
-                href={`/activities#${activity.id}`}
-                size="sm"
-                variant="ghost"
-              >
-                {t("Compléter", "Complete")}
-              </ButtonLink>
-            }
+            actions={<CompleteOutcomeButton activity={activity} />}
           />
         ))}
       </Group>
@@ -345,7 +349,10 @@ export default function TodayPage() {
             </h2>
             <ol className="mt-4 grid gap-3 sm:grid-cols-3">
               <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
-                <span className="text-xs font-semibold text-accent uppercase">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-accent uppercase">
+                  {profileDone && (
+                    <Icon name="check" size="xs" className="text-green" />
+                  )}
                   1 · {t("Profil", "Profile")}
                 </span>
                 <p className="flex-1 text-sm text-ink-2">
@@ -355,11 +362,16 @@ export default function TodayPage() {
                   )}
                 </p>
                 <ButtonLink href="/profile" size="sm" className="self-start">
-                  {t("Compléter mon profil", "Complete my profile")}
+                  {profileDone
+                    ? t("Voir mon profil", "View my profile")
+                    : t("Compléter mon profil", "Complete my profile")}
                 </ButtonLink>
               </li>
               <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
-                <span className="text-xs font-semibold text-accent uppercase">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-accent uppercase">
+                  {cvDone && (
+                    <Icon name="check" size="xs" className="text-green" />
+                  )}
                   2 · {t("Documents", "Documents")}
                 </span>
                 <p className="flex-1 text-sm text-ink-2">
@@ -369,7 +381,9 @@ export default function TodayPage() {
                   )}
                 </p>
                 <ButtonLink href="/documents" size="sm" className="self-start">
-                  {t("Créer un CV", "Create a CV")}
+                  {cvDone
+                    ? t("Voir mes documents", "View my documents")
+                    : t("Créer un CV", "Create a CV")}
                 </ButtonLink>
               </li>
               <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">

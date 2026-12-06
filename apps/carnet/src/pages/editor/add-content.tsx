@@ -23,7 +23,7 @@ import { tr } from "@carnet/core/text";
 import { useState } from "react";
 import { focusField } from "~/components/editable";
 import { Icon } from "~/components/icons";
-import { Dialog, toast, toastError } from "~/components/overlays";
+import { Dialog, toast, toastError, undoToast } from "~/components/overlays";
 import {
   Button,
   Choices,
@@ -32,59 +32,21 @@ import {
   Segmented,
   Select,
 } from "~/components/ui";
-import { type Pair, pick, t } from "~/i18n";
+import { pick, t } from "~/i18n";
 import {
   addProfileEntry,
   addProfileSection,
   addProfileSkillGroup,
+  saveProfile,
 } from "~/lib/actions";
+import {
+  presetOf,
+  type SectionPreset,
+  sectionPresets,
+} from "~/lib/section-presets";
+import { getStore } from "~/lib/store";
 import type { CvDoc, Lang } from "~/lib/types";
 import { PeriodFields } from "~/pages/profile/fields";
-
-interface SectionPreset {
-  id: string;
-  kind: Section["kind"];
-  name: Pair;
-}
-
-const sectionPresets: SectionPreset[] = [
-  {
-    id: "experience",
-    kind: "entries",
-    name: { fr: "Expérience professionnelle", en: "Work Experience" },
-  },
-  {
-    id: "education",
-    kind: "entries",
-    name: { fr: "Formation", en: "Education" },
-  },
-  { id: "projects", kind: "entries", name: { fr: "Projets", en: "Projects" } },
-  {
-    id: "volunteering",
-    kind: "entries",
-    name: { fr: "Bénévolat", en: "Volunteering" },
-  },
-  {
-    id: "certifications",
-    kind: "entries",
-    name: { fr: "Certifications", en: "Certifications" },
-  },
-  {
-    id: "skills",
-    kind: "skills",
-    name: { fr: "Compétences", en: "Skills" },
-  },
-  {
-    id: "languages",
-    kind: "skills",
-    name: { fr: "Langues", en: "Languages" },
-  },
-  {
-    id: "interests",
-    kind: "text",
-    name: { fr: "Centres d'intérêt", en: "Interests" },
-  },
-];
 
 export function AddContentDialog({
   open,
@@ -170,11 +132,12 @@ export function AddContentDialog({
   const [customKind, setCustomKind] = useState<Section["kind"]>("entries");
 
   const availablePresets = sectionPresets.filter(
-    (p) => !profile.sections.some((s) => s.id === p.id),
+    (p) => !profile.sections.some((s) => presetOf(s)?.id === p.id),
   );
 
   const createEntry = () => {
     if (!targetSection) return;
+    const beforeProfile = structuredClone(getStore().profile);
     if (targetSection.kind === "entries") {
       if (!entryTitle.trim()) return;
       const id = newId(targetSection.entries.map((e) => e.id));
@@ -212,11 +175,17 @@ export function AddContentDialog({
           ? cvEdit.moveEntry(next, res.profile, targetSection.id, from, 0)
           : next;
       });
-      toast(
+      undoToast(
         t(
           "Ajouté à votre profil et à ce CV",
           "Added to your profile and this CV",
         ),
+        () => {
+          saveProfile(beforeProfile);
+          updateCv((d) =>
+            cvEdit.setEntry(d, beforeProfile, targetSection.id, id, false),
+          );
+        },
       );
       onClose();
       focusField(`${targetSection.id}:${id}:title`);
@@ -232,17 +201,23 @@ export function AddContentDialog({
       const res = addProfileSkillGroup(targetSection.id, {
         id,
         name: { [lang]: groupName.trim() },
-        items: items.length ? items : [groupName.trim()],
+        items,
       });
       if (!res.ok) return toastError(new Error(res.issue));
       updateCv((d) =>
         cvEdit.setEntry(d, res.profile, targetSection.id, id, true),
       );
-      toast(
+      undoToast(
         t(
           "Groupe ajouté à votre profil et à ce CV",
           "Group added to your profile and this CV",
         ),
+        () => {
+          saveProfile(beforeProfile);
+          updateCv((d) =>
+            cvEdit.setEntry(d, beforeProfile, targetSection.id, id, false),
+          );
+        },
       );
       onClose();
       focusField(`${targetSection.id}:${id}:items`);
@@ -250,6 +225,7 @@ export function AddContentDialog({
   };
 
   const createSection = (preset?: SectionPreset) => {
+    const beforeProfile = structuredClone(getStore().profile);
     const id = preset ? preset.id : newId(profile.sections.map((s) => s.id));
     const kind = preset ? preset.kind : customKind;
     const title = preset
@@ -265,11 +241,15 @@ export function AddContentDialog({
     const res = addProfileSection(section);
     if (!res.ok) return toastError(new Error(res.issue));
     updateCv((d) => cvEdit.setSection(d, res.profile, id, true));
-    toast(
+    undoToast(
       t(
         "Section ajoutée à votre profil et à ce CV",
         "Section added to your profile and this CV",
       ),
+      () => {
+        saveProfile(beforeProfile);
+        updateCv((d) => cvEdit.setSection(d, beforeProfile, id, false));
+      },
     );
     if (kind === "text") {
       onClose();
