@@ -221,7 +221,9 @@ the page on the widest screens, over it below, and takes the whole screen on
 a phone.
 
 *Rejected:* letting it change the data (a status, an event): a wrong guess
-would go unnoticed in a job search; the visitor acts from the pages. A job offer is read once with the provider's own tool
+would go unnoticed in a job search; the visitor acts from the pages.
+
+A job offer is read once with the provider's own tool
 (`web_fetch_20260318` on every Claude model, OpenRouter's `web_fetch`,
 Gemini's `url_context`; with OpenAI, or when a site blocks it, the visitor
 pastes the text), summarised, and saved once the visitor confirms. Its text is

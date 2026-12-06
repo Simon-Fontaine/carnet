@@ -1,6 +1,16 @@
 {
   "name": "simonfontaine",
   "version": "1.0.0",
+  "description": "Carnet (carnet.simonfontaine.com) and Simon Fontaine's portfolio (simonfontaine.com).",
+  "author": "Simon Fontaine (https://www.simonfontaine.com)",
+  "homepage": "https://carnet.simonfontaine.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Simon-Fontaine/carnet.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Simon-Fontaine/carnet/issues"
+  },
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",

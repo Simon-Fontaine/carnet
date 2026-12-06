@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Carnet – recherche d'emploi",
   "short_name": "Carnet",
-  "description": "Votre recherche d'emploi sur votre appareil : candidatures, démarches, CV et lettres, relevé.",
+  "description": "Votre recherche d'emploi sur votre appareil : candidatures, démarches, CV et lettres, relevé.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "/",

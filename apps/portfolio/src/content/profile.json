@@ -2,6 +2,7 @@
   "$schema": "https://carnet.simonfontaine.com/profile.schema.json",
   "format": "carnet-profile",
   "version": 1,
+  "updated": "2026-12-06T10:55:06Z",
   "name": "Simon Fontaine",
   "headline": {
     "fr": "Informaticien junior | Développement logiciel, données et systèmes",
@@ -140,8 +141,8 @@
           "id": "carnet",
           "title": "Carnet",
           "note": {
-            "fr": "Projet personnel",
-            "en": "Personal project"
+            "fr": "Projet personnel (v1.0.0, AGPL-3.0)",
+            "en": "Personal project (v1.0.0, AGPL-3.0)"
           },
           "url": "https://carnet.simonfontaine.com",
           "repository": "https://github.com/Simon-Fontaine/carnet",
@@ -149,8 +150,8 @@
             "start": "2026"
           },
           "summary": {
-            "fr": "Application web pour mener sa recherche d'emploi, sans compte ni serveur : candidatures et démarches, CV et lettres A4 sur plusieurs pages, assistant IA facultatif et relevé prêt à remettre.",
-            "en": "A local-first web app for running a job search, with no account or server: applications and activities, multi-page A4 CVs and letters, an optional AI assistant and a printable job-search record."
+            "fr": "Application web libre pour mener sa recherche d'emploi, sans compte ni serveur : candidatures et démarches, CV et lettres A4 sur plusieurs pages, assistant IA facultatif et relevé prêt à remettre.",
+            "en": "An open-source, local-first web app for running a job search, with no account or server: applications and activities, multi-page A4 CVs and letters, an optional AI assistant and a printable job-search record."
           },
           "tags": [
             "TypeScript",
@@ -173,21 +174,21 @@
               "id": "editor",
               "text": {
                 "fr": "Éditeur A4 en direct sur une ou plusieurs pages : édition sur la feuille, glisser-déposer, pagination automatique et PDF fidèle sans serveur.",
-                "en": "Live A4 editor over one or more pages: editing on the sheet, drag and drop, automatic pagination and faithful PDFs with no backend."
+                "en": "Live A4 editor over one or more pages: editing directly on the sheet, drag and drop, automatic pagination and faithful PDFs with no backend."
               }
             },
             {
               "id": "assistant",
               "text": {
-                "fr": "Assistant IA facultatif, appelé depuis le navigateur (OpenRouter OAuth PKCE, Anthropic, OpenAI, Gemini ou copier-coller) : il propose des modifications validées une à une sur la page, fait le point et rédige les relances.",
-                "en": "Optional AI assistant, called from the browser (OpenRouter OAuth PKCE, Anthropic, OpenAI, Gemini or copy and paste): it proposes edits accepted one by one on the page, takes stock and drafts follow-ups."
+                "fr": "Assistant IA facultatif, appelé directement depuis le navigateur (OpenRouter OAuth PKCE, Anthropic, OpenAI, Gemini ou copier-coller) : propositions validées une à une sur la page, bilan et brouillons de relances.",
+                "en": "Optional AI assistant called directly from the browser (OpenRouter OAuth PKCE, Anthropic, OpenAI, Gemini or copy and paste): edits accepted one by one on the page, search overview and follow-up drafts."
               }
             },
             {
               "id": "shared-core",
               "text": {
-                "fr": "Socle commun avec ce portfolio : format de profil JSON versionné (Zod et JSON Schema), modèles de CV partagés et CSP stricte.",
-                "en": "Shared core with this portfolio: versioned JSON profile format (Zod and JSON Schema), shared CV templates and a strict CSP."
+                "fr": "Socle commun avec mon portfolio : format de profil bilingue JSON versionné (Zod et JSON Schema), modèles A4 partagés, CSP stricte et tests end-to-end Playwright.",
+                "en": "Shared core with my portfolio: versioned bilingual JSON profile format (Zod and JSON Schema), shared A4 templates, strict CSP and Playwright end-to-end tests."
               }
             }
           ]
@@ -229,7 +230,7 @@
             {
               "id": "auth",
               "text": {
-                "fr": "Authentification développée de A à Z : hachage Argon2, vérification de l'e-mail, double authentification (TOTP, passkeys), limitation des tentatives.",
+                "fr": "Authentification développée de A à Z : hachage Argon2, vérification de l'e-mail, double authentification (TOTP, passkeys) et limitation des tentatives.",
                 "en": "Built the authentication from scratch: Argon2 password hashing, email verification, two-factor authentication (TOTP, passkeys) and rate limiting."
               }
             },
@@ -491,6 +492,7 @@
             "JavaScript",
             "Python",
             "Java",
+            "Spring Boot",
             "React",
             "Next.js",
             "Vue.js",
@@ -573,6 +575,5 @@
         }
       ]
     }
-  ],
-  "updated": "2026-12-06T09:50:28Z"
+  ]
 }
