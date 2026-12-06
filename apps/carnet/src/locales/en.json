@@ -279,8 +279,8 @@
   "ai.translateIntoEnglish": "Translate into English",
   "ai.translateIntoFrench": "Translate into French",
   "ai.unknownTerms": {
-    "one": "Worth checking: {terms} does not appear in your profile.",
-    "other": "Worth checking: {terms} do not appear in your profile."
+    "one": "Check: {terms} appears nowhere in your profile.",
+    "other": "Check: {terms} appear nowhere in your profile."
   },
   "ai.unusableProposals": {
     "one": "{count} unusable proposal",

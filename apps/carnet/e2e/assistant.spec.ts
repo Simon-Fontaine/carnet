@@ -341,24 +341,94 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
     expect(body, "no contact person").not.toContain("Claire Dubois");
   });
 
-  await test.step("the message is copied, signed here", async () => {
+  await test.step("the message is copied, signed here, and logged in one click", async () => {
     await drawer.getByRole("button", { name: "Copier le message" }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain("Bonjour,");
     expect(copied).toMatch(/John Doe$/);
+    await drawer.getByRole("button", { name: "Noter la relance" }).click();
+    await expect(drawer.getByRole("button", { name: "Relance notée" })).toBeDisabled();
+  });
+
+  await test.step("read tool + action Review Card + HTTP 429 automatic retry", async () => {
+    await drawer
+      .getByLabel("Message à l'assistant")
+      .fill("Vérifie les détails de Studio Pastel et ajoute un entretien.");
+    await drawer.getByRole("button", { name: "Envoyer" }).click();
+    await expect(
+      drawer.getByText(/Ajouter : Entretien · Studio Pastel/),
+    ).toBeVisible();
+    await drawer
+      .getByRole("button", { name: /^Accepter : Ajouter : Entretien/ })
+      .click();
+    await expect(drawer.getByText("Acceptée").first()).toBeVisible();
+    await expect
+      .poll(async () => {
+        const store = await readStore(page);
+        const app = store.applications.find((a) => a.company === "Studio Pastel");
+        return app?.events.some((e) => e.kind === "interview" && e.note === "Entretien RH");
+      })
+      .toBe(true);
+
+    // Rate-limit 429 with Retry-After recovers automatically without failing the turn.
+    await drawer.getByLabel("Message à l'assistant").fill("simuler 429");
+    await drawer.getByRole("button", { name: "Envoyer" }).click();
+    await expect(
+      drawer.getByText("Réponse après nouvelle tentative."),
+    ).toBeVisible({ timeout: 10_000 });
+  });
+
+  await test.step("cover letter PII is scrubbed and editor thread switcher works", async () => {
+    const store = await readStore(page);
+    const letter = draft(store, "letter");
+    await page.goto(`/editor/${letter.id}`);
+    const aside = await openAssistant(page);
+    await expect(
+      aside.getByRole("radio", { name: "Ce document" }),
+    ).toHaveAttribute("aria-checked", "true");
+    await aside
+      .getByLabel("Message à l'assistant")
+      .fill("Adapte cette lettre, s'il te plaît.");
+    await aside.getByRole("button", { name: "Envoyer" }).click();
+    await expect(page.getByText(proposals).first()).toBeVisible();
+    const last = calls.filter((c) => c.provider === "anthropic").at(-1);
+    const body = JSON.stringify(last?.body);
+    expect(body, "no person name").not.toContain("John Doe");
+    expect(body, "no recruiter name from letter header").not.toContain(
+      "Claire Dubois",
+    );
+    if (letter.place) {
+      expect(body, "no home city in place_and_date").not.toContain(
+        `"place_and_date":"${letter.place}`,
+      );
+    }
+    await page.getByRole("button", { name: "Tout refuser" }).click();
+    // Switch to the shared job-search thread from inside the editor.
+    await aside.getByRole("radio", { name: "Recherche" }).click();
+    await expect(
+      aside.getByText("Réponse après nouvelle tentative."),
+    ).toBeVisible();
   });
 
   await test.step("starters, and Escape closes it", async () => {
-    await drawer
+    await page.goto("/");
+    await settled(page);
+    const drawerAgain = page.getByRole("complementary", { name: "Assistant" });
+    if ((await drawerAgain.count()) === 0) {
+      await page.getByRole("button", { name: "Assistant", exact: true }).click();
+    }
+    await drawerAgain
       .getByRole("button", { name: "Options de l'assistant" })
       .click();
     await page.getByRole("button", { name: "Nouvelle conversation" }).click();
-    await drawer
+    await drawerAgain
       .getByRole("button", { name: "Que faire maintenant ?" })
       .click();
-    await expect(drawer.getByText("Trois choses cette semaine")).toBeVisible();
-    await drawer.getByLabel("Message à l'assistant").press("Escape");
-    await expect(drawer).toHaveCount(0);
+    await expect(
+      drawerAgain.getByText("Trois choses cette semaine"),
+    ).toBeVisible();
+    await drawerAgain.getByLabel("Message à l'assistant").press("Escape");
+    await expect(drawerAgain).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Assistant", exact: true }),
     ).toHaveAttribute("aria-pressed", "false");

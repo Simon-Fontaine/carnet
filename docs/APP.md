@@ -56,10 +56,13 @@ One documented, versioned format for a person's profile, defined once with
 zod in `packages/core`: the types, the validation and the generated JSON
 Schema come from the same source. Sections are flexible: *entries* (jobs,
 studies, projects, anything with dates and bullets), *skills* (groups of
-keywords) and *text*. Texts are in French, English or both. A future breaking
-change will be migrated on import. The portfolio reads `profile.json` in this
-format; what only the website needs (screenshots, page copy) sits next to it
-in `site.json`. Details in [packages/core/README.md](../packages/core/README.md).
+keywords) and *text*. Translatable texts are maps keyed by any BCP-47
+language code (`Record<Lang, string>`), and a profile may declare its active
+`languages`; built-in CV and letter labels cover French, English, Dutch and
+German, with `Intl` formatting for any other language. The portfolio reads
+`profile.json` in this format; what only the website needs (screenshots,
+page copy) sits next to it in `site.json`. Details in
+[packages/core/README.md](../packages/core/README.md).
 
 *Rejected:* fixed sections tailored to one person; a hand-written JSON Schema
 (it drifts from the code).
@@ -201,38 +204,52 @@ preflights).
   and points to copy and paste.
 
 Keys stay in this browser (IndexedDB), or in this tab only
-(`sessionStorage`), never in a backup. Two assistants share one frame
-(`src/ai/frame.tsx`: connection, notice, messages, composer, copy and paste).
+(`sessionStorage`), never in a backup. One unified assistant
+(`src/ai/assistant.tsx`, `src/ai/frame.tsx`) serves both the document editor
+and every workspace page. In the editor, a header switch moves between the
+document's own thread (`doc.id`) and the workspace thread (`@carnet`).
 
-The editor's assistant edits through one structured tool only
-(`propose_edits`), whose operations are those of the JSON import, on stable
-ids; every change is reviewed on the page before it applies.
+The assistant uses a two-tier zod-validated tool model (`src/ai/tools.ts`):
 
-The assistant beside every page reads the job search (`src/ai/overview.ts`:
-what needs doing, the applications and what happened with each, the other
-activities, the documents, the profile) to say what to do next, sum up a
-week, prepare an interview or draft a message. It changes nothing in Carnet:
-its one tool, `draft_message`, shows a card to copy or to open in the e-mail
-app. It never receives the visitor's name, contact details or photo, an
-application's contact person or private notes, where an event takes place,
-or attached files; a message comes back signed `{{name}}`, and the name is
-put in on the device. Today hands it a follow-up to draft. It sits beside
-the page on the widest screens, over it below, and takes the whole screen on
-a phone.
+- **On-demand read tools** (`get_application`, `get_document`, `get_profile`,
+  `list_activities`): executed locally through the privacy firewall
+  (`src/ai/privacy.ts`) whenever the model needs full details beyond the lean
+  workspace index.
+- **Terminal proposal tools** (`propose_edits`, `create_document`,
+  `propose_actions`, `propose_profile_edits`, `draft_message`): nothing
+  mutates silently. Every proposal renders as a Review Card (or in blue on
+  the editor's A4 page) where the visitor accepts or refuses each item, with
+  Undo on every accepted change. Destructive deletions (`delete_*`) and
+  marking an application as sent (`markSent`, which freezes documents and
+  attaches PDFs) remain manual actions.
 
-*Rejected:* letting it change the data (a status, an event): a wrong guess
-would go unnoticed in a job search; the visitor acts from the pages.
+Every outbound request passes through `src/ai/privacy.ts`: the assistant
+never receives the visitor's name, contact details, home city or photo, an
+application's contact person or private notes, event or activity places, or
+attached files. Cover-letter headers (`recipient`, `greeting`, `place`) are
+anonymized into `{{contact}}` and `{{city}}` placeholders on the way out and
+restored strictly on the device; drafted messages come back signed
+`{{name}}` and can be logged as a follow-up in one click. CV import explicitly
+warns that pasted CV text goes to the chosen provider and offers a one-click
+local helper to strip e-mail addresses and phone numbers before sending.
 
-A job offer is read once with the provider's own tool
-(`web_fetch_20260318` on every Claude model, OpenRouter's `web_fetch`,
-Gemini's `url_context`; with OpenAI, or when a site blocks it, the visitor
-pastes the text), summarised, and saved once the visitor confirms. Its text is
-treated as data only. Each provider is one module, loaded on demand, over the
-same `fetch` and stream reader.
+Transport (`src/ai/llm.ts`, `src/ai/chat.ts`) handles HTTP 429 and 5xx with
+abortable exponential backoff (honouring `Retry-After`), verifies SSE stream
+completion across all four providers, and enforces the first-use consent
+notice before any outbound AI request.
 
-*Rejected:* free-text edits; reading offers through a proxy of Simon's;
-Anthropic's SDK (408 kB, cached offline by every visitor, for one streamed
-request).
+A job offer can be read directly from the editor, from the application's
+page (`src/ai/offer-card.tsx`), or by pasting a link in chat, using the
+provider's own web-fetch tool (`web_fetch_20260318` on Claude, OpenRouter's
+`web_fetch`, Gemini's `url_context`; with OpenAI, or when a site blocks it,
+the visitor pastes the text), summarised, and saved once confirmed. Its text
+is treated as data only. Each provider is one module, loaded on demand, over
+the same `fetch` and stream reader.
+
+*Rejected:* silent AI mutations or AI deletions (a wrong guess would go
+unnoticed in a job search); free-text edits; reading offers through a proxy
+of Simon's; Anthropic's SDK (408 kB, cached offline by every visitor, for one
+streamed request).
 
 ## 14. Security
 
@@ -258,16 +275,26 @@ leaves, its URL becomes a known path: ids turn into placeholders
 
 ## 16. Languages and URLs
 
-Interface strings sit next to their use as French/English pairs
-(`t("Candidatures", "Applications")`); French strings get their no-break
-spaces automatically. A document has its own language, independent of the
-interface's. URLs are English whatever the language (`/applications`,
-`/settings#backup`): one address per page. Nothing was public before, so no
-old French path redirects.
+Interface copy lives in typed JSON catalogs (`apps/carnet/src/locales/en.json`
+and `fr.json`), verified at compile time for exact key and shape parity
+(`src/locales/index.ts`). Non-fallback locales are lazy-loaded chunks
+precached by the service worker for offline use. Plurals go through
+`Intl.PluralRules` (`tPlural`), inline rich elements through a CSP-safe
+`<RichText>` component (no `dangerouslySetInnerHTML`), dates/numbers/sorting
+through native `Intl.*`, and French strings automatically receive French
+no-break spacing.
 
-*Rejected:* an i18n library and key files (indirection for two languages);
-French and English URLs (two routes for every page, and addresses that change
-with the language).
+Content languages are decoupled from the interface language: a profile and
+each document can use any BCP-47 language tag, with built-in document labels
+and pickers for French, English, Dutch and German. Application channels are
+stored as canonical slugs rendered in the active language. URLs stay English
+in every language (`/applications`, `/settings#backup`): one address per
+page.
+
+*Rejected:* heavy third-party i18n frameworks (zero dependencies needed when
+TypeScript, Vite code-splitting and `Intl.*` cover everything); French and
+English URLs (two routes for every page, and addresses that change with the
+language).
 
 ## 17. The landing page's pictures
 

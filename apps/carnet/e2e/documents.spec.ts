@@ -292,3 +292,28 @@ test("editor: a new name and a link survive the next save", async ({
     applicationId: application.id,
   });
 });
+
+test("multilingual: Dutch document labels and profile language addition", async ({
+  page,
+}) => {
+  const demo = await startDemo(page);
+  await page.goto("/profile");
+  await settled(page);
+  await page.getByRole("button", { name: "Ajouter une langue" }).click();
+  await page.getByRole("button", { name: /Nederlands/ }).click();
+  await expect
+    .poll(async () => (await readStore(page)).profile.languages)
+    .toContain("nl");
+
+  const cv = draft(demo, "cv");
+  await open(page, `/editor/${cv.id}`);
+  await page.getByRole("button", { name: "Langue du document" }).click();
+  await page.getByRole("button", { name: /Nederlands/ }).click();
+  await expect
+    .poll(
+      async () =>
+        (await readStore(page)).documents.find((d) => d.id === cv.id)?.lang,
+    )
+    .toBe("nl");
+  await expect(page.locator(".paper[lang='nl']").first()).toBeVisible();
+});

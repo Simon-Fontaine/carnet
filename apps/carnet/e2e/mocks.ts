@@ -184,72 +184,145 @@ export const importedProfile = {
   ],
 };
 
-/**
- * The assistant beside every page: a follow-up for the application the
- * message names (found by its id in the state the app sent), or a short
- * answer.
- */
-function overviewAnswer(body: Body | null): Answer {
-  // The person's own words, after the state the app sends first.
-  const said = lastUserText(body).split("</carnet_state>").at(-1) ?? "";
-  const english = JSON.stringify(body ?? {}).includes("Reply in English");
-  const say = (fr: string, en: string) => (english ? en : fr);
-  if (!/relance|follow-up/i.test(said))
-    return {
-      text: say(
-        "Trois choses cette semaine :\n- préparer votre entretien ;\n- répondre à l'offre reçue ;\n- relancer la candidature restée sans nouvelles.",
-        "Three things this week:\n- prepare your interview;\n- answer the offer you received;\n- follow up on the application with no news.",
-      ),
-    };
-  // "- Studio Pastel (Chargé de projets événementiels) [k3x9qa]: status…"
-  const lines = strings(body)
-    .join("\n")
-    .matchAll(/^- (.+) \[(\w+)\]: /gm);
-  const named = [...lines].find(([, name]) => said.includes(name));
-  return {
-    text: say("Voici un brouillon de relance.", "Here is a draft follow-up."),
-    tool: {
-      name: "draft_message",
-      input: {
-        application: named?.[2] ?? "",
-        subject: say(
-          "Suivi de ma candidature",
-          "Following up on my application",
-        ),
-        body: say(
-          "Bonjour,\n\nJe me permets de revenir vers vous au sujet de ma candidature. Le poste m'intéresse toujours, et je reste disponible pour un entretien.\n\nBien cordialement,\n{{name}}",
-          "Hello,\n\nI am following up on my application. I am still interested in the position and available for an interview.\n\nKind regards,\n{{name}}",
-        ),
-      },
-    },
-  };
+/** Find an application id mentioned in the prompt from Carnet's context lines. */
+function findAppId(body: Body | null, said: string): string {
+  const all = strings(body).join("\n");
+  // Compact index: "- [id] Company (Position) — ..."
+  for (const [, id, name] of all.matchAll(/^- \[(\w+)\] ([^—\n]+)/gm)) {
+    const clean = name.trim();
+    const company = clean.split(" (")[0].trim();
+    if (said.includes(clean) || (company && said.includes(company))) return id;
+  }
+  // Todo/quiet lines: "- Company (Position) [id]: ..."
+  for (const [, name, id] of all.matchAll(/^- (.+?) \[(\w+)\]: /gm)) {
+    const company = name.split(" (")[0].trim();
+    if (said.includes(name) || (company && said.includes(company))) return id;
+  }
+  return "";
 }
 
+/** Whether a previous round already returned a read-tool result for this user turn. */
+function hasToolResultAfterLastUser(body: Body | null, name: string): boolean {
+  const turns = body?.messages ?? body?.input ?? [];
+  let sawUser = false;
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const turn = turns[i];
+    const text = JSON.stringify(turn);
+    if (text.includes(`"${name}"`) && /tool_result|function_call_output|function_result/.test(text))
+      return true;
+    if (turn?.role === "user" && typeof turn.content === "string") {
+      if (sawUser) break;
+      sawUser = true;
+    }
+    if (turn?.type === "user_input") {
+      if (sawUser) break;
+      sawUser = true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The unified assistant mock: handles offer summaries, CV import, document
+ * edits, follow-ups, multi-step read tools → Review Cards, profile edits, and
+ * general advice.
+ */
 function answerFor(body: Body | null): Answer {
-  const said = lastUserText(body);
+  const full = lastUserText(body);
+  const said = full.split("</carnet_state>").at(-1)?.trim() ?? "";
+  const english = JSON.stringify(body ?? {}).includes("Reply in English");
+  const say = (fr: string, en: string) => (english ? en : fr);
+
   if (toolNames(body).includes("propose_offer_summary"))
     return {
       text: "",
       tool: { name: "propose_offer_summary", input: offerSummary },
     };
-  if (toolNames(body).includes("draft_message")) return overviewAnswer(body);
-  if (said.includes("<cv>")) return { text: JSON.stringify(importedProfile) };
-  if (said.split("</carnet_state>").at(-1)?.includes("Merci"))
-    return { text: "Bien noté. Autre chose à revoir ?" };
-  // Replies in the interface's language, as the system prompt asks.
-  const english = JSON.stringify(body ?? {}).includes("Reply in English");
-  const edits = editsFor(body);
-  if (!edits.length)
+  if (full.includes("<cv>")) return { text: JSON.stringify(importedProfile) };
+  if (/simuler 429/i.test(said))
+    return { text: say("Réponse après nouvelle tentative.", "Reply after retry.") };
+
+  // Two-step read tool -> Action Review Card test flow
+  if (/détails de studio pastel|entretien studio pastel/i.test(said)) {
+    const appId = findAppId(body, "Studio Pastel");
+    if (!hasToolResultAfterLastUser(body, "get_application") && appId) {
+      return {
+        text: "",
+        tool: { name: "get_application", input: { id: appId } },
+      };
+    }
     return {
-      text: english
-        ? "I found nothing to change."
-        : "Je n'ai rien trouvé à changer.",
+      text: say(
+        "J'ai consulté la candidature et je vous propose d'ajouter cet entretien.",
+        "I checked the application and propose adding this interview.",
+      ),
+      tool: {
+        name: "propose_actions",
+        input: {
+          actions: [
+            {
+              action: "add_event",
+              applicationId: appId,
+              kind: "interview",
+              date: "2026-12-15",
+              time: "10:00",
+              note: "Entretien RH",
+              reason: "Suite à votre échange.",
+            },
+          ],
+        },
+      },
     };
+  }
+
+  if (/relance|follow-up/i.test(said)) {
+    const appId = findAppId(body, said);
+    return {
+      text: say("Voici un brouillon de relance.", "Here is a draft follow-up."),
+      tool: {
+        name: "draft_message",
+        input: {
+          application: appId,
+          subject: say(
+            "Suivi de ma candidature",
+            "Following up on my application",
+          ),
+          body: say(
+            "Bonjour,\n\nJe me permets de revenir vers vous au sujet de ma candidature. Le poste m'intéresse toujours, et je reste disponible pour un entretien.\n\nBien cordialement,\n{{name}}",
+            "Hello,\n\nI am following up on my application. I am still interested in the position and available for an interview.\n\nKind regards,\n{{name}}",
+          ),
+        },
+      },
+    };
+  }
+
+  if (/Merci/i.test(said))
+    return { text: "Bien noté. Autre chose à revoir ?" };
+
+  const doc = documentState(body);
+  if (doc && /adapte|modifie|lettre|cv|tailor|edit/i.test(said)) {
+    const edits = editsFor(body);
+    if (!edits.length)
+      return {
+        text: say(
+          "Je n'ai rien trouvé à changer.",
+          "I found nothing to change.",
+        ),
+      };
+    return {
+      text: say(
+        "Voici deux propositions pour coller à l'offre. Vérifiez « Power BI » : votre profil n'en parle pas.",
+        "Here are two suggestions to match the offer. Check “Power BI”: your profile doesn't mention it.",
+      ),
+      tool: { name: "propose_edits", input: { edits } },
+    };
+  }
+
   return {
-    text: english
-      ? "Here are two suggestions to match the offer. Check “Power BI”: your profile doesn't mention it."
-      : "Voici deux propositions pour coller à l'offre. Vérifiez « Power BI » : votre profil n'en parle pas.",
-    tool: { name: "propose_edits", input: { edits } },
+    text: say(
+      "Trois choses cette semaine :\n- préparer votre entretien ;\n- répondre à l'offre reçue ;\n- relancer la candidature restée sans nouvelles.",
+      "Three things this week:\n- prepare your interview;\n- answer the offer you received;\n- follow up on the application with no news.",
+    ),
   };
 }
 
@@ -491,6 +564,8 @@ export async function mockProviders(
     return body;
   };
 
+  let rateLimitedOnce = false;
+
   await context.route("https://api.anthropic.com/**", (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return preflight(route);
@@ -502,6 +577,16 @@ export async function mockProviders(
         last_id: null,
       });
     const body = called("anthropic", request);
+    const said = lastUserText(body).split("</carnet_state>").at(-1) ?? "";
+    if (/simuler 429/i.test(said) && !rateLimitedOnce) {
+      rateLimitedOnce = true;
+      return route.fulfill({
+        status: 429,
+        contentType: "application/json",
+        headers: { ...cors(request), "retry-after": "1" },
+        body: JSON.stringify({ error: { message: "rate limited" } }),
+      });
+    }
     return stream(route, anthropicStream(answerFor(body), body?.model));
   });
 

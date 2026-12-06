@@ -134,6 +134,25 @@ test("floating panels: menus, entry details, nested pickers", async ({
     await expect(dialog, "and only the calendar").toBeVisible();
     await page.screenshot({ path: test.info().outputPath("letter-date.png") });
   });
+
+  await test.step("toasts render in the browser top layer above open dialogs", async () => {
+    await page.goto("/welcome");
+    await settled(page);
+    await page.getByRole("button", { name: /Importer mon CV existant/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByLabel("Texte de votre CV")
+      .fill(
+        "Alex Exemple — Comptable\nalex@example.org · +32 470 12 34 56\nExpérience en comptabilité générale et clôtures mensuelles depuis 2020.",
+      );
+    await dialog
+      .getByRole("button", { name: "Retirer e-mail et téléphone" })
+      .click();
+    const toast = page.locator('[popover="manual"]:popover-open');
+    await expect(toast).toBeVisible();
+    await expect(toast).toContainText("E-mail et téléphone retirés");
+  });
 });
 
 test("fields keep their size when focused or edited", async ({ page }) => {

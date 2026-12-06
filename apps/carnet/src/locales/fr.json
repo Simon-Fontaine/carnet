@@ -279,8 +279,8 @@
   "ai.translateIntoEnglish": "Traduire en anglais",
   "ai.translateIntoFrench": "Traduire en français",
   "ai.unknownTerms": {
-    "one": "À vérifier : {terms} n'apparaît pas dans votre profil.",
-    "other": "À vérifier : {terms} n'apparaissent pas dans votre profil."
+    "one": "À vérifier : {terms} ne figure nulle part dans votre profil.",
+    "other": "À vérifier : {terms} ne figurent nulle part dans votre profil."
   },
   "ai.unusableProposals": {
     "one": "{count} proposition inutilisable",

@@ -9,7 +9,7 @@ by each app: no build step, no npm release.
 | `@carnet/core/profile` | The profile format: types, `parseProfile`, `publicProfile` and helpers (the zod schema itself is in `/schema`) |
 | `@carnet/core/cv`, `/letter` | A document's selection and wording, resolved into exactly what the page shows; `TEMPLATE` |
 | `@carnet/core/paper`, `/paper.css` | The "Classique" A4 template: `CvPaper`, `LetterPaper` |
-| `@carnet/core/text`, `/format`, `/labels`, `/names` | French and English texts and spacing, dates, places and links, document labels, file names |
+| `@carnet/core/text`, `/format`, `/labels`, `/names` | Multilingual texts (`Record<Lang, string>`), French spacing, `Intl` dates/places/links, document labels (FR, EN, NL, DE), file names |
 | `@carnet/core/tokens.css`, `/icon`, `/papicons`, `/cn` | Design tokens, Papicons, class merging |
 | `@carnet/core/consent` | The visitor's choice about analytics: storage, Global Privacy Control, the consent card's behaviour |
 | `@carnet/core/profile.schema.json` | The format as a JSON Schema, generated from the code |
@@ -68,10 +68,13 @@ portfolio reads it from `apps/portfolio/src/content/profile.json`.
 }
 ```
 
-**Texts.** A text is either the same in every language (`"Java"`) or one per
-language (`{ "fr": "Projets", "en": "Projects" }`). When a language is
-missing, the other one is used, so a French-only profile still gives an
-English CV to adapt.
+**Texts.** A text is either the same in every language (`"Java"`) or a map
+keyed by BCP-47 language code (`{ "fr": "Projets", "en": "Projects", "nl": "Projecten" }`).
+A profile may list its active `languages` (e.g. `["fr", "en", "nl"]`). Built-in
+document templates (`docLabels`) ship for French, English, Dutch and German,
+and any other BCP-47 language code formats dates with `Intl`. When a language
+is missing on a field, `tr()` falls back to the profile's preferred languages
+so a single-language profile still renders cleanly in another language.
 
 **Sections.** The profile is a list of sections in their default order (each
 CV picks its own). Three kinds:

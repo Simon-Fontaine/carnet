@@ -14,15 +14,16 @@ Both apps use React 19 and Tailwind CSS 4.
 
 - Applications with their timeline, follow-up reminders and a "no reply"
   delay, and the other job-search activities.
-- A CV and a cover letter for each offer, edited directly on the A4 page,
-  over as many pages as needed, and saved as PDF by the browser. Sent
-  documents are frozen.
+- A CV and a cover letter for each offer (in French, English, Dutch, German
+  or any BCP-47 language), edited directly on the A4 page, over as many pages
+  as needed, and saved as PDF by the browser. Sent documents are frozen.
 - The job-search record to hand in, printed or as an Excel file.
-- An optional AI assistant, in the editor and beside every page: it tailors
-  a document (every change reviewed on the page), says what to do next and
-  drafts follow-ups. The visitor's own OpenRouter, Anthropic, OpenAI or
-  Google Gemini account, straight from the browser, or copy and paste with
-  any AI.
+- An optional, unified AI assistant across every page and inside the editor:
+  it reads your Carnet data on demand, tailors CVs and letters (every change
+  reviewed on the page), proposes application/event/activity/profile updates
+  in Review Cards with Undo, reads job offers, and drafts follow-ups. Connects
+  directly from the browser to OpenRouter, Anthropic, OpenAI or Google Gemini,
+  or works via copy and paste with any AI.
 - No account and no server: the data stays in the browser, backed up as a
   ZIP file or, in Chrome and Edge, automatically to a folder.
 - A short guided tour on the first visit, played again from Settings.
