@@ -730,10 +730,9 @@ export default function ProfilePage() {
                     }
                   />
                 </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_2fr]">
-                  <PlainField
+                <div className="flex flex-col gap-4">
+                  <TextField
                     label={t("Ville", "City")}
-                    autoComplete="address-level2"
                     maxLength={80}
                     value={contact.location?.city}
                     onChange={(city) =>

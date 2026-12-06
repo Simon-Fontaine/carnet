@@ -43,7 +43,9 @@ export function formatPeriod(
 /** "Namur, Belgique"; just the city or the country when the other is missing. */
 export function formatPlace(place: Place | undefined, lang: Lang) {
   if (!place) return "";
-  return [place.city, tr(place.country, lang)].filter(Boolean).join(", ");
+  return [tr(place.city, lang), tr(place.country, lang)]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** "https://www.example.com/" → "example.com" */

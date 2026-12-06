@@ -89,8 +89,26 @@
           "type": "object",
           "properties": {
             "city": {
-              "type": "string",
-              "maxLength": 80
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "fr": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "en": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
             },
             "country": {
               "anyOf": [
@@ -323,8 +341,26 @@
                       "type": "object",
                       "properties": {
                         "city": {
-                          "type": "string",
-                          "maxLength": 80
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 80
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fr": {
+                                  "type": "string",
+                                  "maxLength": 80
+                                },
+                                "en": {
+                                  "type": "string",
+                                  "maxLength": 80
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          ]
                         },
                         "country": {
                           "anyOf": [

@@ -35,7 +35,6 @@ import {
   ItemsField,
   lacking,
   PeriodFields,
-  PlainField,
   TagsField,
   TextField,
   UrlField,
@@ -58,7 +57,7 @@ export function assign<T extends object, K extends keyof T>(
 
 /** City and country together; nothing when both are empty. */
 export function placeOf(
-  city: string | undefined,
+  city: ProfileText | undefined,
   country: ProfileText | undefined,
 ): Place | undefined {
   if (!city && !country) return undefined;
@@ -74,6 +73,7 @@ const entryTexts = (e: Entry) => [
   e.subtitle,
   e.note,
   e.summary,
+  e.location?.city,
   e.location?.country,
   ...(e.highlights ?? []).map((h) => h.text),
 ];
@@ -108,7 +108,9 @@ export function untranslated(profile: Profile) {
     places.push({ ...place, order });
   };
   check([profile.headline, profile.summary], { selector: "#identity" });
-  check([profile.contact.location?.country], { selector: "#contact" });
+  check([profile.contact.location?.city, profile.contact.location?.country], {
+    selector: "#contact",
+  });
   for (const s of profile.sections) {
     check([s.title], { selector: `[data-rename="${s.id}"]`, rename: s.id });
     if (s.kind === "text") check([s.text], { selector: `#s-${s.id}` });
@@ -448,8 +450,8 @@ function EntryFields({
         value={entry.period}
         onChange={(period) => change((e) => assign(e, "period", period))}
       />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_2fr]">
-        <PlainField
+      <div className="flex flex-col gap-4">
+        <TextField
           label={t("Ville", "City")}
           maxLength={80}
           value={entry.location?.city}

@@ -234,10 +234,17 @@ export function EntryDetailsPopover({
                 <PlainField
                   label={t("Ville", "City")}
                   maxLength={80}
-                  value={entry.location?.city}
+                  value={tr(entry.location?.city, lang)}
                   onChange={(city) =>
                     patchEntry((e) =>
-                      assign(e, "location", placeOf(city, e.location?.country)),
+                      assign(
+                        e,
+                        "location",
+                        placeOf(
+                          writeText(e.location?.city, lang, city, lang),
+                          e.location?.country,
+                        ),
+                      ),
                     )
                   }
                 />

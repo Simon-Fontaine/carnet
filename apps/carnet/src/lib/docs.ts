@@ -13,6 +13,7 @@ import { docLabels } from "@carnet/core/labels";
 import { type LetterView, resolveLetter } from "@carnet/core/letter";
 import { cvFileName, letterFileName } from "@carnet/core/names";
 import type { Profile } from "@carnet/core/profile";
+import { tr } from "@carnet/core/text";
 import { uiLang } from "~/i18n";
 import { today } from "./dates";
 import { docTitle, letterFromApplication } from "./letter";
@@ -133,7 +134,7 @@ export function newLetter(
     frozen: null,
     headline: from ? { ...from.headline } : {},
     recipient: application ? prefill.recipient : (from?.recipient ?? ""),
-    place: profile.contact.location?.city ?? "",
+    place: tr(profile.contact.location?.city, language),
     date: today(),
     subject: application || !from ? prefill.subject : from.subject,
     greeting: application || !sameLang ? prefill.greeting : from.greeting,
