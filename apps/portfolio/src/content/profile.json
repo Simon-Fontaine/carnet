@@ -2,7 +2,7 @@
   "$schema": "https://carnet.simonfontaine.com/profile.schema.json",
   "format": "carnet-profile",
   "version": 1,
-  "updated": "2026-12-06T11:21:22Z",
+  "updated": "2026-12-06T11:47:09Z",
   "name": "Simon Fontaine",
   "headline": {
     "fr": "Développeur logiciel junior | Web, données et systèmes",
@@ -197,6 +197,7 @@
             "fr": "Travail de fin d'études",
             "en": "Final-year project"
           },
+          "url": "https://youtu.be/CzO8PFONphM",
           "repository": "https://github.com/Simon-Fontaine/tfe-2026",
           "period": {
             "start": "2026"
@@ -356,6 +357,7 @@
             "fr": "Summer School à Seneca Polytechnic, équipe internationale",
             "en": "Seneca Polytechnic Summer School, international team"
           },
+          "url": "https://youtu.be/A4a4fkZdzzU",
           "repository": "https://github.com/Simon-Fontaine/rnss25-group-7-simon-guillaume-rehat-mostafa",
           "period": {
             "start": "2025-07"

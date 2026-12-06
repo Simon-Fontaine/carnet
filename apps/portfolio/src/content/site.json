@@ -42,7 +42,23 @@
       ]
     },
     "scrimflow": {
-      "featured": true
+      "featured": true,
+      "screenshots": [
+        {
+          "src": "/images/projects/scrimflow-ocr.webp",
+          "alt": {
+            "fr": "Écran de validation des résultats extraits par OCR Gemini dans Scrimflow (données de démonstration)",
+            "en": "Scrimflow result review screen showing maps extracted via Gemini OCR (demo data)"
+          }
+        },
+        {
+          "src": "/images/projects/scrimflow-scrim.webp",
+          "alt": {
+            "fr": "Page de détail d'un scrim dans Scrimflow montrant l'historique de négociation et la double confirmation (données de démonstration)",
+            "en": "Scrimflow scrim detail page showing negotiation history and dual-team confirmation (demo data)"
+          }
+        }
+      ]
     },
     "enterprise-network": {
       "featured": true
