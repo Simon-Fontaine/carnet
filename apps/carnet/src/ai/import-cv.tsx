@@ -106,7 +106,7 @@ function period(v: unknown) {
 const place = (v: unknown) =>
   typeof v === "string" && v.trim()
     ? { city: v.trim() }
-    : isObj(v) && typeof v.city === "string"
+    : isObj(v) && (typeof v.city === "string" || isObj(v.city))
       ? v
       : undefined;
 
@@ -196,7 +196,7 @@ const keepDraft = (text: string) => writePref(DRAFT, text || null, "tab");
 
 function Preview({ profile }: { profile: Profile }) {
   const lang = uiLang();
-  const city = profile.contact.location?.city;
+  const city = tr(profile.contact.location?.city, lang);
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-line p-4">
       <div>

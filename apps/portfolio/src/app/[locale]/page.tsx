@@ -24,7 +24,7 @@ function personJsonLd(content: Content) {
     email: `mailto:${content.email}`,
     address: {
       "@type": "PostalAddress",
-      addressLocality: place?.city,
+      addressLocality: say(place?.city),
       addressCountry: say(place?.country),
     },
     sameAs: content.social.map((link) => link.url),

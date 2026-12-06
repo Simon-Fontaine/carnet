@@ -53,8 +53,16 @@ const period = z.strictObject({
     .describe('Omit for a single date; "present" for something ongoing.'),
 });
 
+const shortText = z.union([
+  z.string().max(80),
+  z.strictObject({
+    fr: z.string().max(80).optional(),
+    en: z.string().max(80).optional(),
+  }),
+]);
+
 const place = z.strictObject({
-  city: z.string().max(80),
+  city: shortText,
   country: text.optional(),
 });
 

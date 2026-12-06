@@ -162,9 +162,9 @@ export const ui = {
         title: { fr: "Responsable et contact", en: "Owner and contact" },
         text: {
           fr: (email: string) =>
-            `Simon Fontaine, à Uccle (Belgique). Pour toute question ou pour exercer vos droits : ${email}.`,
+            `Simon Fontaine, à Bruxelles (Belgique). Pour toute question ou pour exercer vos droits : ${email}.`,
           en: (email: string) =>
-            `Simon Fontaine, in Uccle, Belgium. For any question, or to exercise your rights: ${email}.`,
+            `Simon Fontaine, in Brussels, Belgium. For any question, or to exercise your rights: ${email}.`,
         },
       },
       preferences: {
