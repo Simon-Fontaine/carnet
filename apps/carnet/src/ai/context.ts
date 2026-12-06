@@ -14,24 +14,37 @@ import {
   SUMMARY,
 } from "@carnet/core/cv";
 import { formatPeriod, formatPlace, letterDate } from "@carnet/core/format";
-import { docLabels } from "@carnet/core/labels";
-import type { Entry, Profile, ProfileText } from "@carnet/core/profile";
+import { labelsFor } from "@carnet/core/labels";
+import {
+  type Entry,
+  type Profile,
+  type ProfileText,
+  profileLanguages,
+} from "@carnet/core/profile";
 import { type Lang, tr } from "@carnet/core/text";
 import { MM, type Pagination } from "~/lib/paginate";
 import type { Application, CvDoc, Doc, LetterDoc } from "~/lib/types";
 
-/** A text in both languages when they differ, else once. */
-type Wording = { key: string; text?: string; fr?: string; en?: string };
+/** A text across the profile's active languages when they differ, else once. */
+type Wording = { key: string; text?: string } & Record<
+  string,
+  string | undefined
+>;
 
-function wording(key: string, value: (lang: Lang) => string): Wording | null {
-  const fr = value("fr");
-  const en = value("en");
-  if (!fr && !en) return null;
-  return fr === en || !en
-    ? { key, text: fr }
-    : !fr
-      ? { key, text: en }
-      : { key, fr, en };
+function wording(
+  key: string,
+  langs: readonly Lang[],
+  value: (lang: Lang) => string,
+): Wording | null {
+  const entries = langs
+    .map((l) => [l, value(l)] as const)
+    .filter(([, v]) => Boolean(v));
+  if (!entries.length) return null;
+  const unique = new Set(entries.map(([, v]) => v));
+  if (unique.size === 1) return { key, text: entries[0][1] };
+  const out: Wording = { key };
+  for (const [l, v] of entries) out[l] = v;
+  return out;
 }
 
 function override(doc: CvDoc, key: string, lang: Lang, base: string) {
@@ -43,19 +56,22 @@ function override(doc: CvDoc, key: string, lang: Lang, base: string) {
 function joinItems(items: ProfileText[], lang: Lang) {
   const values = items.map((item) => tr(item, lang));
   const compound = values.some((v) => /[,–]/.test(v));
-  return values.join(compound ? docLabels[lang].listSeparator : ", ");
+  return values.join(compound ? labelsFor(lang).listSeparator : ", ");
 }
 
 export function cvState(doc: CvDoc, profile: Profile) {
+  const activeLangs = [
+    ...new Set([doc.lang, ...profileLanguages(profile, doc.lang)]),
+  ];
   const text = (key: string, base: (lang: Lang) => string) =>
-    wording(key, (lang) => override(doc, key, lang, base(lang)));
+    wording(key, activeLangs, (lang) => override(doc, key, lang, base(lang)));
   const sections = normalizeSections(doc.sections, profile).map((cvSection) => {
     const sid = cvSection.id;
     if (sid === SUMMARY)
       return {
         id: sid,
         shown: cvSection.on,
-        title: text(`title:${sid}`, (lang) => docLabels[lang].summary),
+        title: text(`title:${sid}`, (lang) => labelsFor(lang).summary),
         content: text(SUMMARY, (lang) => tr(profile.summary, lang)),
       };
     const section = profile.sections.find((s) => s.id === sid);
@@ -117,7 +133,7 @@ export function cvState(doc: CvDoc, profile: Profile) {
           key: `${sid}:${id}`,
           shown: Boolean(cvEntry),
           dates: entry.period
-            ? formatPeriod(entry.period, doc.lang, docLabels[doc.lang].present)
+            ? formatPeriod(entry.period, doc.lang, labelsFor(doc.lang).present)
             : undefined,
           place: formatPlace(entry.location, doc.lang) || undefined,
           hidden_lines: cvEntry?.hide?.length ? cvEntry.hide : undefined,
@@ -157,7 +173,7 @@ export function letterState(doc: LetterDoc, profile: Profile) {
     ),
     recipient: field("recipient", doc.recipient),
     place_and_date: doc.date
-      ? docLabels[doc.lang].placeDate(doc.place, letterDate(doc.date, doc.lang))
+      ? labelsFor(doc.lang).placeDate(doc.place, letterDate(doc.date, doc.lang))
       : doc.place,
     subject: field("subject", doc.subject),
     greeting: field("greeting", doc.greeting),
@@ -182,7 +198,7 @@ export function profileDigest(profile: Profile, lang: Lang): string {
     else
       for (const e of section.entries) {
         const facts = [
-          e.period ? formatPeriod(e.period, lang, docLabels[lang].present) : "",
+          e.period ? formatPeriod(e.period, lang, labelsFor(lang).present) : "",
           formatPlace(e.location, lang),
         ].filter(Boolean);
         const head = [tr(e.title, lang), tr(e.subtitle, lang)]

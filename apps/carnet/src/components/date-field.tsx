@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { t, uiLang } from "~/i18n";
+import { locale, t, type UiLang, uiLang } from "~/i18n";
 import {
   describe,
   monthName,
@@ -92,10 +92,28 @@ function Picker({
 const months = (short = false) =>
   Array.from({ length: 12 }, (_, i) => capitalize(monthName(i + 1, short)));
 
-const WEEKDAYS = {
-  fr: ["Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di"],
-  en: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
-};
+/** Monday–Sunday short weekday headers from Intl, for the active locale. */
+const weekdayCache = new Map<string, string[]>();
+function weekdays(): string[] {
+  const loc = locale();
+  const cached = weekdayCache.get(loc);
+  if (cached) return cached;
+  const fmt = new Intl.DateTimeFormat(loc, {
+    weekday: "short",
+    timeZone: "UTC",
+  });
+  // 2024-01-01 is a Monday.
+  const list = Array.from({ length: 7 }, (_, i) =>
+    capitalize(
+      fmt
+        .format(Date.UTC(2024, 0, 1 + i))
+        .replace(/\.$/, "")
+        .slice(0, 2),
+    ),
+  );
+  weekdayCache.set(loc, list);
+  return list;
+}
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -315,8 +333,8 @@ export function DateField({
         </div>
 
         <div className="mb-1 grid grid-cols-7 text-center text-xs font-medium text-ink-3">
-          {WEEKDAYS[lang].map((w) => (
-            <span key={w} className="py-1">
+          {weekdays().map((w, i) => (
+            <span key={`${i}-${w}`} className="py-1">
               {w}
             </span>
           ))}
@@ -394,9 +412,9 @@ export function DateField({
   );
 }
 
-function formatMonthDisplay(value: string | undefined, lang: "fr" | "en") {
+function formatMonthDisplay(value: string | undefined, _lang: UiLang) {
   if (!value) return "";
-  if (value === "present") return lang === "fr" ? "Aujourd'hui" : "Present";
+  if (value === "present") return t("Aujourd'hui", "Present");
   const m = /^(\d{4})-(\d{2})$/.exec(value);
   if (m) {
     const month = Number(m[2]);

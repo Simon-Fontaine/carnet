@@ -16,7 +16,7 @@ import {
   normalizeSections,
   SUMMARY,
 } from "@carnet/core/cv";
-import { docLabels } from "@carnet/core/labels";
+import { labelsFor } from "@carnet/core/labels";
 import {
   CvPaper,
   type EditableText,
@@ -258,9 +258,9 @@ export function Editor({ initial }: { initial: Doc }) {
             recipient: t("Destinataire", "Recipient"),
             placeDate: t("Lieu, date", "Place, date"),
             subject: t("Objet de la lettre", "Subject of the letter"),
-            greeting: docLabels[lang].greeting,
+            greeting: labelsFor(lang).greeting,
             paragraph: t("Écrivez ici…", "Write here…"),
-            closing: docLabels[lang].closing,
+            closing: labelsFor(lang).closing,
           },
           onBulletEnter: (block, bulletId, before, after) => {
             const [sid, entryId] = block.split(":");
@@ -362,8 +362,8 @@ export function Editor({ initial }: { initial: Doc }) {
     if (next === lang) return;
     update((d) => {
       if (d.kind === "cv") return { ...d, lang: next };
-      const before = docLabels[d.lang];
-      const after = docLabels[next];
+      const before = labelsFor(d.lang);
+      const after = labelsFor(next);
       return {
         ...d,
         lang: next,

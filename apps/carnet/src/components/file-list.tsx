@@ -7,7 +7,7 @@
 
 import { cn } from "@carnet/core/cn";
 import { useRef, useState, useTransition } from "react";
-import { t } from "~/i18n";
+import { locale, t } from "~/i18n";
 import { deleteFile, renameFile, restoreFile, uploadFile } from "~/lib/actions";
 import { downloadFile, openFile } from "~/lib/files";
 import type { FileRecord } from "~/lib/types";
@@ -25,15 +25,20 @@ import { Button, IconButton, Input } from "./ui";
 
 export function formatSize(bytes: number) {
   if (!bytes) return "";
-  return bytes < 1024 * 1024
-    ? t(
-        `${Math.max(1, Math.round(bytes / 1024))} Ko`,
-        `${Math.max(1, Math.round(bytes / 1024))} KB`,
-      )
-    : t(
-        `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`,
-        `${(bytes / 1024 / 1024).toFixed(1)} MB`,
-      );
+  const loc = locale();
+  if (bytes < 1024 * 1024) {
+    const kb = Math.max(1, Math.round(bytes / 1024));
+    const num = new Intl.NumberFormat(loc, { maximumFractionDigits: 0 }).format(
+      kb,
+    );
+    return t(`${num} Ko`, `${num} KB`);
+  }
+  const mb = bytes / 1024 / 1024;
+  const num = new Intl.NumberFormat(loc, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(mb);
+  return t(`${num} Mo`, `${num} MB`);
 }
 
 function upload(

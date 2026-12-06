@@ -1,4 +1,6 @@
 import { cn } from "@carnet/core/cn";
+import { profileLanguages } from "@carnet/core/profile";
+import { langName } from "@carnet/core/text";
 import { type ReactNode, useRef, useState, useTransition } from "react";
 import { DateField } from "~/components/date-field";
 import { AddFileButton, FileList } from "~/components/file-list";
@@ -8,6 +10,7 @@ import {
   InlineField,
   InlineSelect,
 } from "~/components/inline-field";
+import { contentLangOptions, displayLang } from "~/components/lang-select";
 import {
   attempt,
   ConfirmDialog,
@@ -29,7 +32,7 @@ import {
   IconButton,
   Input,
 } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, uiLang } from "~/i18n";
 import {
   createCv,
   createLetter,
@@ -49,6 +52,7 @@ import {
   today,
 } from "~/lib/dates";
 import { openFile } from "~/lib/files";
+import { useStore } from "~/lib/store";
 import type {
   Application,
   FileRecord,
@@ -94,8 +98,10 @@ export interface Shown {
 
 export type Templates = { id: string; title: string; lang: string }[];
 
-const langName = (lang: string) =>
-  lang === "fr" ? t("En français", "In French") : t("En anglais", "In English");
+const inLangName = (lang: string) => {
+  const name = langName(lang, uiLang());
+  return t(`En ${name}`, `In ${name}`);
+};
 
 function StatusMenu({
   application,
@@ -443,7 +449,7 @@ function DocumentsCard({
                   hint={
                     template.lang === application.lang
                       ? undefined
-                      : langName(template.lang)
+                      : inLangName(template.lang)
                   }
                   onSelect={() => {
                     close();
@@ -525,7 +531,7 @@ function DocumentsCard({
                       hint={
                         letter.lang === application.lang
                           ? undefined
-                          : langName(letter.lang)
+                          : inLangName(letter.lang)
                       }
                       onSelect={() => {
                         close();
@@ -585,6 +591,12 @@ function DocumentsCard({
 }
 
 function DetailsCard({ application }: { application: Application }) {
+  const store = useStore();
+  const ui = uiLang();
+  const langOptions = contentLangOptions([
+    application.lang,
+    ...profileLanguages(store.profile),
+  ]);
   const save = (field: keyof Application) => (value: string) =>
     updateApplication(application.id, { [field]: value });
   return (
@@ -613,10 +625,10 @@ function DetailsCard({ application }: { application: Application }) {
         <InlineSelect
           label={t("Langue", "Language")}
           value={application.lang}
-          options={[
-            { value: "fr", label: t("Français", "French") },
-            { value: "en", label: t("Anglais", "English") },
-          ]}
+          options={langOptions.map((code) => ({
+            value: code,
+            label: displayLang(code, ui),
+          }))}
           onSave={(lang) => updateApplication(application.id, { lang })}
         />
       </div>

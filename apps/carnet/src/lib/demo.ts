@@ -43,6 +43,7 @@ export function demoProfile(): Profile {
   return {
     format: PROFILE_FORMAT,
     version: PROFILE_VERSION,
+    languages: ["fr", "en"],
     name: "John Doe",
     headline: both(
       "Chargé de communication et d'événements",
@@ -256,7 +257,7 @@ const seeds: Seed[] = [
     ],
     location: "Namur",
     kind: "offer",
-    channel: "LinkedIn",
+    channel: "linkedin",
     sent: 18,
     status: "in_process",
     contact: "Claire Dubois (RH)",
@@ -301,7 +302,7 @@ const seeds: Seed[] = [
     ],
     location: "Liège",
     kind: "offer",
-    channel: "Site d'offres",
+    channel: "job_board",
     sent: 34,
     status: "offer",
     description: [
@@ -348,7 +349,7 @@ const seeds: Seed[] = [
     position: ["Chargé de communication", "Communication Officer"],
     location: "Gembloux",
     kind: "offer",
-    channel: "Portail carrières",
+    channel: "careers_portal",
     sent: 3,
     status: "sent",
     events: [
@@ -364,7 +365,7 @@ const seeds: Seed[] = [
     position: ["Chargé de projets événementiels", "Event Project Officer"],
     location: "Liège",
     kind: "offer",
-    channel: "Service public de l'emploi",
+    channel: "employment_service",
     // Quiet long enough for Today's "no news" reminder (staleDays), not
     // yet "no response" (noResponseDays).
     sent: 19,
@@ -375,7 +376,7 @@ const seeds: Seed[] = [
     position: ["Rédacteur web", "Web Writer"],
     location: "Namur",
     kind: "spontaneous",
-    channel: "E-mail",
+    channel: "email",
     sent: 21,
     status: "sent",
     events: [
@@ -391,7 +392,7 @@ const seeds: Seed[] = [
     position: ["Assistant marketing", "Marketing Assistant"],
     location: ["Bruxelles", "Brussels"],
     kind: "offer",
-    channel: "Indeed",
+    channel: "indeed",
     sent: 45,
     status: "sent",
   },
@@ -400,7 +401,7 @@ const seeds: Seed[] = [
     position: ["Chargé des publics", "Visitor Engagement Officer"],
     location: "Soignies",
     kind: "spontaneous",
-    channel: "E-mail",
+    channel: "email",
     sent: 22,
     status: "on_hold",
     events: [
@@ -426,7 +427,7 @@ const seeds: Seed[] = [
     position: ["Community manager", "Community Manager"],
     location: "Namur",
     kind: "offer",
-    channel: "Site de l'entreprise",
+    channel: "company_site",
     sent: 31,
     status: "rejected",
     events: [
@@ -448,7 +449,7 @@ const seeds: Seed[] = [
     ],
     location: "Namur",
     kind: "agency",
-    channel: "Agence d'intérim",
+    channel: "temping_agency",
     sent: 40,
     status: "withdrawn",
     events: [
@@ -472,7 +473,7 @@ const seeds: Seed[] = [
     position: ["Assistant éditorial", "Editorial Assistant"],
     location: ["Bruxelles", "Brussels"],
     kind: "offer",
-    channel: "LinkedIn",
+    channel: "linkedin",
     sent: 62,
     status: "rejected",
     events: [

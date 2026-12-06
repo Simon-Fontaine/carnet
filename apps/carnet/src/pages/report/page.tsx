@@ -89,7 +89,7 @@ async function excel(report: Report) {
       ]),
     },
     {
-      name: report.lang === "fr" ? "Résumé" : "Summary",
+      name: text.summarySheet,
       columns: [
         {
           title: `${report.name} · ${text.period(short(report.from), short(report.to), short(report.madeOn))}`,

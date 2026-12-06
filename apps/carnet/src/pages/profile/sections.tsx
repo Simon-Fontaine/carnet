@@ -39,7 +39,7 @@ import {
 import {
   BulletsField,
   ItemsField,
-  lacking,
+  missingLangs,
   PeriodFields,
   TagsField,
   TextField,
@@ -72,7 +72,11 @@ export function placeOf(
 
 /** The text as the editor shows it in a title or a list. */
 export const shownIn = (writing: Writing) => (text: ProfileText | undefined) =>
-  tr(text, writing === "both" ? uiLang() : writing);
+  tr(
+    text,
+    writing.shown.includes(uiLang()) ? uiLang() : writing.shown[0],
+    writing.languages,
+  );
 
 const entryTexts = (e: Entry) => [
   e.title,
@@ -84,8 +88,10 @@ const entryTexts = (e: Entry) => [
   ...(e.highlights ?? []).map((h) => h.text),
 ];
 const groupTexts = (g: SkillGroup) => [g.name, ...g.items];
-const untranslatedIn = (texts: (ProfileText | undefined)[]) =>
-  texts.some((text) => lacking(text) !== null);
+const untranslatedIn = (
+  texts: (ProfileText | undefined)[],
+  targets: readonly string[],
+) => texts.some((text) => missingLangs(text, targets).length > 0);
 
 /** Where texts still lack a language: what to open, and where to look. */
 export interface Untranslated {
@@ -98,8 +104,8 @@ export interface Untranslated {
   rename?: string;
 }
 
-/** The texts written in one language only, side by side: how many, and where. */
-export function untranslated(profile: Profile) {
+/** The texts missing a translation across `targets` (the profile's active languages). */
+export function untranslated(profile: Profile, targets: readonly string[]) {
   const places: Untranslated[] = [];
   let count = 0;
   let order = 0;
@@ -108,7 +114,9 @@ export function untranslated(profile: Profile) {
     place: Omit<Untranslated, "order">,
   ) => {
     order++;
-    const missing = texts.filter((text) => lacking(text) !== null).length;
+    const missing = texts.filter(
+      (text) => missingLangs(text, targets).length > 0,
+    ).length;
     if (!missing) return;
     count += missing;
     places.push({ ...place, order });
@@ -464,7 +472,8 @@ function EntriesBody({
                   .join(" · ")}
                 handle={handle}
                 untranslated={
-                  writing === "both" && untranslatedIn(entryTexts(entry))
+                  writing.languages.length > 1 &&
+                  untranslatedIn(entryTexts(entry), writing.shown)
                 }
                 open={open === key}
                 onToggle={() => {
@@ -564,7 +573,8 @@ function SkillsBody({
                 subtitle={group.items.map(shown).join(", ")}
                 handle={handle}
                 untranslated={
-                  writing === "both" && untranslatedIn(groupTexts(group))
+                  writing.languages.length > 1 &&
+                  untranslatedIn(groupTexts(group), writing.shown)
                 }
                 open={open === key}
                 onToggle={() => {

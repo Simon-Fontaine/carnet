@@ -22,6 +22,16 @@
       "type": "string",
       "maxLength": 40
     },
+    "languages": {
+      "description": "Languages actively maintained in this profile.",
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+        "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
+      }
+    },
     "name": {
       "type": "string",
       "minLength": 1,
@@ -35,20 +45,18 @@
         },
         {
           "type": "object",
-          "properties": {
-            "fr": {
-              "type": "string",
-              "maxLength": 4000
-            },
-            "en": {
-              "type": "string",
-              "maxLength": 4000
-            }
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
           },
-          "additionalProperties": false
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 4000
+          }
         }
       ],
-      "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+      "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
     },
     "summary": {
       "anyOf": [
@@ -58,20 +66,18 @@
         },
         {
           "type": "object",
-          "properties": {
-            "fr": {
-              "type": "string",
-              "maxLength": 4000
-            },
-            "en": {
-              "type": "string",
-              "maxLength": 4000
-            }
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
           },
-          "additionalProperties": false
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 4000
+          }
         }
       ],
-      "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+      "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
     },
     "contact": {
       "type": "object",
@@ -96,17 +102,15 @@
                 },
                 {
                   "type": "object",
-                  "properties": {
-                    "fr": {
-                      "type": "string",
-                      "maxLength": 80
-                    },
-                    "en": {
-                      "type": "string",
-                      "maxLength": 80
-                    }
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                    "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                   },
-                  "additionalProperties": false
+                  "additionalProperties": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
                 }
               ]
             },
@@ -118,20 +122,18 @@
                 },
                 {
                   "type": "object",
-                  "properties": {
-                    "fr": {
-                      "type": "string",
-                      "maxLength": 4000
-                    },
-                    "en": {
-                      "type": "string",
-                      "maxLength": 4000
-                    }
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                    "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                   },
-                  "additionalProperties": false
+                  "additionalProperties": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
                 }
               ],
-              "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+              "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
             }
           },
           "required": [
@@ -202,20 +204,18 @@
                   },
                   {
                     "type": "object",
-                    "properties": {
-                      "fr": {
-                        "type": "string",
-                        "maxLength": 4000
-                      },
-                      "en": {
-                        "type": "string",
-                        "maxLength": 4000
-                      }
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                      "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                     },
-                    "additionalProperties": false
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 4000
+                    }
                   }
                 ],
-                "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+                "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
               },
               "entries": {
                 "maxItems": 60,
@@ -236,17 +236,15 @@
                         },
                         {
                           "type": "object",
-                          "properties": {
-                            "fr": {
-                              "type": "string",
-                              "maxLength": 4000
-                            },
-                            "en": {
-                              "type": "string",
-                              "maxLength": 4000
-                            }
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                            "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                           },
-                          "additionalProperties": false
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 4000
+                          }
                         }
                       ],
                       "description": "Job title, degree, project name…"
@@ -260,17 +258,15 @@
                         },
                         {
                           "type": "object",
-                          "properties": {
-                            "fr": {
-                              "type": "string",
-                              "maxLength": 4000
-                            },
-                            "en": {
-                              "type": "string",
-                              "maxLength": 4000
-                            }
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                            "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                           },
-                          "additionalProperties": false
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 4000
+                          }
                         }
                       ]
                     },
@@ -283,17 +279,15 @@
                         },
                         {
                           "type": "object",
-                          "properties": {
-                            "fr": {
-                              "type": "string",
-                              "maxLength": 4000
-                            },
-                            "en": {
-                              "type": "string",
-                              "maxLength": 4000
-                            }
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                            "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                           },
-                          "additionalProperties": false
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 4000
+                          }
                         }
                       ]
                     },
@@ -348,17 +342,15 @@
                             },
                             {
                               "type": "object",
-                              "properties": {
-                                "fr": {
-                                  "type": "string",
-                                  "maxLength": 80
-                                },
-                                "en": {
-                                  "type": "string",
-                                  "maxLength": 80
-                                }
+                              "propertyNames": {
+                                "type": "string",
+                                "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                                "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                               },
-                              "additionalProperties": false
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 80
+                              }
                             }
                           ]
                         },
@@ -370,20 +362,18 @@
                             },
                             {
                               "type": "object",
-                              "properties": {
-                                "fr": {
-                                  "type": "string",
-                                  "maxLength": 4000
-                                },
-                                "en": {
-                                  "type": "string",
-                                  "maxLength": 4000
-                                }
+                              "propertyNames": {
+                                "type": "string",
+                                "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                                "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                               },
-                              "additionalProperties": false
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 4000
+                              }
                             }
                           ],
-                          "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+                          "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
                         }
                       },
                       "required": [
@@ -399,20 +389,18 @@
                         },
                         {
                           "type": "object",
-                          "properties": {
-                            "fr": {
-                              "type": "string",
-                              "maxLength": 4000
-                            },
-                            "en": {
-                              "type": "string",
-                              "maxLength": 4000
-                            }
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                            "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                           },
-                          "additionalProperties": false
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 4000
+                          }
                         }
                       ],
-                      "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+                      "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
                     },
                     "tags": {
                       "description": "Tools or technologies.",
@@ -442,20 +430,18 @@
                               },
                               {
                                 "type": "object",
-                                "properties": {
-                                  "fr": {
-                                    "type": "string",
-                                    "maxLength": 4000
-                                  },
-                                  "en": {
-                                    "type": "string",
-                                    "maxLength": 4000
-                                  }
+                                "propertyNames": {
+                                  "type": "string",
+                                  "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                                  "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                                 },
-                                "additionalProperties": false
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "maxLength": 4000
+                                }
                               }
                             ],
-                            "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+                            "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
                           }
                         },
                         "required": [
@@ -502,20 +488,18 @@
                   },
                   {
                     "type": "object",
-                    "properties": {
-                      "fr": {
-                        "type": "string",
-                        "maxLength": 4000
-                      },
-                      "en": {
-                        "type": "string",
-                        "maxLength": 4000
-                      }
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                      "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                     },
-                    "additionalProperties": false
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 4000
+                    }
                   }
                 ],
-                "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+                "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
               },
               "groups": {
                 "maxItems": 30,
@@ -536,20 +520,18 @@
                         },
                         {
                           "type": "object",
-                          "properties": {
-                            "fr": {
-                              "type": "string",
-                              "maxLength": 4000
-                            },
-                            "en": {
-                              "type": "string",
-                              "maxLength": 4000
-                            }
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                            "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                           },
-                          "additionalProperties": false
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 4000
+                          }
                         }
                       ],
-                      "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+                      "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
                     },
                     "items": {
                       "maxItems": 60,
@@ -562,20 +544,18 @@
                           },
                           {
                             "type": "object",
-                            "properties": {
-                              "fr": {
-                                "type": "string",
-                                "maxLength": 4000
-                              },
-                              "en": {
-                                "type": "string",
-                                "maxLength": 4000
-                              }
+                            "propertyNames": {
+                              "type": "string",
+                              "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                              "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                             },
-                            "additionalProperties": false
+                            "additionalProperties": {
+                              "type": "string",
+                              "maxLength": 4000
+                            }
                           }
                         ],
-                        "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+                        "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
                       }
                     }
                   },
@@ -616,20 +596,18 @@
                   },
                   {
                     "type": "object",
-                    "properties": {
-                      "fr": {
-                        "type": "string",
-                        "maxLength": 4000
-                      },
-                      "en": {
-                        "type": "string",
-                        "maxLength": 4000
-                      }
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                      "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                     },
-                    "additionalProperties": false
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 4000
+                    }
                   }
                 ],
-                "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+                "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
               },
               "text": {
                 "anyOf": [
@@ -639,20 +617,18 @@
                   },
                   {
                     "type": "object",
-                    "properties": {
-                      "fr": {
-                        "type": "string",
-                        "maxLength": 4000
-                      },
-                      "en": {
-                        "type": "string",
-                        "maxLength": 4000
-                      }
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                      "description": "BCP-47 language code, e.g. \"fr\", \"en\", \"nl\", \"de\"."
                     },
-                    "additionalProperties": false
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 4000
+                    }
                   }
                 ],
-                "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\" })."
+                "description": "The same text in every language (\"Java\"), or one per language ({ \"fr\": \"Projets\", \"en\": \"Projects\", \"nl\": \"Projecten\" })."
               }
             },
             "required": [

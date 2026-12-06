@@ -77,14 +77,20 @@ const monthWords: [string, number][] = [
   ["janvier", 1],
   ["janv", 1],
   ["january", 1],
+  ["januari", 1],
+  ["januar", 1],
   ["jan", 1],
   ["fevrier", 2],
   ["fevr", 2],
   ["fev", 2],
   ["february", 2],
+  ["februari", 2],
+  ["februar", 2],
   ["feb", 2],
   ["mars", 3],
   ["march", 3],
+  ["maart", 3],
+  ["marz", 3],
   ["mar", 3],
   ["avril", 4],
   ["avr", 4],
@@ -92,15 +98,19 @@ const monthWords: [string, number][] = [
   ["apr", 4],
   ["mai", 5],
   ["may", 5],
+  ["mei", 5],
   ["juin", 6],
   ["june", 6],
+  ["juni", 6],
   ["jun", 6],
   ["juillet", 7],
   ["juil", 7],
   ["july", 7],
+  ["juli", 7],
   ["jul", 7],
   ["aout", 8],
   ["august", 8],
+  ["augustus", 8],
   ["aug", 8],
   ["septembre", 9],
   ["september", 9],
@@ -108,13 +118,17 @@ const monthWords: [string, number][] = [
   ["sep", 9],
   ["octobre", 10],
   ["october", 10],
+  ["oktober", 10],
   ["oct", 10],
+  ["okt", 10],
   ["novembre", 11],
   ["november", 11],
   ["nov", 11],
   ["decembre", 12],
   ["december", 12],
+  ["dezember", 12],
   ["dec", 12],
+  ["dez", 12],
 ];
 
 const weekdays =
@@ -195,14 +209,23 @@ export function parseDate(
     aujourdhui: 0,
     auj: 0,
     today: 0,
+    vandaag: 0,
+    heute: 0,
     hier: -1,
     yesterday: -1,
+    gisteren: -1,
+    gestern: -1,
     "avant-hier": -2,
     "avant hier": -2,
+    eergisteren: -2,
+    vorgestern: -2,
     demain: 1,
     tomorrow: 1,
+    morgen: 1,
     "apres-demain": 2,
     "apres demain": 2,
+    overmorgen: 2,
+    ubermorgen: 2,
   };
   if (text in relative) return done(addDays(ref, relative[text]));
 
@@ -359,25 +382,29 @@ export function compact(value: string, ref = today()): string {
   return `${prefix}${pad(p.day)}/${pad(p.month)}`;
 }
 
-/** "aujourd'hui", "hier", "il y a 6 jours", "dans 3 semaines" (or in English). */
+const relFormats = new Map<string, Intl.RelativeTimeFormat>();
+function relFormat() {
+  const loc = locale();
+  let fmt = relFormats.get(loc);
+  if (!fmt) {
+    fmt = new Intl.RelativeTimeFormat(loc, { numeric: "auto" });
+    relFormats.set(loc, fmt);
+  }
+  return fmt;
+}
+
+/** "aujourd'hui", "hier", "il y a 6 jours", "dans 3 semaines" (via Intl.RelativeTimeFormat). */
 export function relative(value: string, ref = today()): string {
   const p = parts(value);
   if (!p) return "";
   if (!p.day) return describe(value);
   const diff = daysBetween(ref, startOf(value));
-  if (diff === 0) return t("aujourd'hui", "today");
-  if (diff === -1) return t("hier", "yesterday");
-  if (diff === 1) return t("demain", "tomorrow");
   const n = Math.abs(diff);
-  const amount =
-    n < 14
-      ? t(`${n} jours`, `${n} days`)
-      : n < 60
-        ? t(`${Math.round(n / 7)} semaines`, `${Math.round(n / 7)} weeks`)
-        : t(`${Math.round(n / 30)} mois`, `${Math.round(n / 30)} months`);
-  return diff < 0
-    ? t(`il y a ${amount}`, `${amount} ago`)
-    : t(`dans ${amount}`, `in ${amount}`);
+  const sign = diff < 0 ? -1 : 1;
+  const fmt = relFormat();
+  if (n < 14) return fmt.format(diff, "day");
+  if (n < 60) return fmt.format(sign * Math.round(n / 7), "week");
+  return fmt.format(sign * Math.round(n / 30), "month");
 }
 
 /** "le 12 novembre 2026" / "en janvier 2027" / "vers le 12 novembre 2026" (or EN equivalents). */

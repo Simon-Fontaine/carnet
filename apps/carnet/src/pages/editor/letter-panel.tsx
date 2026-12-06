@@ -3,13 +3,14 @@
  * controls on top and the searchable library of paragraphs from earlier letters
  * right below, ready to insert in one click.
  */
+import { langName } from "@carnet/core/text";
 import { useMemo, useState } from "react";
 import { AccentPicker } from "~/components/accent-picker";
 import { DateField } from "~/components/date-field";
 import { Icon } from "~/components/icons";
 import { toast } from "~/components/overlays";
 import { Button, Field, IconButton, Input } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, uiLang } from "~/i18n";
 import { addAccent } from "~/lib/actions";
 import { short } from "~/lib/dates";
 import { letterFromApplication } from "~/lib/letter";
@@ -245,7 +246,7 @@ export function LetterPanel({
                   <span className="truncate text-xs text-ink-3">
                     {p.from}
                     {p.lang !== doc.lang &&
-                      ` · ${p.lang === "fr" ? t("français", "French") : t("anglais", "English")}`}
+                      ` · ${langName(p.lang, uiLang())}`}
                   </span>
                   <Button
                     size="sm"

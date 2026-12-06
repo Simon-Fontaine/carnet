@@ -11,10 +11,10 @@ import { needsOutcome, shownStatus } from "./insights";
 import {
   type ApplicationKind,
   answerKinds,
-  type Lang,
   type ShownStatus,
   type Store,
   shownStatuses,
+  type UiLang,
 } from "./types";
 import {
   activityInfo,
@@ -44,6 +44,8 @@ export const reportText = {
       `Période du ${from} au ${to} · établi le ${made}`,
     applications: "Candidatures",
     activities: "Autres démarches",
+    summarySheet: "Résumé",
+    pagePrefix: "Page ",
     none: "Aucune candidature envoyée pendant cette période.",
     noActivity: "Aucune autre démarche pendant cette période.",
     noAnswer: "Pas de réponse à ce jour",
@@ -120,6 +122,8 @@ export const reportText = {
       `Period from ${from} to ${to} · made on ${made}`,
     applications: "Applications",
     activities: "Other job-search activities",
+    summarySheet: "Summary",
+    pagePrefix: "Page ",
     none: "No application sent during this period.",
     noActivity: "No other activity during this period.",
     noAnswer: "No answer so far",
@@ -173,7 +177,7 @@ export const reportText = {
       ];
     },
   },
-} satisfies Record<Lang, unknown>;
+} satisfies Record<UiLang, unknown>;
 
 interface Summary {
   total: number;
@@ -211,7 +215,7 @@ export interface ReportActivity {
 }
 
 export interface Report {
-  lang: Lang;
+  lang: UiLang;
   organisation: string;
   name: string;
   /** Header lines under the name: subtitle, organisation, registration, since. */
@@ -224,7 +228,7 @@ export interface Report {
   activities: ReportActivity[];
 }
 
-export const reportLang = (): Lang => uiLang();
+export const reportLang = (): UiLang => uiLang();
 
 /** Default period: since the registration date (or the last 3 months). */
 export function defaultPeriod(store: Store) {
@@ -259,7 +263,10 @@ export function buildReport(store: Store, from: string, to: string): Report {
         const doc = store.documents.find((d) => d.id === f.documentId);
         if (doc?.kind === "cv" || /^CV\b/.test(f.label))
           return text.sentFiles.cv;
-        if (doc?.kind === "letter" || /^(Lettre|Cover letter)/i.test(f.label))
+        if (
+          doc?.kind === "letter" ||
+          /^(Lettre|Cover letter|Motivatiebrief|Anschreiben)/i.test(f.label)
+        )
           return text.sentFiles.letter;
         return lowerFirst(f.label);
       });

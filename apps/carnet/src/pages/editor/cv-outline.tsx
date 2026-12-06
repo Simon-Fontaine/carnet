@@ -17,7 +17,7 @@ import {
   SUMMARY,
 } from "@carnet/core/cv";
 import { formatPeriod } from "@carnet/core/format";
-import { docLabels } from "@carnet/core/labels";
+import { labelsFor } from "@carnet/core/labels";
 import type { Profile, Section } from "@carnet/core/profile";
 import { tr } from "@carnet/core/text";
 import { useEffect, useState } from "react";
@@ -81,7 +81,7 @@ function outline(doc: CvDoc, profile: Profile, lang: Lang): OutlineSection[] {
           {
             id: sid,
             kind: "summary",
-            title: own(`title:${SUMMARY}`, docLabels[lang].summary),
+            title: own(`title:${SUMMARY}`, labelsFor(lang).summary),
             on,
             entries: [],
           },
@@ -161,7 +161,7 @@ function outline(doc: CvDoc, profile: Profile, lang: Lang): OutlineSection[] {
           sub:
             tr(entry?.subtitle, lang) ||
             (entry?.period
-              ? formatPeriod(entry.period, lang, docLabels[lang].present)
+              ? formatPeriod(entry.period, lang, labelsFor(lang).present)
               : ""),
           included,
           bullets: included ? bullets : [],

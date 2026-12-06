@@ -15,8 +15,9 @@ import {
   normalizeSections,
 } from "@carnet/core/cv";
 import type { Profile } from "@carnet/core/profile";
+import { LANG_CODE_RE, langName, tr } from "@carnet/core/text";
 import { z } from "zod";
-import { t } from "~/i18n";
+import { t, uiLang } from "~/i18n";
 import { cvView, letterView } from "~/lib/docs";
 import { newId } from "~/lib/store";
 import type { CvDoc, Doc, Lang, LetterDoc, Settings } from "~/lib/types";
@@ -67,7 +68,11 @@ export const editSchema = z.discriminatedUnion("op", [
     reason,
   }),
   z.object({ op: z.literal("remove_paragraph"), key, reason }),
-  z.object({ op: z.literal("set_lang"), lang: z.enum(["fr", "en"]), reason }),
+  z.object({
+    op: z.literal("set_lang"),
+    lang: z.string().regex(LANG_CODE_RE),
+    reason,
+  }),
 ]);
 export type Edit = z.infer<typeof editSchema>;
 
@@ -98,8 +103,8 @@ export const editJsonSchema = {
     },
     lang: {
       type: "string",
-      enum: ["fr", "en"],
-      description: "set_lang: the document's new language.",
+      description:
+        'set_lang: the document\'s new language code (e.g. "fr", "en", "nl", "de").',
     },
     reason: {
       type: "string",
@@ -398,17 +403,16 @@ function describe(
   source: Source,
   lang: Lang,
 ): { label: string; before: string } {
-  if (edit.op === "set_lang")
+  if (edit.op === "set_lang") {
+    const targetName = langName(edit.lang, uiLang());
     return {
-      label:
-        edit.lang === "en"
-          ? t("Passer le document en anglais", "Switch the document to English")
-          : t(
-              "Passer le document en français",
-              "Switch the document to French",
-            ),
+      label: t(
+        `Passer le document en ${targetName}`,
+        `Switch the document to ${targetName}`,
+      ),
       before: "",
     };
+  }
   if (doc.kind === "letter") {
     const names: Record<string, string> = {
       recipient: t("Destinataire", "Recipient"),
@@ -458,20 +462,12 @@ function describe(
       const e = profileSection.entries.find((x) => x.id === entry);
       return (
         fieldByKey(view, `${section}:${entry}:title`)?.value ??
-        (e
-          ? typeof e.title === "string"
-            ? e.title
-            : (e.title[lang] ?? e.title.fr ?? e.title.en ?? "")
-          : "")
+        (e ? tr(e.title, lang) : "")
       );
     }
     if (profileSection.kind === "skills") {
       const g = profileSection.groups.find((x) => x.id === entry);
-      return g
-        ? typeof g.name === "string"
-          ? g.name
-          : (g.name[lang] ?? g.name.fr ?? g.name.en ?? "")
-        : "";
+      return g ? tr(g.name, lang) : "";
     }
     return "";
   })();

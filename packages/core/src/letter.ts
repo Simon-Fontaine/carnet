@@ -8,7 +8,7 @@ import {
   type TextOverride,
 } from "./cv.ts";
 import { letterDate } from "./format.ts";
-import { docLabels } from "./labels.ts";
+import { labelsFor } from "./labels.ts";
 import type { Profile } from "./schema.ts";
 import { type Lang, tr } from "./text.ts";
 
@@ -54,7 +54,7 @@ export function resolveLetter(
   options: CvOptions = {},
 ): LetterView {
   const lang = letter.lang;
-  const labels = docLabels[lang];
+  const labels = labelsFor(lang);
   const base = tr(profile.headline, lang);
   const own = letter.headline[lang];
   const headline: Field = {

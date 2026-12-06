@@ -78,11 +78,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
     const profile: Profile = emptyProfile(lang);
     profile.name = name.trim();
     const title = headline.trim();
-    profile.headline = !title
-      ? ""
-      : lang === "fr"
-        ? { fr: title }
-        : { en: title };
+    profile.headline = title ? { [lang]: title } : "";
     profile.contact = {
       links: [],
       ...(email.trim() && { email: email.trim() }),

@@ -8,16 +8,18 @@ import { ascii } from "@carnet/core/names";
 import {
   type Link,
   type Profile,
-  type ProfileText,
   parseProfile,
+  profileLanguages,
   publicProfile,
 } from "@carnet/core/profile";
-import { tr } from "@carnet/core/text";
+import { docLangs, isLang, type Lang, tr } from "@carnet/core/text";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Icon } from "~/components/icons";
+import { displayLang } from "~/components/lang-select";
 import {
   attempt,
   MenuItem,
+  MenuSeparator,
   Popover,
   toast,
   undoToast,
@@ -28,15 +30,15 @@ import {
   Button,
   Card,
   IconButton,
+  Input,
   PageHeader,
-  Segmented,
   Select,
 } from "~/components/ui";
-import { t, uiLang } from "~/i18n";
+import { t, uiLang, useUiLang } from "~/i18n";
 import { createCv, editProfile, saveProfile } from "~/lib/actions";
 import { downloadBlob } from "~/lib/files";
 import { readPref, writePref } from "~/lib/prefs";
-import { useStore } from "~/lib/store";
+import { getStore, useStore } from "~/lib/store";
 import { navigate } from "~/router";
 import {
   FieldLabel,
@@ -77,52 +79,124 @@ const update: Update = (change) => {
 
 const WRITING_KEY = "carnet-profile-writing";
 
-/** Both languages when any text has both; otherwise the one most used. */
-function guessWriting(profile: Profile): Writing {
-  let fr = 0;
-  let en = 0;
-  let both = false;
-  const visit = (text: ProfileText | undefined) => {
-    if (!text || typeof text === "string") return;
-    if (text.fr && text.en) both = true;
-    else if (text.fr) fr++;
-    else if (text.en) en++;
+function useWriting(profile: Profile) {
+  const languages = profileLanguages(profile, uiLang());
+  const [shown, setShown] = useState<[Lang] | [Lang, Lang]>(() => {
+    const saved = readPref(WRITING_KEY);
+    if (saved) {
+      const parts = saved.split(",").filter((l) => languages.includes(l));
+      if (parts.length === 2 && parts[0] !== parts[1])
+        return [parts[0], parts[1]];
+      if (parts.length === 1) return [parts[0]];
+    }
+    return languages.length === 2
+      ? [languages[0], languages[1]]
+      : [languages[0]];
+  });
+
+  // Keep visible languages valid if the profile's language list changes.
+  const valid: [Lang] | [Lang, Lang] = (() => {
+    const kept = shown.filter((l) => languages.includes(l));
+    if (kept.length === 2 && kept[0] !== kept[1]) return [kept[0], kept[1]];
+    if (kept.length === 1) return [kept[0]];
+    return [languages[0]];
+  })();
+
+  const choose = (next: [Lang] | [Lang, Lang]) => {
+    setShown(next);
+    writePref(WRITING_KEY, next.join(","));
   };
-  visit(profile.headline);
-  visit(profile.summary);
-  for (const section of profile.sections) {
-    visit(section.title);
-    if (section.kind === "text") visit(section.text);
-    if (section.kind === "skills")
-      for (const group of section.groups) {
-        visit(group.name);
-        group.items.forEach(visit);
-      }
-    if (section.kind === "entries")
-      for (const entry of section.entries) {
-        visit(entry.title);
-        visit(entry.subtitle);
-        visit(entry.summary);
-        for (const h of entry.highlights ?? []) visit(h.text);
-      }
-  }
-  if (both) return "both";
-  if (fr || en) return en > fr ? "en" : "fr";
-  return uiLang();
+
+  const writing: Writing = { languages, shown: valid };
+  return { writing, choose };
 }
 
-function useWriting(profile: Profile) {
-  const [writing, setWriting] = useState<Writing>(() => {
-    const saved = readPref(WRITING_KEY);
-    return saved === "fr" || saved === "en" || saved === "both"
-      ? saved
-      : guessWriting(profile);
-  });
-  const choose = (next: Writing) => {
-    setWriting(next);
-    writePref(WRITING_KEY, next);
-  };
-  return [writing, choose] as const;
+/** Add a new language to the profile (built-in FR/EN/NL/DE or any BCP-47 code). */
+function AddLanguageMenu({
+  existing,
+  onAdd,
+}: {
+  existing: readonly Lang[];
+  onAdd: (lang: Lang) => void;
+}) {
+  const ui = useUiLang();
+  const [custom, setCustom] = useState("");
+  const [customOpen, setCustomOpen] = useState(false);
+  const candidates = docLangs.filter((l) => !existing.includes(l));
+  const normalized = custom.trim().toLowerCase().replace(/_/, "-");
+  const formatted = normalized.includes("-")
+    ? `${normalized.split("-")[0]}-${normalized.split("-")[1].toUpperCase()}`
+    : normalized;
+  const customValid = isLang(formatted) && !existing.includes(formatted);
+
+  return (
+    <Popover
+      align="start"
+      button={(props) => (
+        <Button size="sm" variant="ghost" icon="plus" {...props}>
+          {t("Ajouter une langue", "Add a language")}
+        </Button>
+      )}
+    >
+      {(close) => (
+        <div className="min-w-44">
+          {candidates.map((code) => (
+            <MenuItem
+              key={code}
+              onSelect={() => {
+                close();
+                setCustomOpen(false);
+                onAdd(code);
+              }}
+            >
+              <span className="flex items-center gap-2">
+                <span className="w-7 text-xs font-semibold text-ink-3 uppercase">
+                  {code}
+                </span>
+                <span>{displayLang(code, ui)}</span>
+              </span>
+            </MenuItem>
+          ))}
+          {candidates.length > 0 && <MenuSeparator />}
+          {customOpen ? (
+            <form
+              className="flex items-center gap-1.5 px-2 py-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!customValid) return;
+                onAdd(formatted);
+                setCustom("");
+                setCustomOpen(false);
+                close();
+              }}
+            >
+              <Input
+                autoFocus
+                value={custom}
+                onChange={(e) => setCustom(e.target.value)}
+                placeholder="es, it, pt…"
+                aria-label={t("Code de langue (ISO)", "Language code (ISO)")}
+                className="h-7 w-24 text-sm"
+                maxLength={8}
+              />
+              <Button
+                size="sm"
+                variant="primary"
+                type="submit"
+                disabled={!customValid}
+              >
+                OK
+              </Button>
+            </form>
+          ) : (
+            <MenuItem icon="plus" onSelect={() => setCustomOpen(true)}>
+              {t("Autre langue…", "Other language…")}
+            </MenuItem>
+          )}
+        </div>
+      )}
+    </Popover>
+  );
 }
 
 function exportProfile(profile: Profile, forWebsite: boolean) {
@@ -386,12 +460,46 @@ function jump(id: string) {
 }
 
 export default function ProfilePage() {
+  const ui = useUiLang();
   const store = useStore();
   const profile = store.profile;
-  const [writing, setWriting] = useWriting(profile);
+  const { writing, choose: setShown } = useWriting(profile);
   const [open, setOpen] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+
+  const addLanguage = (code: Lang) => {
+    const next = [...new Set([...writing.languages, code])];
+    update((p) => {
+      p.languages = next;
+    });
+    setShown([writing.shown[0], code]);
+  };
+
+  const removeLanguage = (code: Lang) => {
+    if (writing.languages.length <= 1) return;
+    const before = [...writing.languages];
+    const next = before.filter((l) => l !== code);
+    update((p) => {
+      p.languages = next;
+    });
+    const remaining = writing.shown.filter((l) => l !== code);
+    setShown(
+      remaining.length === 2
+        ? [remaining[0], remaining[1]]
+        : [remaining[0] ?? next[0]],
+    );
+    undoToast(
+      t(
+        `${displayLang(code, ui)} retiré des langues du profil`,
+        `${displayLang(code, ui)} removed from profile languages`,
+      ),
+      () =>
+        update((p) => {
+          p.languages = before;
+        }),
+    );
+  };
   const hasCv = store.documents.some((d) => d.kind === "cv");
   // Something to export beyond a name: an entry, a skill group or a text.
   const hasContent = profile.sections.some((s) =>
@@ -399,7 +507,7 @@ export default function ProfilePage() {
       ? s.entries.length > 0
       : s.kind === "skills"
         ? s.groups.length > 0
-        : tr(s.text, "fr").trim() !== "",
+        : tr(s.text, writing.shown[0], writing.languages).trim() !== "",
   );
   const shown = shownIn(writing);
   const state: SectionState = { update, open, setOpen, fresh, setFresh };
@@ -422,8 +530,11 @@ export default function ProfilePage() {
     );
   };
 
-  // Side by side: what is left to translate, and the way from one to the next.
-  const missing = writing === "both" ? untranslated(profile) : null;
+  // Multi-language: what is left to translate across the shown languages.
+  const missing =
+    writing.languages.length > 1
+      ? untranslated(profile, writing.shown)
+      : null;
   const [visited, setVisited] = useState(0);
   const nextMissing = () => {
     const places = missing?.places ?? [];
@@ -577,40 +688,118 @@ export default function ProfilePage() {
 
           <div className="flex min-w-0 flex-col gap-10">
             <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface px-4 py-3 shadow-sm">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+              <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className="text-sm font-medium text-ink-2"
+                  className="mr-1 text-sm font-medium text-ink-2"
                   aria-hidden="true"
                 >
-                  {t("Langue du profil", "Profile language")}
+                  {writing.languages.length > 1
+                    ? t("Langues du profil", "Profile languages")
+                    : t("Langue du profil", "Profile language")}
                 </span>
-                <Segmented<Writing>
-                  size="sm"
-                  label={t("Langue du profil", "Profile language")}
-                  value={writing}
-                  onChange={setWriting}
-                  options={[
-                    { value: "fr", label: "Français", lang: "fr" },
-                    { value: "en", label: "English", lang: "en" },
-                    { value: "both", label: t("Les deux", "Both") },
-                  ]}
-                />
+                <div
+                  role="group"
+                  aria-label={t("Langues du profil", "Profile languages")}
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {writing.languages.map((code) => {
+                    const active =
+                      writing.shown.length === 1 && writing.shown[0] === code;
+                    return (
+                      <span
+                        key={code}
+                        className="inline-flex items-center rounded-md border border-line bg-bg"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setShown([code])}
+                          className={
+                            active
+                              ? "h-7 rounded-l-md bg-accent-soft px-2.5 text-sm font-medium text-accent"
+                              : "h-7 rounded-l-md px-2.5 text-sm text-ink-2 hover:bg-hover hover:text-ink"
+                          }
+                        >
+                          {displayLang(code, ui)}
+                        </button>
+                        {writing.languages.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label={t(
+                              `Retirer ${displayLang(code, ui)}`,
+                              `Remove ${displayLang(code, ui)}`,
+                            )}
+                            onClick={() => removeLanguage(code)}
+                            className="flex h-7 w-6 items-center justify-center rounded-r-md text-ink-3 hover:bg-hover hover:text-ink"
+                          >
+                            <Icon name="x" size="xs" />
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
+                  {writing.languages.length === 2 && (
+                    <Button
+                      size="sm"
+                      variant={writing.shown.length === 2 ? "secondary" : "ghost"}
+                      aria-pressed={writing.shown.length === 2}
+                      className={
+                        writing.shown.length === 2
+                          ? "border-accent bg-accent-soft text-accent"
+                          : undefined
+                      }
+                      onClick={() =>
+                        setShown([writing.languages[0], writing.languages[1]])
+                      }
+                    >
+                      {t("Côte à côte", "Side by side")}
+                    </Button>
+                  )}
+                  {writing.languages.length > 2 && (
+                    <Select
+                      aria-label={t(
+                        "Comparer côte à côte avec",
+                        "Compare side by side with",
+                      )}
+                      value={writing.shown[1] ?? ""}
+                      onChange={(e) => {
+                        const target = e.target.value;
+                        setShown(
+                          target
+                            ? [writing.shown[0], target]
+                            : [writing.shown[0]],
+                        );
+                      }}
+                      className="h-7 w-auto text-sm"
+                    >
+                      <option value="">
+                        {t("Comparer avec…", "Compare with…")}
+                      </option>
+                      {writing.languages
+                        .filter((l) => l !== writing.shown[0])
+                        .map((code) => (
+                          <option key={code} value={code}>
+                            {displayLang(code, ui)}
+                          </option>
+                        ))}
+                    </Select>
+                  )}
+                  <AddLanguageMenu
+                    existing={writing.languages}
+                    onAdd={addLanguage}
+                  />
+                </div>
               </div>
               <p className="text-sm text-ink-3">
-                {writing === "both"
+                {writing.languages.length > 1
                   ? t(
-                      "Chaque CV prend les textes de sa langue, et ceux de l'autre où il manque une traduction.",
-                      "Each CV takes the texts in its language, and the other language's where a translation is missing.",
+                      "Chaque CV prend les textes de sa langue, et une autre langue où il manque une traduction.",
+                      "Each CV takes texts in its language, and another language where a translation is missing.",
                     )
-                  : writing === "fr"
-                    ? t(
-                        "Un CV en anglais reprend ces textes en français : traduisez-les dans le CV, ou ici avec « Les deux ».",
-                        'An English CV reuses these French texts: translate them in the CV, or here with "Both".',
-                      )
-                    : t(
-                        "Un CV en français reprend ces textes en anglais : traduisez-les dans le CV, ou ici avec « Les deux ».",
-                        'A French CV reuses these English texts: translate them in the CV, or here with "Both".',
-                      )}
+                  : t(
+                      "Un CV dans une autre langue reprend ces textes : traduisez-les dans le CV, ou ajoutez une langue ici.",
+                      "A CV in another language reuses these texts: translate them in the CV, or add a language here.",
+                    )}
               </p>
               {missing &&
                 (missing.count ? (

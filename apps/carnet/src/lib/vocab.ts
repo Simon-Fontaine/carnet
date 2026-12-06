@@ -3,13 +3,15 @@
  * follow the interface language (they are getters over French/English pairs).
  */
 import type { Tone } from "~/components/ui";
-import { type Lang, t, uiLang } from "~/i18n";
-import type {
-  ActivityKind,
-  ApplicationKind,
-  EventKind,
-  ShownStatus,
-  Status,
+import { t, type UiLang, uiLang } from "~/i18n";
+import {
+  type ActivityKind,
+  type ApplicationKind,
+  type ChannelId,
+  channelIds,
+  type EventKind,
+  type ShownStatus,
+  type Status,
 } from "./types";
 
 type Bi = readonly [fr: string, en: string];
@@ -34,7 +36,7 @@ function bi<T>(spec: Record<string, unknown>): T {
 export function labelIn<T extends object>(
   info: T,
   key: keyof T & string,
-  lang: "fr" | "en",
+  lang: UiLang,
 ): string {
   const pair = (info as Record<symbol, Record<string, unknown>>)[PAIRS]?.[key];
   return Array.isArray(pair) ? pair[lang === "en" ? 1 : 0] : String(info[key]);
@@ -241,36 +243,30 @@ export const activityInfo: Record<ActivityKind, { label: string; tone: Tone }> =
   };
 
 /**
- * The ways an application is sent: a fixed list, chosen in a menu. The
- * stored value is the French name (stable across languages); `channelLabel`
- * shows it in the interface language.
+ * The ways an application is sent: canonical slugs stored in data, rendered
+ * in the interface (or report/AI) language by `channelLabel`.
  */
-export const channels = [
-  "Site de l'entreprise",
-  "Portail carrières",
-  "LinkedIn",
-  "Indeed",
-  "Site d'offres",
-  "Service public de l'emploi",
-  "E-mail",
-  "Agence d'intérim",
-  "Site de l'agence",
-  "Sur place",
-  "Autre",
-];
+export const channels: readonly string[] = channelIds;
 
-const channelsEn: Record<string, string> = {
-  "Site de l'entreprise": "Company website",
-  "Portail carrières": "Careers portal",
-  "Site d'offres": "Job board",
-  "Service public de l'emploi": "Public employment service",
-  "E-mail": "E-mail",
-  "Agence d'intérim": "Temping agency",
-  "Site de l'agence": "Agency website",
-  "Sur place": "In person",
-  Autre: "Other",
+const channelPairs: Record<ChannelId, Bi> = {
+  company_site: ["Site de l'entreprise", "Company website"],
+  careers_portal: ["Portail carrières", "Careers portal"],
+  linkedin: ["LinkedIn", "LinkedIn"],
+  indeed: ["Indeed", "Indeed"],
+  job_board: ["Site d'offres", "Job board"],
+  employment_service: [
+    "Service public de l'emploi",
+    "Public employment service",
+  ],
+  email: ["E-mail", "E-mail"],
+  temping_agency: ["Agence d'intérim", "Temping agency"],
+  agency_site: ["Site de l'agence", "Agency website"],
+  in_person: ["Sur place", "In person"],
+  other: ["Autre", "Other"],
 };
 
-export function channelLabel(value: string, lang: Lang = uiLang()): string {
-  return lang === "en" ? (channelsEn[value] ?? value) : value;
+export function channelLabel(value: string, lang: UiLang = uiLang()): string {
+  const pair = channelPairs[value as ChannelId];
+  if (!pair) return value;
+  return lang === "en" ? pair[1] : pair[0];
 }

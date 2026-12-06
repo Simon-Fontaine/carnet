@@ -4,6 +4,7 @@
  * action is synchronous: it returns its result, or throws when the input is
  * wrong. Only the ones that read a file or replace everything wait.
  */
+import { labelsFor } from "@carnet/core/labels";
 import { attachmentFileName, extensionOf, stem } from "@carnet/core/names";
 import {
   type Entry,
@@ -394,9 +395,7 @@ export function markSent(
           label:
             doc.kind === "cv"
               ? `CV (${doc.lang.toUpperCase()})`
-              : doc.lang === "fr"
-                ? "Lettre de motivation"
-                : "Cover letter",
+              : labelsFor(doc.lang).letterKind,
           name: pdfName(doc, store.profile, application),
           sha: uploaded?.sha ?? "",
           size: uploaded?.size ?? 0,

@@ -11,7 +11,7 @@ import {
   normalizeSections,
   SUMMARY,
 } from "@carnet/core/cv";
-import { docLabels } from "@carnet/core/labels";
+import { labelsFor } from "@carnet/core/labels";
 import {
   type Entry,
   newId,
@@ -73,7 +73,7 @@ export function AddContentDialog({
     .filter((s) => !s.on)
     .map((s) => {
       if (s.id === SUMMARY)
-        return { id: SUMMARY, label: docLabels[lang].summary };
+        return { id: SUMMARY, label: labelsFor(lang).summary };
       const p = profile.sections.find((x) => x.id === s.id);
       return p ? { id: p.id, label: tr(p.title, lang) || p.id } : null;
     })
@@ -146,7 +146,7 @@ export function AddContentDialog({
         title: { [lang]: entryTitle.trim() },
         ...(subtitle.trim() ? { subtitle: { [lang]: subtitle.trim() } } : {}),
         ...(period ? { period } : {}),
-        ...(city.trim() ? { location: { city: city.trim() } } : {}),
+        ...(city.trim() ? { location: { city: { [lang]: city.trim() } } } : {}),
         ...(firstBullet.trim()
           ? {
               highlights: [

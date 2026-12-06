@@ -1,5 +1,8 @@
+import { profileLanguages } from "@carnet/core/profile";
+import { langName } from "@carnet/core/text";
 import { useRef, useTransition } from "react";
 import { FileList } from "~/components/file-list";
+import { contentLangOptions } from "~/components/lang-select";
 import {
   attempt,
   MenuItem,
@@ -12,12 +15,15 @@ import {
 import { Button, Empty } from "~/components/ui";
 import { type Lang, t, uiLang } from "~/i18n";
 import { createCv, createLetter, uploadFile } from "~/lib/actions";
+import { useStore } from "~/lib/store";
 import type { FileRecord } from "~/lib/types";
 import { navigate } from "~/router";
 
-/** "in French", "in English": what a new document is written in. */
-const inLang = (lang: Lang) =>
-  lang === "fr" ? t("en français", "in French") : t("en anglais", "in English");
+/** "en français", "in English", "in Dutch"… */
+const inLang = (lang: Lang) => {
+  const name = langName(lang, uiLang());
+  return t(`en ${name}`, `in ${name}`);
+};
 
 export function DocumentsActions({
   newCv,
@@ -29,10 +35,13 @@ export function DocumentsActions({
   cvTemplates: { id: string; title: string }[];
   letters: { id: string; title: string }[];
 }) {
+  const store = useStore();
   const open = (create: () => string) =>
     attempt(() => navigate(`/editor/${create()}`));
   const defaultLang = uiLang();
-  const otherLang = defaultLang === "fr" ? "en" : "fr";
+  const extraLangs = contentLangOptions(profileLanguages(store.profile)).filter(
+    (l) => l !== defaultLang,
+  );
   return (
     <>
       <Popover
@@ -60,17 +69,20 @@ export function DocumentsActions({
                 `Blank letter ${inLang(defaultLang)}`,
               )}
             </MenuItem>
-            <MenuItem
-              onSelect={() => {
-                close();
-                open(() => createLetter({ lang: otherLang }));
-              }}
-            >
-              {t(
-                `Lettre vierge ${inLang(otherLang)}`,
-                `Blank letter ${inLang(otherLang)}`,
-              )}
-            </MenuItem>
+            {extraLangs.map((lang) => (
+              <MenuItem
+                key={lang}
+                onSelect={() => {
+                  close();
+                  open(() => createLetter({ lang }));
+                }}
+              >
+                {t(
+                  `Lettre vierge ${inLang(lang)}`,
+                  `Blank letter ${inLang(lang)}`,
+                )}
+              </MenuItem>
+            ))}
             {letters.length > 0 && (
               <>
                 <MenuSeparator />
@@ -147,22 +159,22 @@ export function DocumentsActions({
                   `Full CV ${inLang(defaultLang)}`,
                 )}
               </MenuItem>
-              <MenuItem
-                onSelect={() => {
-                  close();
-                  open(() =>
-                    createCv({
-                      lang: otherLang,
-                      title: otherLang === "en" ? "CV (EN)" : "CV (FR)",
-                    }),
-                  );
-                }}
-              >
-                {t(
-                  `CV complet ${inLang(otherLang)}`,
-                  `Full CV ${inLang(otherLang)}`,
-                )}
-              </MenuItem>
+              {extraLangs.map((lang) => (
+                <MenuItem
+                  key={lang}
+                  onSelect={() => {
+                    close();
+                    open(() =>
+                      createCv({
+                        lang,
+                        title: `CV (${lang.toUpperCase()})`,
+                      }),
+                    );
+                  }}
+                >
+                  {t(`CV complet ${inLang(lang)}`, `Full CV ${inLang(lang)}`)}
+                </MenuItem>
+              ))}
             </>
           )}
         </Popover>

@@ -1,11 +1,14 @@
+import { profileLanguages } from "@carnet/core/profile";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { t, uiLang } from "~/i18n";
 import { createApplication } from "~/lib/actions";
 import { today } from "~/lib/dates";
+import { useStore } from "~/lib/store";
 import type { ApplicationKind, Lang } from "~/lib/types";
 import { navigate } from "~/router";
 import { DateField } from "./date-field";
 import { Icon } from "./icons";
+import { LangPicker } from "./lang-select";
 import { attempt, Dialog, toast } from "./overlays";
 import {
   Button,
@@ -47,6 +50,7 @@ export const openNewApplicationWith = (prefill: NewApplicationPrefill) => {
 
 /** Four fields to start; the rest can wait. */
 export function NewApplicationDialog({ companies }: { companies: string[] }) {
+  const store = useStore();
   const open = useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
@@ -203,23 +207,12 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
               { value: "agency", label: t("Agence", "Agency") },
             ]}
           />
-          <Segmented
+          <LangPicker
+            compact
             label={t("Langue de la candidature", "Application language")}
             value={lang}
+            options={profileLanguages(store.profile)}
             onChange={setLang}
-            size="sm"
-            options={[
-              {
-                value: "fr",
-                label: "FR",
-                title: t("Candidature en français", "Application in French"),
-              },
-              {
-                value: "en",
-                label: "EN",
-                title: t("Candidature en anglais", "Application in English"),
-              },
-            ]}
           />
         </div>
         <div className="rounded-lg bg-sunken px-3 py-2.5">

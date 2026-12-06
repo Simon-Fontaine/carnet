@@ -13,7 +13,13 @@ import {
   type Section,
   type SkillGroup,
 } from "./schema.ts";
-import { type Lang, type Text, typeset } from "./text.ts";
+import {
+  type Lang,
+  primaryLang,
+  type Text,
+  typeset,
+  type UiLang,
+} from "./text.ts";
 
 export * from "./schema.ts";
 
@@ -52,15 +58,22 @@ const formats: [RegExp, [string, string]][] = [
     ],
   ],
   [
+    patterns.lang,
+    [
+      "code de langue invalide (ex. fr, en, nl, de)",
+      "invalid language code (e.g. fr, en, nl, de)",
+    ],
+  ],
+  [
     patterns.photo,
     ["photo JPEG, PNG ou WebP attendue", "expected a JPEG, PNG or WebP photo"],
   ],
 ];
 
-const quote = (value: unknown, lang: Lang) =>
+const quote = (value: unknown, lang: UiLang) =>
   lang === "fr" ? `« ${String(value)} »` : `"${String(value)}"`;
 
-function message(issue: z.core.$ZodRawIssue, say: Say, lang: Lang): string {
+function message(issue: z.core.$ZodRawIssue, say: Say, lang: UiLang): string {
   if (
     (issue.code === "invalid_type" || issue.code === "invalid_union") &&
     issue.input === undefined
@@ -125,13 +138,13 @@ function message(issue: z.core.$ZodRawIssue, say: Say, lang: Lang): string {
  * (`safeParse(value, { error: issueMessages(lang) })`), since zod's own are
  * English and technical.
  */
-export function issueMessages(lang: Lang): z.core.$ZodErrorMap {
+export function issueMessages(lang: UiLang): z.core.$ZodErrorMap {
   const say: Say = (fr, en) => typeset(lang === "fr" ? fr : en, lang);
   return (issue) => message(issue, say, lang);
 }
 
 /** Human-readable problems, one per line: "sections › 2 › title : …". */
-export function issuesOf(error: z.ZodError, lang: Lang): string[] {
+export function issuesOf(error: z.ZodError, lang: UiLang): string[] {
   return error.issues.slice(0, 12).map((issue) => {
     const where = issue.path.map(String).join(" › ");
     if (!where) return issue.message;
@@ -146,7 +159,10 @@ export function issuesOf(error: z.ZodError, lang: Lang): string[] {
  * Validate a profile read from a file or pasted by someone. A later version
  * than this code knows is refused with a clear reason, never guessed at.
  */
-export function parseProfile(value: unknown, lang: Lang = "en"): ParseResult {
+export function parseProfile(
+  value: unknown,
+  lang: UiLang = "en",
+): ParseResult {
   const newer = newerVersion(value);
   if (newer)
     return {
@@ -185,13 +201,20 @@ export function publicProfile(profile: Profile): Profile {
   return { ...profile, contact };
 }
 
+const defaultSections: Record<string, [string, string, string]> = {
+  fr: ["Expérience professionnelle", "Formation", "Compétences et langues"],
+  en: ["Work Experience", "Education", "Skills and Languages"],
+  nl: ["Werkervaring", "Opleiding", "Vaardigheden en talen"],
+  de: ["Berufserfahrung", "Ausbildung", "Fähigkeiten und Sprachen"],
+};
+
 export function emptyProfile(lang: Lang): Profile {
-  const t = (fr: string, en: string): Text => ({
-    [lang]: lang === "fr" ? fr : en,
-  });
+  const titles = defaultSections[primaryLang(lang)] ?? defaultSections.en;
+  const word = (text: string): Text => ({ [lang]: text });
   return {
     format: PROFILE_FORMAT,
     version: PROFILE_VERSION,
+    languages: [lang],
     name: "",
     headline: "",
     contact: { links: [] },
@@ -199,23 +222,63 @@ export function emptyProfile(lang: Lang): Profile {
       {
         id: "experience",
         kind: "entries",
-        title: t("Expérience professionnelle", "Work Experience"),
+        title: word(titles[0]),
         entries: [],
       },
       {
         id: "education",
         kind: "entries",
-        title: t("Formation", "Education"),
+        title: word(titles[1]),
         entries: [],
       },
       {
         id: "skills",
         kind: "skills",
-        title: t("Compétences et langues", "Skills and Languages"),
+        title: word(titles[2]),
         groups: [],
       },
     ],
   };
+}
+
+/**
+ * Languages actively maintained in this profile: `profile.languages` when set,
+ * otherwise inferred from the language keys used across its localized texts.
+ */
+export function profileLanguages(
+  profile: Profile,
+  fallback: Lang = "fr",
+): Lang[] {
+  if (profile.languages?.length) return [...new Set(profile.languages)];
+  const found = new Set<Lang>();
+  const visit = (text: Text | undefined) => {
+    if (!text || typeof text === "string") return;
+    for (const [k, v] of Object.entries(text)) if (v) found.add(k);
+  };
+  visit(profile.headline);
+  visit(profile.summary);
+  visit(profile.contact.location?.city);
+  visit(profile.contact.location?.country);
+  for (const section of profile.sections) {
+    visit(section.title);
+    if (section.kind === "text") visit(section.text);
+    if (section.kind === "skills")
+      for (const group of section.groups) {
+        visit(group.name);
+        group.items.forEach(visit);
+      }
+    if (section.kind === "entries")
+      for (const entry of section.entries) {
+        visit(entry.title);
+        visit(entry.subtitle);
+        visit(entry.note);
+        visit(entry.summary);
+        visit(entry.location?.city);
+        visit(entry.location?.country);
+        for (const h of entry.highlights ?? []) visit(h.text);
+      }
+  }
+  return found.size ? [...found] : [fallback];
 }
 
 export function findSection(profile: Profile, id: string): Section | undefined {

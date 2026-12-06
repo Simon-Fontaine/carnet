@@ -9,6 +9,7 @@
  * activity takes place, attached files.
  * Each application goes with its id, which a drafted message names.
  */
+import { langName } from "@carnet/core/text";
 import { addDays, daysBetween, sortKey, startOf, today } from "~/lib/dates";
 import {
   attention,
@@ -72,7 +73,7 @@ function applicationLines(store: Store, a: Application, ref: string) {
     a.location && `in ${a.location}`,
     a.appliedOn && `sent ${a.appliedOn}`,
     waiting && `${daysWithoutAnswer(a, ref)} days without an answer`,
-    `in ${a.lang === "en" ? "English" : "French"}`,
+    `in ${langName(a.lang, "en")}`,
   ].filter(Boolean);
   const lines = [`- ${named(a)} [${a.id}]: ${facts.join("; ")}`];
   if (a.next)

@@ -17,7 +17,10 @@ export default function PrintReport() {
   const text = reportText[report.lang];
   const footer = `${report.name} · ${text.period(short(from), short(to), short(report.madeOn))}`;
 
-  useEffect(() => setPageFooter(footer, "Page "), [footer]);
+  useEffect(
+    () => setPageFooter(footer, text.pagePrefix),
+    [footer, text.pagePrefix],
+  );
 
   return (
     <PrintFrame

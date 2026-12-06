@@ -8,14 +8,30 @@
  * "2026" (a year), optionally prefixed with "~" for "about" (see dates.ts).
  */
 import { DEFAULT_ACCENT, type TextOverride } from "@carnet/core/cv";
-import type { Profile } from "@carnet/core/profile";
-import { type Lang, langs } from "@carnet/core/text";
+import { type Profile, patterns } from "@carnet/core/profile";
+import type { Lang, UiLang } from "@carnet/core/text";
 import { z } from "zod";
 
-export type { Lang, Profile, TextOverride };
+export type { Lang, Profile, TextOverride, UiLang };
 
 export const DATA_FORMAT = "carnet-data";
 export const DATA_VERSION = 1;
+
+/** Canonical slugs for how an application was sent. */
+export const channelIds = [
+  "company_site",
+  "careers_portal",
+  "linkedin",
+  "indeed",
+  "job_board",
+  "employment_service",
+  "email",
+  "temping_agency",
+  "agency_site",
+  "in_person",
+  "other",
+] as const;
+export type ChannelId = (typeof channelIds)[number];
 
 /** Document colours readable on white: the first favourites. */
 export const PRESET_ACCENTS = [
@@ -33,7 +49,9 @@ const hex = z
   .regex(/^#[0-9a-f]{6}$/i)
   .toLowerCase();
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
-const lang = z.enum(langs).default("fr");
+const langCode = z.string().regex(patterns.lang);
+const lang = langCode.default("fr");
+const textRecord = (max: number) => z.record(langCode, z.string().max(max));
 
 export const applicationKinds = ["offer", "spontaneous", "agency"] as const;
 export type ApplicationKind = (typeof applicationKinds)[number];
@@ -258,15 +276,7 @@ const cv = z.object({
     .max(30)
     .default([]),
   /** Adapted texts, by field key (see packages/core/src/cv.ts). */
-  text: z
-    .record(
-      z.string().max(200),
-      z.object({
-        fr: z.string().max(20_000).optional(),
-        en: z.string().max(20_000).optional(),
-      }),
-    )
-    .default({}),
+  text: z.record(z.string().max(200), textRecord(20_000)).default({}),
 });
 
 const paragraph = z.object({ id, text: s(10_000) });
@@ -275,12 +285,7 @@ const letter = z.object({
   ...docBase,
   kind: z.literal("letter"),
   /** Header headline, when it differs from the profile's. */
-  headline: z
-    .object({
-      fr: z.string().max(500).optional(),
-      en: z.string().max(500).optional(),
-    })
-    .default({}),
+  headline: textRecord(500).default({}),
   /** Lines separated by "\n". */
   recipient: s(2000),
   place: s(200),

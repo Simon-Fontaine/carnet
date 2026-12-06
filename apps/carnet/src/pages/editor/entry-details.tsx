@@ -11,7 +11,7 @@ import {
   includedEntries,
   normalizeSections,
 } from "@carnet/core/cv";
-import type { Entry, Profile } from "@carnet/core/profile";
+import { type Entry, type Profile, profileLanguages } from "@carnet/core/profile";
 import { tr } from "@carnet/core/text";
 import { Icon } from "~/components/icons";
 import { Floating, toast, undoToast } from "~/components/overlays";
@@ -256,7 +256,12 @@ export function EntryDetailsPopover({
                         e,
                         "location",
                         placeOf(
-                          writeText(e.location?.city, lang, city, lang),
+                          writeText(
+                            e.location?.city,
+                            lang,
+                            city,
+                            profileLanguages(profile, lang),
+                          ),
                           e.location?.country,
                         ),
                       ),
@@ -274,7 +279,12 @@ export function EntryDetailsPopover({
                         "location",
                         placeOf(
                           e.location?.city,
-                          writeText(e.location?.country, lang, country, lang),
+                          writeText(
+                            e.location?.country,
+                            lang,
+                            country,
+                            profileLanguages(profile, lang),
+                          ),
                         ),
                       ),
                     )

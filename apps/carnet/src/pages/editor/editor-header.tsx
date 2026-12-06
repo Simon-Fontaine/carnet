@@ -1,6 +1,8 @@
 import { cn } from "@carnet/core/cn";
+import { profileLanguages } from "@carnet/core/profile";
 import { useEffect, useState } from "react";
 import { Icon } from "~/components/icons";
+import { LangPicker } from "~/components/lang-select";
 import {
   attempt,
   ConfirmDialog,
@@ -16,7 +18,6 @@ import {
   Button,
   ButtonLink,
   IconButton,
-  Segmented,
   Select,
 } from "~/components/ui";
 import { t } from "~/i18n";
@@ -147,19 +148,14 @@ export function EditorHeader({
         />
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          <Segmented
-            size="sm"
+          <LangPicker
+            compact
             label={t("Langue du document", "Document language")}
             value={doc.lang}
+            options={profileLanguages(store.profile)}
+            disabled={readOnly || reviewing}
             onChange={onLang}
-            options={[
-              { value: "fr", label: "FR", title: t("Français", "French") },
-              { value: "en", label: "EN", title: t("Anglais", "English") },
-            ]}
-            className={cn(
-              readOnly || reviewing ? "pointer-events-none opacity-60" : "",
-              "max-sm:hidden",
-            )}
+            className="max-sm:hidden"
           />
           {!readOnly && (
             <div className="flex items-center max-sm:hidden">

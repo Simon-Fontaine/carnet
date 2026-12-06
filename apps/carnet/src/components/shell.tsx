@@ -4,8 +4,9 @@
  * update) sit above every page; the assistant opens beside or over it.
  */
 import { cn } from "@carnet/core/cn";
+import { nativeLangName, uiLangs } from "@carnet/core/text";
 import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
-import { setUiLang, t, useUiLang } from "~/i18n";
+import { locale, setUiLang, t, useUiLang } from "~/i18n";
 import {
   closeAssistant,
   takeFocus,
@@ -20,7 +21,7 @@ import { Link, usePathname } from "~/router";
 import { Icon, type IconName } from "./icons";
 import { NewApplicationDialog, openNewApplication } from "./new-application";
 import { Notices } from "./notices";
-import { MenuSeparator, Popover } from "./overlays";
+import { MenuItem, MenuSeparator, Popover } from "./overlays";
 import { Tour } from "./tour";
 import { buttonClass, IconButton, Segmented, Spinner } from "./ui";
 
@@ -244,16 +245,65 @@ export function ThemeSwitch() {
 }
 
 export function LanguageSwitch() {
+  const current = useUiLang();
+  if (uiLangs.length <= 2) {
+    return (
+      <Segmented
+        label={t("Langue de l'interface", "Interface language")}
+        value={current}
+        onChange={setUiLang}
+        options={uiLangs.map((code) => ({
+          value: code,
+          label: code.toUpperCase(),
+          title: nativeLangName(code),
+          lang: code,
+        }))}
+      />
+    );
+  }
   return (
-    <Segmented
-      label={t("Langue de l'interface", "Interface language")}
-      value={useUiLang()}
-      onChange={setUiLang}
-      options={[
-        { value: "fr", label: "FR", title: "Français", lang: "fr" },
-        { value: "en", label: "EN", title: "English", lang: "en" },
-      ]}
-    />
+    <Popover
+      align="end"
+      button={(props) => (
+        <button
+          type="button"
+          {...props}
+          aria-label={t("Langue de l'interface", "Interface language")}
+          className="flex h-7 items-center gap-1 rounded-md border border-line bg-surface px-2 text-xs font-medium text-ink transition-colors hover:border-line-strong"
+        >
+          <span>{current.toUpperCase()}</span>
+          <Icon name="chevronDown" size="xs" className="text-ink-3" />
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          {uiLangs.map((code) => (
+            <MenuItem
+              key={code}
+              onSelect={() => {
+                close();
+                setUiLang(code);
+              }}
+            >
+              <span className="flex items-center gap-2" lang={code}>
+                <span className="w-6 text-xs font-semibold text-ink-3 uppercase">
+                  {code}
+                </span>
+                <span>{nativeLangName(code)}</span>
+                {code === current && (
+                  <Icon
+                    name="check"
+                    size="sm"
+                    className="ml-auto text-accent"
+                  />
+                )}
+              </span>
+            </MenuItem>
+          ))}
+        </>
+      )}
+    </Popover>
   );
 }
 
@@ -438,8 +488,9 @@ export function Shell({ children }: { children: ReactNode }) {
     today: attentionCount(store),
     open: store.applications.filter((a) => isOpen(a, store.settings)).length,
   };
+  const collator = new Intl.Collator(locale());
   const companies = [...new Set(store.applications.map((a) => a.company))].sort(
-    (a, b) => a.localeCompare(b),
+    (a, b) => collator.compare(a, b),
   );
 
   return (
