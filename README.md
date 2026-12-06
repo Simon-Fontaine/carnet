@@ -143,8 +143,11 @@ Two Vercel projects on this repository, so that Carnet has its own origin:
 | Portfolio | `apps/portfolio` | `simonfontaine.com`, `www.simonfontaine.com` |
 | Carnet | `apps/carnet` | `carnet.simonfontaine.com` |
 
-Vercel installs and builds from the workspace. `apps/carnet/vercel.json` sets
-the CSP, the security headers, caching and the single-page rewrite.
+Each app's `vercel.json` installs the whole workspace from the repository root
+(`npm ci` there): installed from the app's folder, npm would leave out the
+root's TypeScript and types, which the portfolio's build needs. Each app's
+`package.json` asks for Node.js 22. `apps/carnet/vercel.json` also sets the
+CSP, the security headers, caching and the single-page rewrite.
 
 ## Audience measurement
 
