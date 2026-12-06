@@ -1,0 +1,366 @@
+/**
+ * The editor's assistant with each provider: keys or sign-in in Réglages,
+ * reading an offer, proposals on the page, decisions, history, paste mode.
+ * Then the assistant beside every page: a follow-up drafted from Today.
+ * The providers are mocked (mocks.ts): nothing is sent, nothing is spent.
+ */
+import type { Page } from "@playwright/test";
+import { draft, expect, readStore, settled, startDemo, test } from "./fixtures";
+import { type Call, documentState, lastUserText } from "./mocks";
+
+// The service worker would answer some requests before the mocks could.
+test.use({ serviceWorkers: "block" });
+
+/** A provider's row in Réglages → Assistant. */
+const providerRow = (page: Page, name: string) =>
+  page
+    .locator("li")
+    .filter({ has: page.getByRole("heading", { name, exact: true }) });
+
+/** Opens the editor's assistant panel (closed on a first visit). */
+async function openAssistant(page: Page) {
+  const toggle = page.getByRole("button", { name: "Assistant", exact: true });
+  if ((await toggle.getAttribute("aria-pressed")) !== "true")
+    await toggle.click();
+  return page.locator("aside").filter({
+    has: page.getByRole("heading", { name: "Assistant", exact: true }),
+  });
+}
+
+const proposals = /modifications? proposées?, en bleu sur la page/;
+
+/** Asks for changes, accepts them, says thanks. Returns the last request. */
+async function exchange(page: Page, calls: Call[], provider: Call["provider"]) {
+  const store = await readStore(page);
+  await page.goto(`/editor/${draft(store, "cv").id}`);
+  const aside = await openAssistant(page);
+  await aside.getByRole("button", { name: "J'ai compris" }).click();
+  await aside
+    .getByLabel("Message à l'assistant")
+    .fill("Adapte ce CV, s'il te plaît.");
+  await aside.getByRole("button", { name: "Envoyer" }).click();
+  await expect(page.getByText(proposals).first()).toBeVisible();
+  await page.getByRole("button", { name: "Tout accepter" }).first().click();
+  await aside.getByLabel("Message à l'assistant").fill("Merci !");
+  await aside.getByRole("button", { name: "Envoyer" }).click();
+  await expect(
+    aside.getByText("Bien noté. Autre chose à revoir ?"),
+  ).toBeVisible();
+  const last = calls.filter((c) => c.provider === provider).at(-1);
+  return { aside, body: JSON.stringify(last?.body) };
+}
+
+test("Anthropic: offer, proposals, decisions, history, paste mode", async ({
+  page,
+  calls,
+}) => {
+  const demo = await startDemo(page);
+  const sent = () => calls.filter((c) => c.provider === "anthropic").at(-1);
+
+  await test.step("Réglages: a key in the wrong field is caught", async () => {
+    await page.goto("/settings#assistant");
+    await page
+      .getByRole("button", { name: /Utiliser une clé API directe/ })
+      .click();
+    const openai = providerRow(page, "OpenAI");
+    await openai
+      .getByLabel("Clé API OpenAI")
+      .fill(`sk-ant-api03-${"y".repeat(40)}`);
+    await openai.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(
+      openai.getByText("ressemble à une clé Anthropic"),
+    ).toBeVisible();
+    const anthropic = providerRow(page, "Anthropic (Claude)");
+    await anthropic
+      .getByLabel("Clé API Anthropic (Claude)")
+      .fill(`sk-ant-api03-${"x".repeat(40)}`);
+    await anthropic.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(anthropic.getByText("Utilisé")).toBeVisible();
+    await page.screenshot({
+      path: test.info().outputPath("settings-ai.png"),
+      fullPage: true,
+    });
+  });
+
+  // A CV for an application whose offer was never read.
+  const applications = new Map(demo.applications.map((a) => [a.id, a]));
+  const cv = demo.documents.find((d) => {
+    const application = applications.get(d.applicationId ?? "");
+    return (
+      d.kind === "cv" &&
+      !d.sentAt &&
+      application?.offerUrl &&
+      !application.offer
+    );
+  });
+  if (!cv) throw new Error("The demo has no CV for an unread offer.");
+  await page.goto(`/editor/${cv.id}`);
+  const aside = await openAssistant(page);
+
+  await test.step("a first-use notice, with a cost estimate", async () => {
+    await expect(aside.getByText("Avant de commencer")).toBeVisible();
+    await expect(aside.getByText(/par message avec/).first()).toBeVisible();
+    await aside.getByRole("button", { name: "J'ai compris" }).click();
+  });
+
+  await test.step("the offer is read with Anthropic's web fetch", async () => {
+    await aside.getByRole("button", { name: "Lire l'offre" }).click();
+    await expect(
+      aside.getByText("Le résumé de l'offre est-il juste ?"),
+    ).toBeVisible();
+    await aside.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(
+      aside.getByText("Résumé de l'offre enregistré").first(),
+    ).toBeVisible();
+    expect(
+      calls.some(
+        (c) =>
+          c.provider === "anthropic" &&
+          JSON.stringify(c.body?.tools ?? []).includes("web_fetch_20260318"),
+      ),
+    ).toBe(true);
+  });
+
+  await test.step("proposals, honest about the profile", async () => {
+    await aside
+      .getByLabel("Message à l'assistant")
+      .fill("Adapte ce CV à l'offre, s'il te plaît.");
+    await aside.getByRole("button", { name: "Envoyer" }).click();
+    await expect(page.getByText(proposals).first()).toBeVisible();
+    // The mocked answer adds a term the profile never mentions.
+    await expect(
+      aside.getByText(/Power BI.*ne figurent? nulle part/).first(),
+    ).toBeVisible();
+    await settled(page);
+    await page.screenshot({
+      path: test.info().outputPath("editor-proposals.png"),
+    });
+    const request = sent();
+    const body = JSON.stringify(request?.body);
+    expect(body, "no name in the request").not.toContain("John Doe");
+    expect(body, "no e-mail").not.toContain("john.doe@");
+    expect(body, "no website").not.toContain("johndoe");
+    expect(
+      request?.headers?.["anthropic-dangerous-direct-browser-access"],
+    ).toBe("true");
+    expect(documentState(request?.body), "the document is sent").toBeTruthy();
+    expect(
+      JSON.stringify(calls.filter((c) => c.provider === "anthropic")),
+      "the room left on the page",
+    ).toMatch(/\d cm left at the bottom/);
+  });
+
+  await test.step("accept one, refuse the other", async () => {
+    await aside
+      .getByRole("button", { name: /^Accepter : / })
+      .first()
+      .click();
+    await aside
+      .getByRole("button", { name: /^Refuser : / })
+      .first()
+      .click();
+    await expect(aside.getByText("Acceptée").first()).toBeVisible();
+    await expect(aside.getByText("Refusée").first()).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Annuler (Ctrl+Z)" }),
+      "an accepted change can be undone",
+    ).toBeEnabled();
+    await expect
+      .poll(async () => {
+        const store = await readStore(page);
+        return JSON.stringify(store.documents.find((d) => d.id === cv.id));
+      })
+      .toContain("· réseaux sociaux");
+  });
+
+  await test.step("the next message reports the decisions", async () => {
+    await aside.getByLabel("Message à l'assistant").fill("Merci !");
+    await aside.getByRole("button", { name: "Envoyer" }).click();
+    await expect(
+      aside.getByText("Bien noté. Autre chose à revoir ?"),
+    ).toBeVisible();
+    const told = lastUserText(sent()?.body);
+    expect(told).toContain("Accepted:");
+    expect(told).toContain("Refused:");
+    // The call goes back as Claude streamed it, then its result.
+    const history = JSON.stringify(sent()?.body?.messages);
+    expect(history).toContain('"name":"propose_edits","input":{"edits":[{');
+    expect(history).toContain('"type":"tool_result"');
+    // The document is sent again only when it changed: with the change.
+    if (told.includes("[Document (current state)]"))
+      expect(told).toContain("· réseaux sociaux");
+  });
+
+  await test.step("the conversation survives a reload", async () => {
+    await page.reload();
+    await expect(
+      aside.getByText("Bien noté. Autre chose à revoir ?"),
+    ).toBeVisible();
+  });
+
+  await test.step("paste mode, with another AI", async () => {
+    await aside.getByRole("button", { name: "Options de l'assistant" }).click();
+    await page
+      .getByRole("button", { name: "Copier-coller avec une autre IA" })
+      .click();
+    await aside.getByRole("button", { name: "Copier la demande" }).click();
+    const request = await page.evaluate(() => navigator.clipboard.readText());
+    expect(request).toContain("<carnet_state>");
+    expect(request).toContain('"edits"');
+    expect(request, "the shared writing rules").toContain(
+      "Voice and anti-slop discipline",
+    );
+    expect(JSON.stringify(documentState({ request }))).toContain('"headline"');
+    await aside
+      .getByLabel("Réponse de l'IA")
+      .fill(
+        '```json\n{"message": "Une proposition.", "edits": [{"op": "set_text", "key": "headline", "text": "Chargé de communication", "reason": "Plus court."}]}\n```',
+      );
+    await aside.getByRole("button", { name: "Lire la réponse" }).click();
+    await expect(aside.getByText("Une proposition.")).toBeVisible();
+    await page.getByRole("button", { name: "Tout refuser" }).click();
+  });
+});
+
+for (const { provider, name, key, replayed } of [
+  {
+    provider: "openai",
+    name: "OpenAI",
+    key: `sk-proj-${"x".repeat(40)}`,
+    // The tool's result goes back, and OpenAI is asked to keep nothing.
+    replayed: ["function_call_output", '"store":false'],
+  },
+  {
+    provider: "gemini",
+    name: "Google Gemini",
+    key: `AIza${"x".repeat(35)}`,
+    // The tool's result goes back with the model's thought signature.
+    replayed: ["function_result", "c2lnbmF0dXJl"],
+  },
+] as const) {
+  test(`${name}: a direct key, proposals, tool results replayed`, async ({
+    page,
+    calls,
+  }) => {
+    await startDemo(page);
+    await page.goto("/settings#assistant");
+    await page
+      .getByRole("button", { name: /Utiliser une clé API directe/ })
+      .click();
+    const row = providerRow(page, name);
+    await row.getByLabel(`Clé API ${name}`).fill(key);
+    await row.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(row.getByText("Utilisé")).toBeVisible();
+    const { body } = await exchange(page, calls, provider);
+    for (const part of replayed) expect(body).toContain(part);
+  });
+}
+
+test("OpenRouter: sign-in with PKCE, proposals, the cost shown", async ({
+  page,
+  calls,
+}) => {
+  await startDemo(page);
+  await page.goto("/settings#assistant");
+  const row = providerRow(page, "OpenRouter");
+  await row
+    .getByRole("button", { name: "Se connecter avec OpenRouter" })
+    .click();
+  await expect(page).toHaveURL(/\/settings#assistant$/);
+  await expect(row.getByText("Utilisé")).toBeVisible();
+
+  const auth = new URL(
+    calls.find((c) => c.provider === "openrouter-auth")?.url ?? "about:blank",
+  );
+  expect(auth.searchParams.get("code_challenge_method")).toBe("S256");
+  expect(
+    auth.searchParams.get("code_challenge")?.length,
+  ).toBeGreaterThanOrEqual(43);
+  expect(auth.searchParams.get("state"), "a state").toBeTruthy();
+  const traded = calls.find((c) => c.provider === "openrouter-keys")?.body;
+  expect(traded?.code).toBe("test-code");
+  expect(traded?.code_verifier?.length).toBeGreaterThanOrEqual(43);
+
+  const { aside, body } = await exchange(page, calls, "openrouter");
+  expect(body).toContain("function_call_output");
+  expect(body).toContain('"store":false');
+  await expect(
+    aside.getByText(/≈ 0,00 \$|< 0,01 \$/).first(),
+    "the cost OpenRouter reports",
+  ).toBeVisible();
+});
+
+test("beside every page: a follow-up from Today, drafted and copied", async ({
+  page,
+  calls,
+}) => {
+  await startDemo(page);
+  await page.goto("/settings#assistant");
+  await page
+    .getByRole("button", { name: /Utiliser une clé API directe/ })
+    .click();
+  const row = providerRow(page, "Anthropic (Claude)");
+  await row
+    .getByLabel("Clé API Anthropic (Claude)")
+    .fill(`sk-ant-api03-${"x".repeat(40)}`);
+  await row.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(row.getByText("Utilisé")).toBeVisible();
+
+  await page.goto("/");
+  await settled(page);
+  const drawer = page.getByRole("complementary", { name: "Assistant" });
+
+  await test.step("Today hands the follow-up to the assistant", async () => {
+    // The demo's quiet application: sent weeks ago, no news since.
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "Studio Pastel" })
+      .getByRole("button", { name: "Rédiger une relance" })
+      .click();
+    await expect(drawer).toBeVisible();
+    // The request waits for the notice to be read, then goes by itself.
+    await drawer.getByRole("button", { name: "J'ai compris" }).click();
+    await expect(drawer.getByText("Suivi de ma candidature")).toBeVisible();
+    await expect(
+      drawer.getByText("Studio Pastel · Chargé de projets événementiels"),
+    ).toBeVisible();
+    await expect(
+      drawer.getByText(/Bien cordialement,\s*John Doe/),
+    ).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("drawer.png") });
+  });
+
+  await test.step("the request names no one", async () => {
+    const request = calls.filter((c) => c.provider === "anthropic").at(-1);
+    const body = JSON.stringify(request?.body);
+    expect(body).toContain("<carnet_state>");
+    expect(body).toContain("Studio Pastel");
+    expect(body, "no name in the request").not.toContain("John Doe");
+    expect(body, "no e-mail").not.toContain("john.doe@");
+    expect(body, "no website").not.toContain("johndoe");
+    expect(body, "no contact person").not.toContain("Claire Dubois");
+  });
+
+  await test.step("the message is copied, signed here", async () => {
+    await drawer.getByRole("button", { name: "Copier le message" }).click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain("Bonjour,");
+    expect(copied).toMatch(/John Doe$/);
+  });
+
+  await test.step("starters, and Escape closes it", async () => {
+    await drawer
+      .getByRole("button", { name: "Options de l'assistant" })
+      .click();
+    await page.getByRole("button", { name: "Nouvelle conversation" }).click();
+    await drawer
+      .getByRole("button", { name: "Que faire maintenant ?" })
+      .click();
+    await expect(drawer.getByText("Trois choses cette semaine")).toBeVisible();
+    await drawer.getByLabel("Message à l'assistant").press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Assistant", exact: true }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+});

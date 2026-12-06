@@ -1,0 +1,40 @@
+{
+  "name": "@carnet/core",
+  "description": "The contract shared by Carnet and the portfolio: profile format, CV and letter templates, design tokens and icons.",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    "./cn": "./src/cn.ts",
+    "./icon": "./src/icon.tsx",
+    "./glyphs": "./src/glyphs.ts",
+    "./papicons": "./src/papicons.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./paper.css": "./src/paper.css",
+    "./profile": "./src/profile.ts",
+    "./schema": "./src/schema.ts",
+    "./text": "./src/text.ts",
+    "./format": "./src/format.ts",
+    "./labels": "./src/labels.ts",
+    "./names": "./src/names.ts",
+    "./consent": "./src/consent.ts",
+    "./cv": "./src/cv.ts",
+    "./letter": "./src/letter.ts",
+    "./paper": "./src/paper.tsx",
+    "./profile.schema.json": "./profile.schema.json"
+  },
+  "scripts": {
+    "schema": "node scripts/schema.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "tailwind-merge": "^3.7.0",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  }
+}

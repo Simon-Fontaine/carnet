@@ -1,0 +1,160 @@
+/**
+ * CVs and letters: new ones, what they print with, their file names.
+ * Each document has its own colour; a sent one also keeps the profile and
+ * template version it was sent with (`frozen`), so it prints the same forever.
+ */
+import {
+  type CvView,
+  defaultLayout,
+  resolveCv,
+  TEMPLATE,
+} from "@carnet/core/cv";
+import { docLabels } from "@carnet/core/labels";
+import { type LetterView, resolveLetter } from "@carnet/core/letter";
+import { cvFileName, letterFileName } from "@carnet/core/names";
+import type { Profile } from "@carnet/core/profile";
+import { uiLang } from "~/i18n";
+import { today } from "./dates";
+import { docTitle, letterFromApplication } from "./letter";
+import { newId, now } from "./store";
+import type {
+  Application,
+  CvDoc,
+  Doc,
+  Frozen,
+  Lang,
+  LetterDoc,
+  Store,
+} from "./types";
+
+type Source = Pick<Store, "profile" | "settings">;
+
+/** The profile and options a document prints with. */
+export function docSource(doc: Doc, store: Source) {
+  const profile = doc.frozen?.profile ?? store.profile;
+  return {
+    profile,
+    options: {
+      phone: doc.showPhone ? profile.contact.phone : undefined,
+      photo: doc.kind === "cv" && doc.showPhoto,
+      accent: doc.accent,
+    },
+  };
+}
+
+export function cvView(
+  doc: CvDoc,
+  store: Source,
+  lang: Lang = doc.lang,
+): CvView {
+  const { profile, options } = docSource(doc, store);
+  return resolveCv(doc, profile, lang, options);
+}
+
+export function letterView(doc: LetterDoc, store: Source): LetterView {
+  const { profile, options } = docSource(doc, store);
+  return resolveLetter(doc, profile, options);
+}
+
+/** What a document is sent with, kept forever. */
+export function freeze(store: Source): Frozen {
+  return {
+    profile: structuredClone(store.profile),
+    template: { ...TEMPLATE },
+  };
+}
+
+export function newCv({
+  profile,
+  accent,
+  from,
+  application,
+  lang,
+  title,
+}: {
+  profile: Profile;
+  /** The default colour; a copy keeps the colour of its model. */
+  accent: string;
+  from?: CvDoc | null;
+  application?: Application | null;
+  lang?: Lang;
+  title?: string;
+}): CvDoc {
+  const stamp = now();
+  return {
+    id: newId(),
+    kind: "cv",
+    title: title || docTitle("cv", application ?? null),
+    lang: lang ?? application?.lang ?? from?.lang ?? uiLang(),
+    applicationId: application?.id ?? null,
+    showPhone: from?.showPhone ?? true,
+    showPhoto: from?.showPhoto ?? false,
+    accent: from?.accent ?? accent,
+    sentAt: "",
+    frozen: null,
+    sections: from
+      ? structuredClone(from.sections)
+      : defaultLayout(profile).sections,
+    text: from ? structuredClone(from.text) : {},
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+}
+
+export function newLetter(
+  profile: Profile,
+  {
+    accent,
+    from,
+    application,
+    lang,
+  }: {
+    /** The default colour; a copy keeps the colour of its model. */
+    accent: string;
+    from?: LetterDoc | null;
+    application?: Application | null;
+    lang?: Lang;
+  },
+): LetterDoc {
+  const language = lang ?? application?.lang ?? from?.lang ?? uiLang();
+  const prefill = letterFromApplication(application ?? null, language);
+  const stamp = now();
+  const sameLang = from && from.lang === language;
+  return {
+    id: newId(),
+    kind: "letter",
+    title: docTitle("letter", application ?? null),
+    lang: language,
+    applicationId: application?.id ?? null,
+    showPhone: from?.showPhone ?? true,
+    showPhoto: false,
+    accent: from?.accent ?? accent,
+    sentAt: "",
+    frozen: null,
+    headline: from ? { ...from.headline } : {},
+    recipient: application ? prefill.recipient : (from?.recipient ?? ""),
+    place: profile.contact.location?.city ?? "",
+    date: today(),
+    subject: application || !from ? prefill.subject : from.subject,
+    greeting: application || !sameLang ? prefill.greeting : from.greeting,
+    paragraphs: from
+      ? from.paragraphs.map((p) => ({ id: newId(), text: p.text }))
+      : [{ id: newId(), text: "" }],
+    closing: sameLang ? from.closing : docLabels[language].closing,
+    signature: "",
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+}
+
+/** The file name a document leaves Carnet with: "Prenom_Nom_CV_FR.pdf". */
+export function pdfName(
+  doc: Doc,
+  profile: Profile,
+  application: Application | null,
+  lang: Lang = doc.lang,
+) {
+  return doc.kind === "cv"
+    ? cvFileName(profile.name, lang)
+    : letterFileName(profile.name, lang, application?.company ?? "");
+}

@@ -1,0 +1,644 @@
+/**
+ * The profile editor's fields. Texts follow the language(s) the profile is
+ * written in: one language, or French and English side by side. Links,
+ * dates and lists are checked when the field is left, so the profile stays
+ * valid and saves as one types.
+ */
+import { cn } from "@carnet/core/cn";
+import { move } from "@carnet/core/cv";
+import {
+  type Highlight,
+  newId,
+  type Period,
+  type ProfileText,
+} from "@carnet/core/profile";
+import { tr } from "@carnet/core/text";
+import {
+  type ChangeEvent,
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { MonthPicker } from "~/components/date-field";
+import { Icon } from "~/components/icons";
+import { undoToast } from "~/components/overlays";
+import { SortableList } from "~/components/sortable";
+import { Button, Checkbox, IconButton, OptionalMark } from "~/components/ui";
+import { type Lang, t } from "~/i18n";
+
+/** The language(s) the profile is written in. */
+export type Writing = Lang | "both";
+export const WritingContext = createContext<Writing>("fr");
+
+const box =
+  "w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft disabled:bg-sunken disabled:text-ink-3";
+const lineBox = cn(box, "h-8");
+const areaBox = cn(
+  box,
+  "min-h-16 resize-none py-1.5 leading-relaxed field-sizing-content",
+);
+
+const langName = (lang: Lang) =>
+  lang === "fr" ? t("en français", "in French") : t("en anglais", "in English");
+
+/**
+ * The language a text still lacks, side by side: null when it has both, or
+ * is one wording for both (a tool's name).
+ */
+export function lacking(text: ProfileText | undefined): Lang | null {
+  if (!text || typeof text === "string") return null;
+  if (text.fr && !text.en) return "en";
+  if (text.en && !text.fr) return "fr";
+  return null;
+}
+
+/** The text in one language only, without falling back to the other. */
+export function own(text: ProfileText | undefined, lang: Lang): string {
+  if (text === undefined) return "";
+  return typeof text === "string" ? text : (text[lang] ?? "");
+}
+
+/**
+ * Write one language of a text. A text that is the same in every language
+ * stays so while the profile is written in one language; side by side,
+ * identical wordings become one text again. Empty gives undefined.
+ */
+export function writeText(
+  old: ProfileText | undefined,
+  lang: Lang,
+  value: string,
+  writing: Writing,
+): ProfileText | undefined {
+  if (typeof old === "string" && old !== "" && writing !== "both")
+    return value || undefined;
+  const next: Partial<Record<Lang, string>> =
+    typeof old === "string" ? (old ? { fr: old, en: old } : {}) : { ...old };
+  if (value) next[lang] = value;
+  else delete next[lang];
+  if (next.fr !== undefined && next.fr === next.en) return next.fr;
+  return Object.keys(next).length ? next : undefined;
+}
+
+export function FieldLabel({
+  htmlFor,
+  hint,
+  hidden,
+  children,
+}: {
+  htmlFor?: string;
+  hint?: ReactNode;
+  /** For screen readers only. */
+  hidden?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "mb-1 flex flex-wrap items-baseline gap-x-2",
+        hidden && "sr-only",
+      )}
+    >
+      <label htmlFor={htmlFor} className="text-sm font-medium text-ink-2">
+        {children}
+      </label>
+      {hint && <span className="text-sm text-ink-3">{hint}</span>}
+    </div>
+  );
+}
+
+function LangTag({ lang, missing }: { lang: Lang; missing: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute top-2 right-2 text-2xs font-semibold",
+        missing ? "text-amber" : "text-ink-3",
+      )}
+    >
+      {lang.toUpperCase()}
+    </span>
+  );
+}
+
+/** Side by side, the field still to translate is tinted, and says so. */
+const missingBox = "border-amber/50 bg-amber-soft/60";
+const sideLabel = (label: string, lang: Lang, missing: boolean) =>
+  `${label} (${langName(lang)}${missing ? t(", à traduire", ", to translate") : ""})`;
+
+/** A text in the profile's language(s). */
+export function TextField({
+  label,
+  hint,
+  value,
+  onChange,
+  multiline,
+  placeholder,
+  maxLength = 4000,
+  hideLabel,
+  autoFocus,
+}: {
+  label: string;
+  hint?: ReactNode;
+  value: ProfileText | undefined;
+  onChange: (value: ProfileText | undefined) => void;
+  multiline?: boolean;
+  placeholder?: string;
+  maxLength?: number;
+  hideLabel?: boolean;
+  autoFocus?: boolean;
+}) {
+  const writing = useContext(WritingContext);
+  const id = useId();
+  const langs: Lang[] = writing === "both" ? ["fr", "en"] : [writing];
+  const side = langs.length > 1;
+  return (
+    <div>
+      <FieldLabel htmlFor={`${id}-${langs[0]}`} hint={hint} hidden={hideLabel}>
+        {label}
+      </FieldLabel>
+      <div className={cn("grid gap-2", side && "sm:grid-cols-2")}>
+        {langs.map((lang) => {
+          const other: Lang = lang === "fr" ? "en" : "fr";
+          const missing = side && lacking(value) === lang;
+          const props = {
+            id: `${id}-${lang}`,
+            lang,
+            spellCheck: true,
+            maxLength,
+            autoFocus: autoFocus && lang === langs[0],
+            value: own(value, lang),
+            // The other language's wording shows what to translate.
+            placeholder:
+              (typeof value === "object" ? value[other] : undefined) ||
+              placeholder,
+            "aria-label": side ? sideLabel(label, lang, missing) : undefined,
+            "data-missing": missing || undefined,
+            onChange: (
+              e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+            ) => onChange(writeText(value, lang, e.target.value, writing)),
+          };
+          const className = cn(side && "pr-8", missing && missingBox);
+          return (
+            <div key={lang} className="relative">
+              {multiline ? (
+                <textarea {...props} className={cn(areaBox, className)} />
+              ) : (
+                <input {...props} className={cn(lineBox, className)} />
+              )}
+              {side && <LangTag lang={lang} missing={missing} />}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** A plain value, the same in every language: a name, an e-mail, a city. */
+export function PlainField({
+  label,
+  hint,
+  value,
+  onChange,
+  placeholder,
+  maxLength,
+  type = "text",
+  autoComplete,
+}: {
+  label: string;
+  hint?: ReactNode;
+  value: string | undefined;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  maxLength: number;
+  type?: "text" | "email" | "tel";
+  autoComplete?: string;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <FieldLabel htmlFor={id} hint={hint}>
+        {label}
+      </FieldLabel>
+      <input
+        id={id}
+        type={type}
+        value={value ?? ""}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        autoComplete={autoComplete}
+        onChange={(e) => onChange(e.target.value)}
+        className={lineBox}
+      />
+    </div>
+  );
+}
+
+/** "linkedin.com/in/x" → "https://linkedin.com/in/x"; null when it isn't a web address. */
+export function normalizeUrl(input: string): string | null {
+  const raw = input.trim();
+  const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  if (url.length > 500 || !/^https?:\/\/[^\s]+$/i.test(url)) return null;
+  try {
+    return new URL(url).hostname.includes(".") ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A web address, checked (and completed with https://) when the field is left. */
+export function UrlField({
+  label,
+  hint,
+  value,
+  onChange,
+  placeholder = "https://…",
+}: {
+  label: string;
+  hint?: ReactNode;
+  value: string | undefined;
+  onChange: (value: string | undefined) => void;
+  placeholder?: string;
+}) {
+  const id = useId();
+  const [text, setText] = useState(value ?? "");
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    setText(value ?? "");
+    setError(false);
+  }, [value]);
+  const commit = () => {
+    if (!text.trim()) {
+      setError(false);
+      if (value) onChange(undefined);
+      return;
+    }
+    const url = normalizeUrl(text);
+    if (!url) return setError(true);
+    setError(false);
+    setText(url);
+    if (url !== value) onChange(url);
+  };
+  return (
+    <div>
+      <FieldLabel htmlFor={id} hint={hint}>
+        {label}
+      </FieldLabel>
+      <input
+        id={id}
+        type="text"
+        inputMode="url"
+        value={text}
+        placeholder={placeholder}
+        aria-invalid={error || undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && commit()}
+        className={cn(lineBox, error && "border-red")}
+      />
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-sm text-red">
+          {t(
+            "Une adresse web, comme https://exemple.be : pas encore enregistrée.",
+            "A web address, like https://example.com: not saved yet.",
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** From when to when; end left empty for a single date, or marked ongoing. */
+export function PeriodFields({
+  value,
+  onChange,
+  optional,
+}: {
+  value: Period | undefined;
+  onChange: (value: Period | undefined) => void;
+  /** The form is complete without a period: the start says so too. */
+  optional?: boolean;
+}) {
+  const startId = useId();
+  const endId = useId();
+  const present = value?.end === "present";
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div>
+        <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
+          <label htmlFor={startId} className="text-sm font-medium text-ink-2">
+            {t("Début", "Start")}
+            {optional && <OptionalMark />}
+          </label>
+        </div>
+        <MonthPicker
+          id={startId}
+          value={value?.start}
+          placeholder={t("Mois ou année", "Month or year")}
+          onChange={(start) =>
+            onChange(
+              start
+                ? { start, ...(value?.end ? { end: value.end } : {}) }
+                : undefined,
+            )
+          }
+        />
+      </div>
+      <div>
+        <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
+          <label htmlFor={endId} className="text-sm font-medium text-ink-2">
+            {t("Fin", "End")}
+            <OptionalMark />
+          </label>
+          <Checkbox
+            checked={present}
+            disabled={!value}
+            onChange={(on) =>
+              value &&
+              onChange(
+                on
+                  ? { start: value.start, end: "present" }
+                  : { start: value.start },
+              )
+            }
+            label={
+              <span className="whitespace-nowrap text-xs text-ink-2">
+                {t("En cours", "Ongoing")}
+              </span>
+            }
+          />
+        </div>
+        <MonthPicker
+          id={endId}
+          disabled={!value || present}
+          value={value?.end}
+          placeholder={t("Mois ou année", "Month or year")}
+          onChange={(end) =>
+            value &&
+            onChange(end ? { start: value.start, end } : { start: value.start })
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Tools typed as "Canva, Excel, WordPress". */
+export function TagsField({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint?: ReactNode;
+  value: string[] | undefined;
+  onChange: (value: string[] | undefined) => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState((value ?? []).join(", "));
+  const [error, setError] = useState("");
+  useEffect(() => {
+    setText((value ?? []).join(", "));
+    setError("");
+  }, [value]);
+  const commit = () => {
+    const tags = text
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (tags.length > 40) return setError(t("40 au plus.", "40 at most."));
+    if (tags.some((tag) => tag.length > 60))
+      return setError(
+        t("60 caractères au plus par élément.", "60 characters at most each."),
+      );
+    setError("");
+    if (tags.join("\n") !== (value ?? []).join("\n"))
+      onChange(tags.length ? tags : undefined);
+  };
+  return (
+    <div>
+      <FieldLabel htmlFor={id} hint={hint}>
+        {label}
+      </FieldLabel>
+      <input
+        id={id}
+        value={text}
+        placeholder={t("Séparés par des virgules", "Separated by commas")}
+        aria-invalid={Boolean(error) || undefined}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && commit()}
+        className={cn(lineBox, error && "border-red")}
+      />
+      {error && <p className="mt-1 text-sm text-red">{error}</p>}
+    </div>
+  );
+}
+
+const lines = (text: string) =>
+  text
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/**
+ * A skill group's items, one per line. Side by side, line 3 in French goes
+ * with line 3 in English.
+ */
+export function ItemsField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: ProfileText[];
+  onChange: (value: ProfileText[]) => void;
+}) {
+  const writing = useContext(WritingContext);
+  const id = useId();
+  const groupRef = useRef<HTMLDivElement>(null);
+  const langs: Lang[] = writing === "both" ? ["fr", "en"] : [writing];
+  const joined = (lang: Lang) => value.map((item) => tr(item, lang)).join("\n");
+  const [texts, setTexts] = useState({ fr: joined("fr"), en: joined("en") });
+  const [error, setError] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the texts follow the items
+  useEffect(() => {
+    setTexts({ fr: joined("fr"), en: joined("en") });
+    setError("");
+  }, [value]);
+
+  const commit = () => {
+    let next: ProfileText[];
+    if (writing === "both") {
+      const fr = lines(texts.fr);
+      const en = lines(texts.en);
+      if (fr.length !== en.length)
+        return setError(
+          t(
+            `${fr.length} ligne${fr.length > 1 ? "s" : ""} en français, ${en.length} en anglais : il en faut autant, dans le même ordre.`,
+            `${fr.length} line${fr.length === 1 ? "" : "s"} in French, ${en.length} in English: there must be as many, in the same order.`,
+          ),
+        );
+      next = fr.map((item, i) =>
+        item === en[i] ? item : { fr: item, en: en[i] },
+      );
+    } else {
+      // Preserve bilingual pairs by matching existing text first, then index only when count matches.
+      const pool = new Map<string, ProfileText[]>();
+      for (const old of value) {
+        const key = tr(old, writing);
+        pool.set(key, [...(pool.get(key) ?? []), old]);
+      }
+      const nextLines = lines(texts[writing]);
+      const sameLength = nextLines.length === value.length;
+      next = nextLines.map((item, i) => {
+        const matched = pool.get(item)?.shift();
+        if (matched !== undefined) return matched;
+        const old = sameLength ? value[i] : undefined;
+        if (old === undefined || typeof old === "string") return item;
+        return { ...old, [writing]: item };
+      });
+    }
+    if (next.length > 60) return setError(t("60 au plus.", "60 at most."));
+    setError("");
+    if (JSON.stringify(next) !== JSON.stringify(value)) onChange(next);
+  };
+
+  return (
+    <div ref={groupRef}>
+      <FieldLabel
+        htmlFor={`${id}-${langs[0]}`}
+        hint={t("un par ligne", "one per line")}
+      >
+        {label}
+      </FieldLabel>
+      <div className={cn("grid gap-2", langs.length > 1 && "sm:grid-cols-2")}>
+        {langs.map((lang) => {
+          // An item without this language shows the other one's wording.
+          const missing =
+            langs.length > 1 && value.some((item) => lacking(item) === lang);
+          return (
+            <div key={lang} className="relative">
+              <textarea
+                id={`${id}-${lang}`}
+                lang={lang}
+                spellCheck
+                value={texts[lang]}
+                aria-label={
+                  langs.length > 1 ? sideLabel(label, lang, missing) : undefined
+                }
+                data-missing={missing || undefined}
+                aria-invalid={Boolean(error) || undefined}
+                onChange={(e) => {
+                  setTexts({ ...texts, [lang]: e.target.value });
+                  if (error) setError("");
+                }}
+                onBlur={(e) => {
+                  if (
+                    !groupRef.current?.contains(e.relatedTarget as Node | null)
+                  )
+                    commit();
+                }}
+                className={cn(
+                  areaBox,
+                  "min-h-20",
+                  langs.length > 1 && "pr-8",
+                  missing && missingBox,
+                  error && "border-red",
+                )}
+              />
+              {langs.length > 1 && <LangTag lang={lang} missing={missing} />}
+            </div>
+          );
+        })}
+      </div>
+      {error && <p className="mt-1 text-sm text-red">{error}</p>}
+    </div>
+  );
+}
+
+/** An entry's points, in order; each CV picks its own among them. */
+export function BulletsField({
+  value,
+  onChange,
+}: {
+  value: Highlight[] | undefined;
+  onChange: (value: Highlight[] | undefined) => void;
+}) {
+  const items = value ?? [];
+  const set = (next: Highlight[]) => onChange(next.length ? next : undefined);
+  return (
+    <div>
+      <FieldLabel
+        hint={t("chaque CV choisit les siens", "each CV picks its own")}
+      >
+        {t("Points", "Points")}
+      </FieldLabel>
+      <div className="flex flex-col gap-2">
+        <SortableList
+          items={items}
+          getId={(h) => h.id}
+          onMove={(a, b) => set(move(items, a, b))}
+        >
+          {(h, handle) => (
+            <div className="group/row flex items-start gap-1.5 pb-2">
+              <span
+                {...handle}
+                title={t("Glisser pour réordonner", "Drag to reorder")}
+                className="mt-2 cursor-grab touch-none rounded-xs text-ink-3 opacity-50 group-hover/row:opacity-100 focus-visible:opacity-100"
+              >
+                <Icon name="grip" size="sm" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <TextField
+                  label={`${t("Point", "Point")} ${items.indexOf(h) + 1}`}
+                  hideLabel
+                  multiline
+                  value={h.text}
+                  onChange={(text) =>
+                    set(
+                      items.map((x) =>
+                        x.id === h.id ? { ...x, text: text ?? "" } : x,
+                      ),
+                    )
+                  }
+                />
+              </div>
+              <IconButton
+                icon="trash"
+                label={t("Supprimer ce point", "Delete this point")}
+                size="sm"
+                className="mt-0.5 pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100"
+                onClick={() => {
+                  const before = items;
+                  set(items.filter((x) => x.id !== h.id));
+                  undoToast(t("Point supprimé", "Point deleted"), () =>
+                    set(before),
+                  );
+                }}
+              />
+            </div>
+          )}
+        </SortableList>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon="plus"
+          className="self-start"
+          disabled={items.length >= 30}
+          onClick={() =>
+            set([...items, { id: newId(items.map((x) => x.id)), text: "" }])
+          }
+        >
+          {t("Ajouter un point", "Add a point")}
+        </Button>
+      </div>
+    </div>
+  );
+}

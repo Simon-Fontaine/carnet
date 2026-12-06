@@ -1,0 +1,225 @@
+/**
+ * Which page for which address. Before a visitor starts, "/" is the landing
+ * page; after, it is "Aujourd'hui". The editor and the print views have no
+ * frame; heavier pages load on demand (the service worker keeps them all for
+ * offline use).
+ */
+import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
+import { Consent } from "~/components/consent";
+import { NotFound } from "~/components/not-found";
+import { Toaster } from "~/components/overlays";
+import { Shell } from "~/components/shell";
+import { Spinner } from "~/components/ui";
+import { t, useUiLang } from "~/i18n";
+import { useStore } from "~/lib/store";
+import ActivitiesPage from "~/pages/activities/page";
+import ApplicationPage from "~/pages/application/page";
+import ApplicationsPage from "~/pages/applications/page";
+import DocumentsPage from "~/pages/documents/page";
+import TodayPage from "~/pages/today";
+import { match, navigate, usePathname } from "~/router";
+
+const Landing = lazy(() => import("~/pages/landing"));
+const Welcome = lazy(() => import("~/pages/welcome"));
+const Privacy = lazy(() => import("~/pages/privacy"));
+const ProfilePage = lazy(() => import("~/pages/profile/page"));
+const ReportPage = lazy(() => import("~/pages/report/page"));
+const SettingsPage = lazy(() => import("~/pages/settings/page"));
+const EditorPage = lazy(() => import("~/pages/editor/page"));
+const PrintDocument = lazy(() => import("~/pages/print/document"));
+const PrintReport = lazy(() => import("~/pages/print/report"));
+const OpenRouterCallback = lazy(() => import("~/pages/connect-openrouter"));
+
+interface Route {
+  path: string;
+  /** null: the page names the tab itself (the editor, the print views). */
+  title: (() => string) | null;
+  /** Inside the frame (sidebar, tabs). */
+  framed?: boolean;
+  /** Only once the visitor has started (otherwise: welcome page). */
+  app?: boolean;
+  render: (params: Record<string, string>) => ReactNode;
+}
+
+const routes: Route[] = [
+  { path: "/about", title: () => "Carnet", render: () => <Landing /> },
+  {
+    path: "/welcome",
+    title: () => t("Bienvenue", "Welcome"),
+    render: () => <Welcome />,
+  },
+  {
+    path: "/privacy",
+    title: () => t("Confidentialité", "Privacy"),
+    render: () => <Privacy />,
+  },
+  {
+    path: "/applications",
+    title: () => t("Candidatures", "Applications"),
+    framed: true,
+    app: true,
+    render: () => <ApplicationsPage />,
+  },
+  {
+    path: "/applications/:id",
+    title: null,
+    framed: true,
+    app: true,
+    render: ({ id }) => <ApplicationPage id={id} />,
+  },
+  {
+    path: "/activities",
+    title: () => t("Démarches", "Activities"),
+    framed: true,
+    app: true,
+    render: () => <ActivitiesPage />,
+  },
+  {
+    path: "/documents",
+    title: () => t("Documents", "Documents"),
+    framed: true,
+    app: true,
+    render: () => <DocumentsPage />,
+  },
+  {
+    path: "/profile",
+    title: () => t("Profil", "Profile"),
+    framed: true,
+    app: true,
+    render: () => <ProfilePage />,
+  },
+  {
+    path: "/report",
+    title: () => t("Relevé", "Record"),
+    framed: true,
+    app: true,
+    render: () => <ReportPage />,
+  },
+  {
+    path: "/settings",
+    title: () => t("Réglages", "Settings"),
+    framed: true,
+    app: true,
+    render: () => <SettingsPage />,
+  },
+  {
+    path: "/editor/:id",
+    title: null,
+    app: true,
+    render: ({ id }) => <EditorPage id={id} />,
+  },
+  {
+    path: "/print/report",
+    title: null,
+    app: true,
+    render: () => <PrintReport />,
+  },
+  {
+    path: "/print/:id",
+    title: null,
+    app: true,
+    render: ({ id }) => <PrintDocument id={id} />,
+  },
+  {
+    path: "/connect/openrouter",
+    title: () => "OpenRouter",
+    render: () => <OpenRouterCallback />,
+  },
+];
+
+function Loading() {
+  return (
+    <div className="flex min-h-[50dvh] items-center justify-center text-ink-3">
+      <Spinner size={20} />
+    </div>
+  );
+}
+
+function Redirect({ to }: { to: string }) {
+  useEffect(() => navigate(to, { replace: true }), [to]);
+  return null;
+}
+
+function resolve(pathname: string, started: boolean, demo: boolean) {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (path === "/")
+    return started
+      ? {
+          route: null,
+          node: <TodayPage />,
+          framed: true,
+          title: t("Aujourd'hui", "Today"),
+        }
+      : { route: null, node: <Landing />, framed: false, title: "" };
+  if (path === "/welcome" && started && !demo)
+    return {
+      route: null,
+      node: <Redirect to="/" />,
+      framed: false,
+      title: "",
+    };
+  for (const route of routes) {
+    const params = match(route.path, path);
+    if (!params) continue;
+    if (route.app && !started)
+      return {
+        route,
+        node: <Redirect to="/welcome" />,
+        framed: false,
+        title: "",
+      };
+    return {
+      route,
+      node: route.render(params),
+      framed: Boolean(route.framed),
+      title: route.title ? route.title() : null,
+    };
+  }
+  return {
+    route: null,
+    node: <NotFound />,
+    framed: started,
+    title: t("Page introuvable", "Page not found"),
+  };
+}
+
+export function App() {
+  useUiLang();
+  const pathname = usePathname();
+  const store = useStore();
+  const started = Boolean(store.startedAt);
+  const { node, framed, title } = resolve(pathname, started, store.demo);
+
+  useEffect(() => {
+    if (title === null) return;
+    document.title =
+      title && title !== "Carnet" ? `${title} · Carnet` : "Carnet";
+  }, [title]);
+
+  // After a change of page, move the focus to it (screen readers announce it).
+  const first = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each change of page
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!location.hash)
+      document.getElementById("main")?.focus({ preventScroll: true });
+  }, [pathname]);
+
+  const page = <Suspense fallback={<Loading />}>{node}</Suspense>;
+  return (
+    <div className="contents">
+      {framed ? (
+        <Shell>{page}</Shell>
+      ) : (
+        <div id="main" tabIndex={-1} className="outline-none">
+          {page}
+        </div>
+      )}
+      <Toaster />
+      <Consent />
+    </div>
+  );
+}

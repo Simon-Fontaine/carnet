@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Builds
+.next/
+/out/
+dist/
+apps/carnet/e2e/results/
+next-env.d.ts
+*.tsbuildinfo
+
+# Local files
+.env*
+.vercel
+.claude/
+.DS_Store
+*.pem
+npm-debug.log*
+
+# Private data. Carnet keeps each visitor's data in their own browser; these
+# lines only catch a stray backup or export that lands here by mistake.
+/private
+carnet*.json
+/Carnet/
+sauvegardes/
+*Lettre_de_motivation*
+*Cover_Letter*
+Carnet_sauvegarde*.zip
+Carnet_backup*.zip

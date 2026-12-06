@@ -1,0 +1,154 @@
+/**
+ * The document being edited: undo and redo for the whole session, saved in
+ * the browser 400 ms after the last change, and at once when leaving the
+ * page or hiding the tab.
+ */
+import { useCallback, useEffect, useReducer, useRef } from "react";
+import { saveDoc } from "~/lib/actions";
+import { useStore } from "~/lib/store";
+import type { Doc } from "~/lib/types";
+
+interface History {
+  past: Doc[];
+  present: Doc;
+  future: Doc[];
+}
+
+export function useDocument(initial: Doc, readOnly: boolean) {
+  const [, render] = useReducer((n: number) => n + 1, 0);
+  const history = useRef<History>({ past: [], present: initial, future: [] });
+  const last = useRef<{ key?: string; at: number }>({ at: 0 });
+  const saved = useRef(initial);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  /** Write the document to the store now (a no-op when nothing changed). */
+  const save = useCallback(() => {
+    clearTimeout(timer.current);
+    const doc = history.current.present;
+    if (doc === saved.current) return;
+    saved.current = doc;
+    saveDoc(doc);
+  }, []);
+
+  const schedule = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(save, 400);
+  }, [save]);
+
+  /** Change the document. Changes with the same `coalesce` key within 1.5 s form one undo step. */
+  const update = useCallback(
+    (change: (doc: Doc) => Doc, coalesce?: string) => {
+      if (readOnly) return;
+      const h = history.current;
+      const next = change(h.present);
+      if (next === h.present) return;
+      const now = Date.now();
+      const merge =
+        coalesce !== undefined &&
+        last.current.key === coalesce &&
+        now - last.current.at < 1500;
+      last.current = { key: coalesce, at: now };
+      history.current = merge
+        ? { ...h, present: next, future: [] }
+        : {
+            past: [...h.past.slice(-200), h.present],
+            present: next,
+            future: [],
+          };
+      render();
+      schedule();
+    },
+    [readOnly, schedule],
+  );
+
+  const step = useCallback(
+    (direction: "undo" | "redo") => {
+      const h = history.current;
+      const source = direction === "undo" ? h.past : h.future;
+      if (!source.length) return;
+      // Leave the field being edited, so every field shows the restored text.
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      history.current =
+        direction === "undo"
+          ? {
+              past: h.past.slice(0, -1),
+              present: h.past[h.past.length - 1],
+              future: [h.present, ...h.future],
+            }
+          : {
+              past: [...h.past, h.present],
+              present: h.future[0],
+              future: h.future.slice(1),
+            };
+      last.current = { at: 0 };
+      render();
+      schedule();
+    },
+    [schedule],
+  );
+
+  // The name and the application change elsewhere (renameDoc, linkDoc,
+  // another tab): every step of the history follows, so undo keeps them.
+  const stored = useStore().documents.find((d) => d.id === initial.id);
+  const title = stored?.title;
+  const applicationId = stored?.applicationId;
+  useEffect(() => {
+    if (title === undefined || applicationId === undefined) return;
+    const h = history.current;
+    if (h.present.title === title && h.present.applicationId === applicationId)
+      return;
+    const follow = (doc: Doc): Doc => ({ ...doc, title, applicationId });
+    const present = follow(h.present);
+    if (saved.current === h.present) saved.current = present;
+    history.current = {
+      past: h.past.map(follow),
+      present,
+      future: h.future.map(follow),
+    };
+    render();
+  }, [title, applicationId]);
+
+  // Leaving the editor, closing or hiding the tab: save what is pending.
+  useEffect(() => {
+    const hidden = () => {
+      if (document.visibilityState === "hidden") save();
+    };
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", hidden);
+      save();
+    };
+  }, [save]);
+
+  // Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) outside the texts being typed in.
+  useEffect(() => {
+    if (readOnly) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select")) return;
+      const key = event.key.toLowerCase();
+      if (key === "z" && !event.shiftKey) {
+        event.preventDefault();
+        step("undo");
+      } else if (key === "y" || (key === "z" && event.shiftKey)) {
+        event.preventDefault();
+        step("redo");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [readOnly, step]);
+
+  return {
+    doc: history.current.present,
+    update,
+    undo: () => step("undo"),
+    redo: () => step("redo"),
+    canUndo: history.current.past.length > 0,
+    canRedo: history.current.future.length > 0,
+    save,
+  };
+}

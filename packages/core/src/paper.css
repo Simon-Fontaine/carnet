@@ -1,0 +1,16 @@
+/* The A4 documents (CV, letter, job-search report) are print: fixed colours,
+   the same in light and dark mode. Imported by both apps after Tailwind. */
+@theme {
+  --font-doc: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+  --color-paper: #fff;
+  --color-doc-ink: #111;
+  --color-doc-muted: #444;
+  --color-doc-soft: #555;
+  --color-doc-faint: #777;
+  --color-doc-rule: #d8d4cc;
+  --color-doc-placeholder: #9a948c;
+  /* Marks of the editor on the sheet, never printed: hover, focus, the block
+     pointed at, text adapted for one document, changes proposed. */
+  --color-mark: rgb(205 85 40);
+  --color-proposal: rgb(30 120 200);
+}

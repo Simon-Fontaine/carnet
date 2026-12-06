@@ -1,0 +1,313 @@
+/**
+ * The interface itself: floating panels, fields that keep their size, the
+ * phone layout, the tablet sidebar, and offline use once visited.
+ */
+import type { Locator, Page } from "@playwright/test";
+import {
+  dismissConsent,
+  draft,
+  expect,
+  settled,
+  startDemo,
+  test,
+} from "./fixtures";
+import { focusCheck } from "./focus";
+
+test.use({ serviceWorkers: "block" });
+
+/**
+ * The panel opens against its anchor: under it, or over it when there is no
+ * room below; and inside the window.
+ */
+async function expectAnchored(page: Page, panel: Locator, anchor: Locator) {
+  await expect
+    .poll(
+      async () => {
+        const [p, a] = await Promise.all([
+          panel.boundingBox(),
+          anchor.boundingBox(),
+        ]);
+        if (!p || !a) return Number.POSITIVE_INFINITY;
+        return Math.min(
+          Math.abs(p.y - (a.y + a.height)),
+          Math.abs(a.y - (p.y + p.height)),
+        );
+      },
+      { message: "gap between the panel and its anchor" },
+    )
+    .toBeLessThan(16);
+  const p = await panel.boundingBox();
+  expect(p?.x).toBeGreaterThanOrEqual(0);
+  expect((p?.x ?? 0) + (p?.width ?? 0)).toBeLessThanOrEqual(
+    page.viewportSize()?.width ?? 0,
+  );
+}
+
+test("floating panels: menus, entry details, nested pickers", async ({
+  page,
+}) => {
+  const demo = await startDemo(page);
+  const open = page.locator("[popover]:popover-open");
+
+  await test.step("a menu: mouse, Escape, keyboard, click outside", async () => {
+    await page.goto("/documents");
+    const trigger = page.getByRole("button", { name: /^Actions : / }).first();
+    await trigger.click();
+    await expect(open.first()).toBeVisible();
+    await expectAnchored(page, open.first(), trigger);
+    await page.keyboard.press("Escape");
+    await expect(open).toHaveCount(0);
+
+    // From the keyboard, the menu opens on its first item; arrows move.
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const focused = open.locator(":focus");
+    await expect(focused).toBeVisible();
+    const first = await focused.textContent();
+    await page.keyboard.press("ArrowDown");
+    await expect(focused).toBeVisible();
+    await expect(focused).not.toHaveText(first ?? "");
+
+    await page.mouse.click(700, 120);
+    await expect(open).toHaveCount(0);
+  });
+
+  await test.step("entry details, with a month picker inside", async () => {
+    await page.goto(`/editor/${draft(demo, "cv").id}`);
+    await expect(page.locator(".paper").first()).toBeVisible();
+    await settled(page);
+    // The entry's bar shows on hover, as for a person.
+    const entry = (i: number) =>
+      page.locator(".paper [class*='group/entry']").nth(i);
+    const details = (i: number) =>
+      entry(i).getByRole("button", { name: "Détails" });
+    const panel = page.getByRole("dialog", { name: "Détails de l'élément" });
+    await entry(0).hover();
+    await details(0).click();
+    await expect(panel).toBeVisible();
+    await expectAnchored(page, panel, details(0));
+
+    await panel.locator("button[aria-haspopup=dialog]").first().click();
+    const months = page.getByRole("dialog", {
+      name: "Choisir un mois ou une année",
+    });
+    await expect(months).toBeVisible();
+    await expect(panel, "the details stay open").toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(months, "Escape closes the innermost panel").toBeHidden();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+
+    await entry(0).hover();
+    await details(0).click();
+    await expect(panel).toBeVisible();
+    await entry(1).hover();
+    await details(1).click();
+    await expect(panel, "one panel, moved to the other entry").toHaveCount(1);
+    await expect(panel).toBeVisible();
+    await expectAnchored(page, panel, details(1));
+    await page.screenshot({
+      path: test.info().outputPath("entry-details.png"),
+    });
+    await page.mouse.click(1300, 860);
+    await expect(panel, "a click outside closes it").toBeHidden();
+  });
+
+  await test.step("the letter's place and date, with a calendar", async () => {
+    await page.goto(`/editor/${draft(demo, "letter").id}`);
+    await expect(page.locator(".paper").first()).toBeVisible();
+    await settled(page);
+    await page.locator(".paper-letter button").first().click();
+    const dialog = page.getByRole("dialog", {
+      name: "Lieu et date de la lettre",
+    });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("Lieu", { exact: true })).toBeFocused();
+    await dialog
+      .getByRole("button", { name: "Choisir dans le calendrier" })
+      .click();
+    const calendar = page.getByRole("dialog", { name: "Calendrier" });
+    await expect(calendar).toBeVisible();
+    await calendar.getByRole("button", { name: "Aujourd'hui" }).click();
+    await expect(calendar, "picking a day closes the calendar").toBeHidden();
+    await expect(dialog, "and only the calendar").toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("letter-date.png") });
+  });
+});
+
+test("fields keep their size when focused or edited", async ({ page }) => {
+  const demo = await startDemo(page);
+  const sent = demo.applications.find((a) => a.status !== "preparing");
+  if (!sent) throw new Error("The demo has no application sent.");
+  const screens: [string, string, (() => Promise<void>)?][] = [
+    ["application", `/applications/${sent.id}`],
+    [
+      "activities",
+      "/activities",
+      () =>
+        page.locator("main li > button[aria-expanded=false]").first().click(),
+    ],
+    ["profile", "/profile"],
+    ["report", "/report"],
+    ["settings", "/settings"],
+    ["CV editor", `/editor/${draft(demo, "cv").id}`],
+    ["letter editor", `/editor/${draft(demo, "letter").id}`],
+    [
+      "new application",
+      "/applications",
+      () =>
+        page
+          .getByRole("button", { name: "Nouvelle candidature" })
+          .first()
+          .click(),
+    ],
+  ];
+  let fields = 0;
+  for (const [name, path, setup] of screens) {
+    await test.step(name, async () => {
+      await page.goto(path);
+      await settled(page);
+      if (setup) {
+        await setup();
+        await settled(page);
+      }
+      const { count, findings } = await page.evaluate(focusCheck);
+      fields += count;
+      expect.soft(findings, `${name}: ${count} fields, none moves`).toEqual([]);
+    });
+  }
+  expect(fields, "fields tried").toBeGreaterThan(80);
+});
+
+test.describe("phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test("tracking fits the screen; the editor is a preview", async ({
+    page,
+  }) => {
+    const demo = await startDemo(page);
+    for (const path of ["/", "/applications", "/activities", "/report"]) {
+      await page.goto(path);
+      await settled(page);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect
+        .soft(overflow, `no sideways scrolling on ${path}`)
+        .toBeLessThanOrEqual(1);
+      await page.screenshot({
+        path: test.info().outputPath(`phone-${path.slice(1) || "today"}.png`),
+      });
+    }
+    await page.goto(`/editor/${draft(demo, "cv").id}`);
+    await expect(
+      page.getByText("Pour le modifier, utilisez un écran plus large."),
+    ).toBeVisible();
+    await expect(page.locator(".paper").first()).toBeVisible();
+    await expect(
+      page.locator("[contenteditable]"),
+      "nothing to edit on a phone",
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /Ajouter une section/ }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "PDF" })).toBeVisible();
+  });
+});
+
+test.describe("tablet", () => {
+  test.use({ viewport: { width: 820, height: 1180 } });
+
+  test("the sidebar: icons in its middle, counts on them", async ({ page }) => {
+    await startDemo(page);
+    const sidebar = page.locator("aside").filter({
+      has: page.getByRole("navigation", { name: "Navigation" }),
+    });
+    // Icons only at this width: each one in the middle, from the logo down.
+    const middle = await sidebar.evaluate(
+      (el) => el.getBoundingClientRect().left + el.clientWidth / 2,
+    );
+    const centres = await sidebar.locator("a, button").evaluateAll((controls) =>
+      controls.flatMap((control) => {
+        const box = control.querySelector("svg")?.getBoundingClientRect();
+        return box?.width ? [box.left + box.width / 2] : [];
+      }),
+    );
+    expect(centres.length, "icons measured").toBeGreaterThan(8);
+    expect(
+      Math.max(...centres.map((centre) => Math.abs(centre - middle))),
+      "farthest icon from the middle, in px",
+    ).toBeLessThanOrEqual(1);
+    // The counts wider screens put after the labels, as badges on the icons.
+    const edge = await sidebar.evaluate(
+      (el) => el.getBoundingClientRect().left + el.clientWidth,
+    );
+    for (const label of ["Aujourd'hui", "Candidatures"]) {
+      const badge = sidebar
+        .getByRole("link", { name: new RegExp(`^${label}`) })
+        .getByText(/^\d+$/)
+        .locator("visible=true");
+      await expect(badge, `${label}'s count`).toBeVisible();
+      const box = await badge.boundingBox();
+      expect(
+        (box?.x ?? 0) + (box?.width ?? 0),
+        `${label}'s count within the sidebar`,
+      ).toBeLessThanOrEqual(edge);
+    }
+    await sidebar.screenshot({
+      path: test.info().outputPath("tablet-sidebar.png"),
+    });
+  });
+});
+
+test.describe("offline", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("once visited, Carnet opens offline", async ({ page, context }) => {
+    // The landing page's pictures, each scrolled to: how many are shown,
+    // loaded and kept by the service worker.
+    const pictures = async () => {
+      const images = page.locator('img[src*="/screens/"]');
+      for (const image of await images.all())
+        await image.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() =>
+          images.evaluateAll(async (all: HTMLImageElement[]) => {
+            const kept = await Promise.all(
+              all.map((i) => caches.match(i.currentSrc, { ignoreVary: true })),
+            );
+            return all.every((i, n) => i.complete && i.naturalWidth && kept[n]);
+          }),
+        )
+        .toBe(true);
+      return images.count();
+    };
+
+    const heading = page.getByRole("heading", {
+      level: 1,
+      name: "Votre recherche d'emploi, bien rangée.",
+    });
+    await page.goto("/");
+    await dismissConsent(page);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.reload();
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await expect(heading).toBeVisible();
+    // Not cached in advance, the pictures are kept once shown.
+    const shown = await pictures();
+    expect(shown).toBeGreaterThan(0);
+
+    await context.setOffline(true);
+    await page.reload();
+    await expect(heading).toBeVisible();
+    expect(await pictures(), "the same pictures, offline").toBe(shown);
+    await context.setOffline(false);
+  });
+});

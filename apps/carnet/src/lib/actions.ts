@@ -1,0 +1,791 @@
+/**
+ * Every change to the data goes through here: each action changes the store
+ * (store.ts), which shows it at once and saves it in the background. So an
+ * action is synchronous: it returns its result, or throws when the input is
+ * wrong. Only the ones that read a file or replace everything wait.
+ */
+import { attachmentFileName, extensionOf, stem } from "@carnet/core/names";
+import {
+  type Entry,
+  parseProfile,
+  type Section,
+  type SkillGroup,
+} from "@carnet/core/profile";
+import { t, uiLang } from "~/i18n";
+import { today } from "./dates";
+import { freeze, newCv, newLetter, pdfName } from "./docs";
+import { putBlob } from "./files";
+import { askPersistence } from "./meta";
+import { type Adopt, adoptInProfile } from "./profile";
+import {
+  emptyStore,
+  findApplication,
+  findDoc,
+  getStore,
+  mutate,
+  newId,
+  now,
+  replaceStore,
+} from "./store";
+import type {
+  Activity,
+  AppEvent,
+  Application,
+  ApplicationKind,
+  CvDoc,
+  Doc,
+  FileRecord,
+  Lang,
+  LetterDoc,
+  NextStep,
+  Profile,
+  Settings,
+  Status,
+} from "./types";
+import { eventInfo } from "./vocab";
+
+const clean = (value: unknown) =>
+  typeof value === "string" ? value.trim() : "";
+
+function cleanOfferUrl(value: unknown) {
+  const raw = clean(value);
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(raw)
+    ? `https://${raw}`
+    : raw;
+}
+
+export function createApplication(input: {
+  company: string;
+  position: string;
+  offerUrl?: string;
+  kind: ApplicationKind;
+  location?: string;
+  channel?: string;
+  contact?: string;
+  lang?: Lang;
+  description?: string;
+  appliedOn?: string;
+}) {
+  const company = clean(input.company);
+  if (!company)
+    throw new Error(
+      t(
+        "Le nom de l'entreprise est nécessaire.",
+        "The company name is needed.",
+      ),
+    );
+  const id = mutate((store) => {
+    const stamp = now();
+    const application: Application = {
+      id: newId(),
+      company,
+      position: clean(input.position),
+      location: clean(input.location),
+      contact: clean(input.contact),
+      kind: input.kind,
+      channel: clean(input.channel),
+      lang: input.lang ?? uiLang(),
+      offerUrl: cleanOfferUrl(input.offerUrl),
+      reference: "",
+      description: clean(input.description),
+      offer: null,
+      status: input.appliedOn ? "sent" : "preparing",
+      appliedOn: clean(input.appliedOn),
+      next: null,
+      notes: "",
+      events: [],
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
+    store.applications.push(application);
+    return application.id;
+  });
+  return id;
+}
+
+type ApplicationPatch = Partial<
+  Omit<Application, "id" | "events" | "createdAt" | "updatedAt">
+>;
+
+export function updateApplication(id: string, patch: ApplicationPatch) {
+  if ("company" in patch && !clean(patch.company))
+    throw new Error(
+      t(
+        "Le nom de l'entreprise est nécessaire.",
+        "The company name is needed.",
+      ),
+    );
+  mutate((store) => {
+    const application = findApplication(store, id);
+    for (const [key, value] of Object.entries(patch)) {
+      const next =
+        key === "offerUrl"
+          ? cleanOfferUrl(value)
+          : typeof value === "string"
+            ? value.trim()
+            : value;
+      (application as unknown as Record<string, unknown>)[key] = next;
+    }
+    application.updatedAt = now();
+  });
+}
+
+export function setStatus(id: string, status: Status) {
+  updateApplication(id, { status });
+}
+
+export function setNextStep(id: string, next: NextStep | null) {
+  updateApplication(id, {
+    next:
+      next && (next.date || next.note.trim())
+        ? { date: next.date, note: next.note.trim() }
+        : null,
+  });
+}
+
+export interface ApplicationSnapshot {
+  application: Application;
+  documents: Doc[];
+  files: FileRecord[];
+}
+
+export function deleteApplication(id: string): ApplicationSnapshot {
+  const snapshot = mutate((store) => {
+    const application = findApplication(store, id);
+    const documents = store.documents.filter((d) => d.applicationId === id);
+    const files = store.files.filter((f) => f.applicationId === id);
+    store.applications = store.applications.filter((a) => a.id !== id);
+    store.documents = store.documents.filter((d) => d.applicationId !== id);
+    store.files = store.files.filter((f) => f.applicationId !== id);
+    return { application, documents, files };
+  });
+  return snapshot;
+}
+
+export function restoreApplication(snapshot: ApplicationSnapshot) {
+  mutate((store) => {
+    if (store.applications.some((a) => a.id === snapshot.application.id))
+      return;
+    store.applications.push(snapshot.application);
+    store.documents.push(...snapshot.documents);
+    store.files.push(...snapshot.files);
+  });
+}
+
+/** Log an event; answers move the status forward. Returns the new status if changed. */
+export function addEvent(
+  applicationId: string,
+  input: Omit<AppEvent, "id">,
+): Status | null {
+  const changed = mutate((store) => {
+    const application = findApplication(store, applicationId);
+    application.events.push({
+      id: newId(),
+      date: input.date || today(),
+      time: clean(input.time),
+      place: clean(input.place),
+      kind: input.kind,
+      note: clean(input.note),
+    });
+    let next: Status | null = null;
+    const target = eventInfo[input.kind].status;
+    const isOpen = ["preparing", "sent", "on_hold", "in_process"].includes(
+      application.status,
+    );
+    if (target && target !== application.status) {
+      if (
+        target === "in_process"
+          ? isOpen && application.status !== "in_process"
+          : true
+      )
+        next = target;
+    }
+    if (input.kind === "acknowledged" && application.status === "preparing")
+      next = "sent";
+    if (next) application.status = next;
+    if (!application.appliedOn && application.status !== "preparing")
+      application.appliedOn = input.date || today();
+    if (input.kind === "followup" && application.next) application.next = null;
+    application.updatedAt = now();
+    return next;
+  });
+  return changed;
+}
+
+export function updateEvent(
+  applicationId: string,
+  eventId: string,
+  patch: Partial<Omit<AppEvent, "id">>,
+) {
+  mutate((store) => {
+    const application = findApplication(store, applicationId);
+    const event = application.events.find((e) => e.id === eventId);
+    if (!event) throw new Error("Event not found.");
+    Object.assign(event, patch);
+    application.updatedAt = now();
+  });
+}
+
+export function deleteEvent(applicationId: string, eventId: string) {
+  const removed = mutate((store) => {
+    const application = findApplication(store, applicationId);
+    const index = application.events.findIndex((e) => e.id === eventId);
+    const [event] = application.events.splice(index, 1);
+    application.updatedAt = now();
+    return { event, index };
+  });
+  return removed;
+}
+
+export function restoreEvent(
+  applicationId: string,
+  removed: { event: AppEvent; index: number },
+) {
+  mutate((store) => {
+    const application = findApplication(store, applicationId);
+    application.events.splice(removed.index, 0, removed.event);
+  });
+}
+
+/** "J'ai relancé": log a follow-up today and clear the next step. */
+export function followedUp(applicationId: string, note = "") {
+  return addEvent(applicationId, {
+    date: today(),
+    time: "",
+    place: "",
+    kind: "followup",
+    note,
+  });
+}
+
+export function markSent(
+  applicationId: string,
+  input: {
+    date: string;
+    channel: string;
+    documentIds: string[];
+    /** A CV to copy for this application (when none is linked). */
+    cvTemplateId?: string;
+    attachments: {
+      label: string;
+      sha: string;
+      name: string;
+      size: number;
+      mime: string;
+    }[];
+    remindOn: string;
+  },
+) {
+  const date = input.date || today();
+  mutate((store) => {
+    const application = findApplication(store, applicationId);
+    const documentIds = [...input.documentIds];
+    if (input.cvTemplateId) {
+      const template = findDoc(store, input.cvTemplateId) as CvDoc;
+      const doc = newCv({
+        profile: store.profile,
+        accent: store.settings.defaultAccent,
+        from: template,
+        application,
+        lang: template.lang,
+      });
+      doc.title = `CV – ${application.company}`;
+      store.documents.push(doc);
+      documentIds.push(doc.id);
+    }
+    // Each document is frozen as sent: it prints the same forever. Its PDF
+    // waits in the application, for the person to add the one they sent.
+    for (const docId of documentIds) {
+      const doc = findDoc(store, docId);
+      doc.sentAt = date;
+      doc.frozen = doc.frozen ?? freeze(store);
+      doc.applicationId = applicationId;
+      doc.updatedAt = now();
+      const exists = store.files.some(
+        (f) => f.documentId === doc.id && f.applicationId === applicationId,
+      );
+      if (!exists)
+        store.files.push({
+          id: newId(),
+          applicationId,
+          activityId: null,
+          documentId: doc.id,
+          role: "sent",
+          label:
+            doc.kind === "cv"
+              ? `CV (${doc.lang.toUpperCase()})`
+              : doc.lang === "fr"
+                ? "Lettre de motivation"
+                : "Cover letter",
+          name: pdfName(doc, store.profile, application),
+          sha: "",
+          size: 0,
+          mime: "application/pdf",
+          date,
+          createdAt: now(),
+        });
+    }
+    for (const attachment of input.attachments)
+      store.files.push({
+        id: newId(),
+        applicationId,
+        activityId: null,
+        documentId: null,
+        role: "sent",
+        label: attachment.label,
+        name: attachment.name,
+        sha: attachment.sha,
+        size: attachment.size,
+        mime: attachment.mime,
+        date,
+        createdAt: now(),
+      });
+    application.appliedOn = date;
+    if (clean(input.channel)) application.channel = clean(input.channel);
+    if (application.status === "preparing") application.status = "sent";
+    if (input.remindOn)
+      application.next = {
+        date: input.remindOn,
+        note: t("Relancer si pas de nouvelles", "Follow up if no news"),
+      };
+    application.updatedAt = now();
+  });
+}
+
+export function createActivity(input: Partial<Activity>) {
+  const id = mutate((store) => {
+    const stamp = now();
+    const activity: Activity = {
+      id: newId(),
+      date: input.date || today(),
+      time: clean(input.time),
+      place: clean(input.place),
+      kind: input.kind ?? "appointment",
+      organisation: clean(input.organisation),
+      title: clean(input.title),
+      detail: clean(input.detail),
+      outcome: clean(input.outcome),
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
+    store.activities.push(activity);
+    return activity.id;
+  });
+  return id;
+}
+
+export function updateActivity(
+  id: string,
+  patch: Partial<Omit<Activity, "id" | "createdAt" | "updatedAt">>,
+) {
+  if ("date" in patch && !clean(patch.date))
+    throw new Error(t("La date est nécessaire.", "A date is needed."));
+  mutate((store) => {
+    const activity = store.activities.find((a) => a.id === id);
+    if (!activity) throw new Error("Activity not found.");
+    for (const [key, value] of Object.entries(patch))
+      (activity as unknown as Record<string, unknown>)[key] =
+        typeof value === "string" ? value.trim() : value;
+    activity.updatedAt = now();
+  });
+}
+
+export function deleteActivity(id: string) {
+  const snapshot = mutate((store) => {
+    const activity = store.activities.find((a) => a.id === id);
+    if (!activity) throw new Error("Activity not found.");
+    const files = store.files.filter((f) => f.activityId === id);
+    store.activities = store.activities.filter((a) => a.id !== id);
+    store.files = store.files.filter((f) => f.activityId !== id);
+    return { activity, files };
+  });
+  return snapshot;
+}
+
+export function restoreActivity(snapshot: {
+  activity: Activity;
+  files: FileRecord[];
+}) {
+  mutate((store) => {
+    store.activities.push(snapshot.activity);
+    store.files.push(...snapshot.files);
+  });
+}
+
+export function createCv(input: {
+  fromId?: string | null;
+  applicationId?: string | null;
+  lang?: Lang;
+  title?: string;
+}) {
+  const id = mutate((store) => {
+    const from = input.fromId ? (findDoc(store, input.fromId) as CvDoc) : null;
+    const application = input.applicationId
+      ? findApplication(store, input.applicationId)
+      : null;
+    const doc = newCv({
+      profile: store.profile,
+      accent: store.settings.defaultAccent,
+      from,
+      application,
+      lang: input.lang,
+      title: input.title,
+    });
+    store.documents.push(doc);
+    return doc.id;
+  });
+  return id;
+}
+
+export function createLetter(input: {
+  fromId?: string | null;
+  applicationId?: string | null;
+  lang?: Lang;
+}) {
+  const id = mutate((store) => {
+    const from = input.fromId
+      ? (findDoc(store, input.fromId) as LetterDoc)
+      : null;
+    const application = input.applicationId
+      ? findApplication(store, input.applicationId)
+      : null;
+    const doc = newLetter(store.profile, {
+      accent: store.settings.defaultAccent,
+      from,
+      application,
+      lang: input.lang,
+    });
+    store.documents.push(doc);
+    return doc.id;
+  });
+  return id;
+}
+
+/** A fresh, editable copy (not linked, not sent). */
+export function duplicateDoc(id: string) {
+  const copyId = mutate((store) => {
+    const doc = findDoc(store, id);
+    const stamp = now();
+    const copy: Doc = {
+      ...structuredClone(doc),
+      id: newId(),
+      title: `${doc.title} (${t("copie", "copy")})`,
+      applicationId: doc.sentAt ? null : doc.applicationId,
+      sentAt: "",
+      frozen: null,
+      createdAt: stamp,
+      updatedAt: stamp,
+    } as Doc;
+    store.documents.push(copy);
+    return copy.id;
+  });
+  return copyId;
+}
+
+export function deleteDoc(id: string) {
+  const snapshot = mutate((store) => {
+    const doc = findDoc(store, id);
+    store.documents = store.documents.filter((d) => d.id !== id);
+    return doc;
+  });
+  return snapshot;
+}
+
+export function restoreDoc(doc: Doc) {
+  mutate((store) => {
+    if (!store.documents.some((d) => d.id === doc.id))
+      store.documents.push(doc);
+  });
+}
+
+export function linkDoc(id: string, applicationId: string | null) {
+  mutate((store) => {
+    const doc = findDoc(store, id);
+    // A sent document stays where it was sent; one sent without a known
+    // application (imported) can still be attached, with its PDFs.
+    if (doc.sentAt && doc.applicationId)
+      throw new Error(
+        t(
+          "Un document envoyé reste avec sa candidature.",
+          "A sent document stays with its application.",
+        ),
+      );
+    if (doc.sentAt && !applicationId)
+      throw new Error(
+        t("Choisissez une candidature.", "Choose an application."),
+      );
+    doc.applicationId = applicationId;
+    doc.updatedAt = now();
+    if (doc.sentAt)
+      for (const file of store.files)
+        if (file.documentId === id && !file.applicationId)
+          file.applicationId = applicationId;
+  });
+}
+
+export function renameDoc(id: string, title: string) {
+  mutate((store) => {
+    const doc = findDoc(store, id);
+    doc.title = title.trim() || doc.title;
+    doc.updatedAt = now();
+  });
+}
+
+/**
+ * Keep a file under its clean name. With `fillId`, the file is the one a
+ * record was waiting for: every record waiting for an attachment with the
+ * same label gets it too (an internship evaluation, sent with several
+ * applications, is added once), and it is offered at every future send. A
+ * document's PDF only fills its own record.
+ */
+export async function uploadFile(input: {
+  file: File;
+  role?: FileRecord["role"];
+  label?: string;
+  applicationId?: string | null;
+  activityId?: string | null;
+  date?: string;
+  fillId?: string;
+}) {
+  const file = input.file;
+  if (file.size === 0)
+    throw new Error(t("Ce fichier est vide.", "This file is empty."));
+  const { sha, size } = await putBlob(file);
+  const owner = getStore().profile.name;
+  const extension = extensionOf(file.name);
+  return mutate((store) => {
+    const target = input.fillId
+      ? store.files.find((f) => f.id === input.fillId)
+      : null;
+    if (input.fillId && !target) throw new Error("File not found.");
+    const label = target?.label || clean(input.label) || stem(file.name);
+    const patch = {
+      name: target?.documentId
+        ? target.name
+        : attachmentFileName(owner, label, extension),
+      sha,
+      size,
+      mime: file.type || "application/octet-stream",
+    };
+    if (target?.documentId) {
+      Object.assign(target, patch);
+      return 1;
+    }
+    if (target) {
+      const targets = store.files.filter(
+        (f) => !f.sha && !f.documentId && f.label === target.label,
+      );
+      for (const record of targets) Object.assign(record, patch);
+      if (!store.files.some((f) => f.role === "library" && f.label === label))
+        store.files.push({
+          ...target,
+          ...patch,
+          id: newId(),
+          applicationId: null,
+          activityId: null,
+          documentId: null,
+          role: "library",
+          createdAt: now(),
+        });
+      return targets.length;
+    }
+    store.files.push({
+      id: newId(),
+      applicationId: input.applicationId ?? null,
+      activityId: input.activityId ?? null,
+      documentId: null,
+      role: input.role ?? "sent",
+      label,
+      ...patch,
+      date: clean(input.date) || today(),
+      createdAt: now(),
+    });
+    return 1;
+  });
+}
+
+export function renameFile(id: string, label: string) {
+  mutate((store) => {
+    const owner = store.profile.name;
+    const file = store.files.find((f) => f.id === id);
+    if (!file) throw new Error("File not found.");
+    file.label = label.trim() || file.label;
+    if (file.sha && !file.documentId) {
+      file.name = attachmentFileName(owner, file.label, extensionOf(file.name));
+    }
+  });
+}
+
+export function deleteFile(id: string) {
+  const removed = mutate((store) => {
+    const file = store.files.find((f) => f.id === id);
+    if (!file) throw new Error("File not found.");
+    store.files = store.files.filter((f) => f.id !== id);
+    return file;
+  });
+  return removed;
+}
+
+export function restoreFile(file: FileRecord) {
+  mutate((store) => {
+    store.files.push(file);
+  });
+}
+
+export function updateSettings(patch: Partial<Settings>) {
+  mutate((store) => {
+    Object.assign(store.settings, patch);
+  });
+}
+
+/** A favourite document colour, offered in the editor. */
+export function addAccent(hex: string) {
+  mutate((store) => {
+    const value = hex.toLowerCase();
+    if (!store.settings.accents.includes(value))
+      store.settings.accents.push(value);
+  });
+}
+
+/** Forget a favourite; documents in that colour keep it. The last one stays. */
+export function removeAccent(hex: string) {
+  mutate((store) => {
+    const settings = store.settings;
+    const rest = settings.accents.filter((a) => a !== hex);
+    if (!rest.length) return;
+    settings.accents = rest;
+    if (settings.defaultAccent === hex) settings.defaultAccent = rest[0];
+  });
+}
+
+export function updateReportSettings(patch: Partial<Settings["report"]>) {
+  mutate((store) => {
+    Object.assign(store.settings.report, patch);
+  });
+}
+
+/**
+ * The first start (Bienvenue): an empty Carnet around this profile. The
+ * browser is then asked to keep the data (persistent storage).
+ */
+export async function startWith(profile: Profile, lang: Lang) {
+  await replaceStore({
+    ...emptyStore(lang),
+    profile: { ...profile, updated: now() },
+    startedAt: now(),
+  });
+  void askPersistence().catch(() => {});
+}
+
+/** Replace the profile (the profile editor saves as one types). */
+export function saveProfile(profile: Profile) {
+  mutate((store) => {
+    store.profile = { ...profile, updated: now() };
+  });
+}
+
+/** Mutate the profile safely (validates before saving) and return the updated profile. */
+export function editProfile(
+  change: (profile: Profile) => void,
+): { ok: true; profile: Profile } | { ok: false; issue: string } {
+  const next = structuredClone(getStore().profile);
+  change(next);
+  const check = parseProfile({ ...next, name: next.name || "?" }, uiLang());
+  if (!check.ok) return { ok: false, issue: check.issues[0] };
+  const stamped: Profile = { ...next, updated: now() };
+  mutate((store) => {
+    store.profile = stamped;
+  });
+  return { ok: true, profile: stamped };
+}
+
+/** Add a new section to the profile and return the updated profile. */
+export function addProfileSection(section: Section) {
+  return editProfile((p) => {
+    if (p.sections.length >= 20) return;
+    p.sections.push(section);
+  });
+}
+
+/** Add a new entry to an entries section in the profile and return the updated profile. */
+export function addProfileEntry(sectionId: string, entry: Entry) {
+  return editProfile((p) => {
+    const s = p.sections.find((x) => x.id === sectionId);
+    if (s?.kind === "entries" && s.entries.length < 60)
+      s.entries.unshift(entry);
+  });
+}
+
+/** Add a new skill group to a skills section in the profile and return the updated profile. */
+export function addProfileSkillGroup(sectionId: string, group: SkillGroup) {
+  return editProfile((p) => {
+    const s = p.sections.find((x) => x.id === sectionId);
+    if (s?.kind === "skills" && s.groups.length < 30) s.groups.push(group);
+  });
+}
+
+/**
+ * Save a document's content (the editor, on every change). Its name and its
+ * application stay as they are: renameDoc and linkDoc change them, perhaps
+ * while this copy was being edited, here or in another tab.
+ */
+export function saveDoc(doc: Doc) {
+  mutate((store) => {
+    const index = store.documents.findIndex((d) => d.id === doc.id);
+    if (index < 0) return;
+    const current = store.documents[index];
+    if (current.sentAt) return;
+    store.documents[index] = {
+      ...doc,
+      title: current.title,
+      applicationId: current.applicationId,
+      updatedAt: now(),
+    };
+  });
+}
+
+/** Put wordings of a document into the profile ("Reprendre dans le profil"). */
+export function adoptWordings(adopt: Adopt[]) {
+  return mutate((store) => {
+    const missed = adoptInProfile(store.profile, adopt);
+    store.profile.updated = now();
+    return missed;
+  });
+}
+
+/**
+ * A point written in one CV becomes a point of the profile entry
+ * ("Reprendre dans le profil"). Returns its id, or null when the entry is
+ * gone or full.
+ */
+export function adoptBullet(
+  sectionId: string,
+  entryId: string,
+  lang: Lang,
+  text: string,
+): string | null {
+  return mutate((store) => {
+    const section = store.profile.sections.find((s) => s.id === sectionId);
+    const entry =
+      section?.kind === "entries"
+        ? section.entries.find((e) => e.id === entryId)
+        : undefined;
+    const highlights = entry?.highlights ?? [];
+    if (!entry || highlights.length >= 30) return null;
+    const id = newId(highlights.map((h) => h.id));
+    entry.highlights = [...highlights, { id, text: { [lang]: text.trim() } }];
+    store.profile.updated = now();
+    return id;
+  });
+}
+
+/** The OfferSummary of an application, once the person confirmed it. */
+export function saveOffer(applicationId: string, offer: Application["offer"]) {
+  mutate((store) => {
+    const application = findApplication(store, applicationId);
+    application.offer = offer;
+    application.updatedAt = now();
+  });
+}

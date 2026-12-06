@@ -1,0 +1,61 @@
+# Changelog
+
+Newest first. Versions follow [semantic versioning](https://semver.org): a
+feature bumps the minor version (v1.1.0), a fix the patch version (v1.0.1).
+
+## v1.0.0 – 2026-12-06
+
+First public release: **Carnet**
+([carnet.simonfontaine.com](https://carnet.simonfontaine.com)) next to the
+portfolio ([simonfontaine.com](https://www.simonfontaine.com)), in one npm
+workspace (`apps/portfolio`, `apps/carnet`, `packages/core`).
+
+### Carnet (`apps/carnet`)
+
+A free job-search app that runs entirely in the browser: no account, no
+server, offline once visited, in French and English, light and dark, on
+computers and phones.
+
+- A landing page with screenshots of the demo that follow the theme, and a
+  first visit that starts from a guided profile, an imported CV, the demo
+  (John Doe's fictional job search) or a backup, then a short guided tour of
+  the navigation, played again from Settings.
+- Today: what to do next, follow-ups due, documents in preparation and the
+  month at a glance.
+- A profile written once, in French, English or both, with each missing
+  translation pointed out; a CV or letter takes the texts of its language.
+- Applications with their timeline, follow-up reminders and a "no reply"
+  delay, and the other job-search activities.
+- CVs and cover letters edited directly on the A4 page: as many pages as
+  needed with clean breaks, a colour per document from saved favourites, an
+  optional photo, the phone number shown or hidden per CV, and a print view
+  that saves an exact PDF (`/print/<id>`). Sent documents are frozen.
+- The job-search record, with an editable header for any employment service,
+  printed or exported to Excel.
+- An optional AI assistant, straight from the browser: OpenRouter (sign-in
+  with PKCE), or Anthropic, OpenAI or Google Gemini with the visitor's own key,
+  or copy and paste with any AI. In the editor, it reads the job offer once
+  and proposes structured edits, each accepted or refused on the page. Beside
+  every page, it says what to do next, sums up the week, prepares an
+  interview and drafts follow-ups to copy, without the visitor's name or
+  contact details.
+- Data in IndexedDB with persistent storage, ZIP backups with a weekly
+  reminder and an undoable restore, and an automatic backup to a folder in
+  Chrome and Edge, with daily copies and conflict checks, all in one *Your
+  data* card in Settings.
+- English URLs, a strict CSP, and cookie-free audience measurement only with
+  consent, with ids removed from every path.
+
+### Portfolio (`apps/portfolio`)
+
+- A French and English site with the public CV (`/fr/cv`, `/en/cv`) and its
+  PDFs, checked at build time: no phone link, one page, up to date.
+- Cookie-free Vercel Web Analytics and Speed Insights, only with consent.
+- A Carnet section with French and English screenshots.
+
+### Shared core (`packages/core`)
+
+- The profile format, version 1: a zod schema and its generated JSON Schema.
+- The "Classique" A4 CV and letter templates, design tokens, Papicons and a
+  few glyphs of our own (one sun for both theme switches), and the consent
+  logic both sites share.

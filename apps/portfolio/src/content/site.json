@@ -1,0 +1,105 @@
+{
+  "about": {
+    "fr": "J'ai grandi entre Ottawa et la Belgique, je travaille donc aussi bien en français qu'en anglais. J'aime les projets qui servent à quelque chose de concret : une application pour organiser des matchs d'entraînement, une sonnette connectée pour des professeurs, un bot pour une communauté Discord.",
+    "en": "I grew up between Ottawa and Belgium, so I work in French as easily as in English. I like projects that serve a concrete purpose: an app to organise practice matches, a connected doorbell for teachers, a bot for a Discord community."
+  },
+  "availability": {
+    "fr": "Disponible immédiatement",
+    "en": "Available immediately"
+  },
+  "mainStack": [
+    "TypeScript",
+    "React",
+    "Next.js",
+    "Node.js",
+    "PostgreSQL",
+    "Docker"
+  ],
+  "projects": {
+    "carnet": {
+      "featured": true,
+      "screenshots": [
+        {
+          "src": {
+            "fr": "/images/projects/carnet-editor-fr.webp",
+            "en": "/images/projects/carnet-editor-en.webp"
+          },
+          "alt": {
+            "fr": "L'éditeur de CV de Carnet avec une page A4 en direct et les propositions de l'assistant IA en bleu (données fictives)",
+            "en": "Carnet's CV editor with a live A4 sheet and AI assistant proposals highlighted in blue (fictional demo data)"
+          }
+        },
+        {
+          "src": {
+            "fr": "/images/projects/carnet-today-fr.webp",
+            "en": "/images/projects/carnet-today-en.webp"
+          },
+          "alt": {
+            "fr": "La page Aujourd'hui de Carnet montrant les relances à faire, les rendez-vous et les candidatures en préparation (données fictives)",
+            "en": "Carnet's Today page showing follow-ups, upcoming appointments and applications in preparation (fictional demo data)"
+          }
+        }
+      ]
+    },
+    "scrimflow": {
+      "featured": true
+    },
+    "enterprise-network": {
+      "featured": true
+    },
+    "fisheye": {
+      "featured": true
+    },
+    "bookworm": {
+      "image": {
+        "src": "/images/projects/book-worm.png",
+        "alt": {
+          "fr": "Logo de l'application Bookworm",
+          "en": "Bookworm app logo"
+        }
+      }
+    },
+    "surviecraft": {
+      "image": {
+        "src": "/images/projects/surviecraft.png",
+        "alt": {
+          "fr": "Logo du bot Discord SurvieCraft",
+          "en": "SurvieCraft Discord bot logo"
+        }
+      }
+    }
+  },
+  "cv": {
+    "sections": [
+      {
+        "id": "summary",
+        "on": false
+      },
+      {
+        "id": "experience",
+        "on": true
+      },
+      {
+        "id": "projects",
+        "on": true,
+        "entries": [
+          {
+            "id": "scrimflow"
+          },
+          {
+            "id": "enterprise-network"
+          }
+        ]
+      },
+      {
+        "id": "education",
+        "on": true
+      },
+      {
+        "id": "skills",
+        "on": true
+      }
+    ],
+    "text": {}
+  }
+}
