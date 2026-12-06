@@ -22,7 +22,7 @@ import {
   IconButton,
   Input,
 } from "~/components/ui";
-import { t, tPlural } from "~/i18n";
+import { t, tPlural, uiLang } from "~/i18n";
 import { followedUp, undoFollowUp } from "~/lib/actions";
 import { useStore } from "~/lib/store";
 import { statusInfo } from "~/lib/vocab";
@@ -550,7 +550,7 @@ export function CreateDocCard({
       <div className="px-3 py-2.5 text-sm">
         <p className="font-medium text-ink">{spec.title}</p>
         <p className="mt-0.5 text-ink-3">
-          {[displayLang(spec.lang), proposal.applicationName]
+          {[displayLang(spec.lang, uiLang()), proposal.applicationName]
             .filter(Boolean)
             .join(" · ")}
         </p>

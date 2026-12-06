@@ -26,12 +26,11 @@ import {
   profileLanguages,
 } from "@carnet/core/profile";
 import { type Lang, langName, tr } from "@carnet/core/text";
-import { addDays, daysBetween, sortKey, startOf, today } from "~/lib/dates";
+import { addDays, sortKey, startOf, today } from "~/lib/dates";
 import {
   attention,
   daysWithoutAnswer,
   lastNews,
-  needsOutcome,
   shownStatus,
 } from "~/lib/insights";
 import { MM, type Pagination } from "~/lib/paginate";
@@ -508,8 +507,9 @@ function todoPart(store: Store, ref: string, scrubber: Scrubber) {
   const week = addDays(ref, -7);
   const month = ref.slice(0, 7);
   const sentSince = (from: string) =>
-    store.applications.filter((x) => x.appliedOn && startOf(x.appliedOn) >= from)
-      .length;
+    store.applications.filter(
+      (x) => x.appliedOn && startOf(x.appliedOn) >= from,
+    ).length;
   const openCount = store.applications.filter((x) =>
     openStatuses.includes(shownStatus(x, store.settings, ref)),
   ).length;
@@ -533,7 +533,8 @@ function todoPart(store: Store, ref: string, scrubber: Scrubber) {
     ),
     ...store.activities
       .filter(
-        (act) => startOf(act.date) >= ref && startOf(act.date) <= addDays(ref, 14),
+        (act) =>
+          startOf(act.date) >= ref && startOf(act.date) <= addDays(ref, 14),
       )
       .map((act) => ({
         date: act.date,
@@ -561,13 +562,13 @@ function todoPart(store: Store, ref: string, scrubber: Scrubber) {
     list(
       `Without news for ${store.settings.staleDays}+ days`,
       a.quiet.map(
-        (app) =>
-          `- ${named(app, scrubber.scrub)} [${app.id}]: last news ${lastNews(app)} (${daysWithoutAnswer(app, ref)} days ago)`,
+        ({ application: app, days }) =>
+          `- ${named(app, scrubber.scrub)} [${app.id}]: last news ${lastNews(app)} (${days} days ago)`,
       ),
     ),
     list(
       "Activities missing an outcome",
-      a.outcomes.map(
+      a.toComplete.map(
         (act) =>
           `- ${act.date} ${scrubber.scrub(act.title)} [${act.id}]${act.organisation ? ` (${scrubber.scrub(act.organisation)})` : ""}`,
       ),
@@ -710,7 +711,10 @@ export function workspaceParts(
   } else if (pathname.startsWith("/profile")) {
     const langs = profileLanguages(store.profile);
     const sectionList = store.profile.sections
-      .map((s) => `${s.id} (${s.kind}: "${scrubber.scrub(tr(s.title, langs[0]))}")`)
+      .map(
+        (s) =>
+          `${s.id} (${s.kind}: "${scrubber.scrub(tr(s.title, langs[0]))}")`,
+      )
       .join(", ");
     parts.push({
       name: "focus",
@@ -750,7 +754,9 @@ export function contextParts(
 ): ContextPart[] {
   const scrubber = buildScrubber(
     store ?? {
+      format: "carnet-data",
       version: 1,
+      demo: false,
       startedAt: "",
       updatedAt: "",
       profile,
@@ -761,7 +767,6 @@ export function contextParts(
       settings: {
         staleDays: 14,
         noResponseDays: 30,
-        defaultLang: doc.lang,
         defaultAccent: "#18181b",
         accents: ["#18181b"],
         report: {
@@ -804,7 +809,7 @@ export function contextParts(
 
 /** First application waiting for a follow-up (for starters). */
 export function followUpCandidate(store: Store, ref = today()) {
-  return attention(store, ref).quiet[0] ?? null;
+  return attention(store, ref).quiet[0]?.application ?? null;
 }
 
 /** Next upcoming interview or test (for starters). */

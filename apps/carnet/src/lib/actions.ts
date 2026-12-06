@@ -70,10 +70,7 @@ export function createApplication(input: {
   appliedOn?: string;
 }) {
   const company = clean(input.company);
-  if (!company)
-    throw new Error(
-      t("actions.theCompanyNameIsNeeded"),
-    );
+  if (!company) throw new Error(t("actions.theCompanyNameIsNeeded"));
   const id = mutate((store) => {
     const stamp = now();
     const application: Application = {
@@ -109,9 +106,7 @@ type ApplicationPatch = Partial<
 
 export function updateApplication(id: string, patch: ApplicationPatch) {
   if ("company" in patch && !clean(patch.company))
-    throw new Error(
-      t("actions.theCompanyNameIsNeeded"),
-    );
+    throw new Error(t("actions.theCompanyNameIsNeeded"));
   mutate((store) => {
     const application = findApplication(store, id);
     for (const [key, value] of Object.entries(patch)) {
@@ -217,8 +212,7 @@ export function updateEvent(
   mutate((store) => {
     const application = findApplication(store, applicationId);
     const event = application.events.find((e) => e.id === eventId);
-    if (!event)
-      throw new Error(t("actions.eventNotFound"));
+    if (!event) throw new Error(t("actions.eventNotFound"));
     Object.assign(event, patch);
     application.updatedAt = now();
   });
@@ -228,8 +222,7 @@ export function deleteEvent(applicationId: string, eventId: string) {
   const removed = mutate((store) => {
     const application = findApplication(store, applicationId);
     const index = application.events.findIndex((e) => e.id === eventId);
-    if (index < 0)
-      throw new Error(t("actions.eventNotFound"));
+    if (index < 0) throw new Error(t("actions.eventNotFound"));
     const [event] = application.events.splice(index, 1);
     application.updatedAt = now();
     return { event, index };
@@ -259,10 +252,7 @@ export interface FollowUpSnapshot {
 }
 
 /** "J'ai relancé": log a follow-up today and clear the next step. */
-export function followedUp(
-  applicationId: string,
-  note = "",
-): FollowUpSnapshot {
+export function followedUp(applicationId: string, note = ""): FollowUpSnapshot {
   return mutate((store) => {
     const application = findApplication(store, applicationId);
     const snapshot: FollowUpSnapshot = {
@@ -317,10 +307,7 @@ export function markSent(
     /** A CV to copy for this application (when none is linked). */
     cvTemplateId?: string;
     /** Pre-uploaded PDF blobs keyed by documentId (or "template" for cvTemplateId). */
-    documentPdfs?: Record<
-      string,
-      { sha: string; size: number; mime: string }
-    >;
+    documentPdfs?: Record<string, { sha: string; size: number; mime: string }>;
     attachments: {
       label: string;
       sha: string;
@@ -484,8 +471,7 @@ export function updateActivity(
     throw new Error(t("actions.aDateIsNeeded"));
   mutate((store) => {
     const activity = store.activities.find((a) => a.id === id);
-    if (!activity)
-      throw new Error(t("actions.activityNotFound"));
+    if (!activity) throw new Error(t("actions.activityNotFound"));
     for (const [key, value] of Object.entries(patch))
       (activity as unknown as Record<string, unknown>)[key] =
         typeof value === "string" ? value.trim() : value;
@@ -496,8 +482,7 @@ export function updateActivity(
 export function deleteActivity(id: string) {
   const snapshot = mutate((store) => {
     const activity = store.activities.find((a) => a.id === id);
-    if (!activity)
-      throw new Error(t("actions.activityNotFound"));
+    if (!activity) throw new Error(t("actions.activityNotFound"));
     const files = store.files.filter((f) => f.activityId === id);
     store.activities = store.activities.filter((a) => a.id !== id);
     store.files = store.files.filter((f) => f.activityId !== id);
@@ -619,13 +604,9 @@ export function linkDoc(id: string, applicationId: string | null) {
     // A sent document stays where it was sent; one sent without a known
     // application (imported) can still be attached, with its PDFs.
     if (doc.sentAt && doc.applicationId)
-      throw new Error(
-        t("actions.aSentDocumentStaysWith"),
-      );
+      throw new Error(t("actions.aSentDocumentStaysWith"));
     if (doc.sentAt && !applicationId)
-      throw new Error(
-        t("actions.chooseAnApplication"),
-      );
+      throw new Error(t("actions.chooseAnApplication"));
     doc.applicationId = applicationId;
     doc.updatedAt = now();
     if (doc.sentAt)
@@ -660,8 +641,7 @@ export async function uploadFile(input: {
   fillId?: string;
 }) {
   const file = input.file;
-  if (file.size === 0)
-    throw new Error(t("common.emptyFile"));
+  if (file.size === 0) throw new Error(t("common.emptyFile"));
   const { sha, size } = await putBlob(file);
   const owner = getStore().profile.name;
   const extension = extensionOf(file.name);
@@ -669,8 +649,7 @@ export async function uploadFile(input: {
     const target = input.fillId
       ? store.files.find((f) => f.id === input.fillId)
       : null;
-    if (input.fillId && !target)
-      throw new Error(t("common.fileNotFound"));
+    if (input.fillId && !target) throw new Error(t("common.fileNotFound"));
     const label = target?.label || clean(input.label) || stem(file.name);
     const patch = {
       name: target?.documentId
@@ -757,9 +736,7 @@ export function addAccent(hex: string) {
     const value = hex.toLowerCase();
     if (store.settings.accents.includes(value)) return;
     if (store.settings.accents.length >= 24)
-      throw new Error(
-        t("actions.maximum24FavouriteColoursRemove"),
-      );
+      throw new Error(t("actions.maximum24FavouriteColoursRemove"));
     store.settings.accents.push(value);
   });
 }

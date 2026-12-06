@@ -84,12 +84,7 @@ export function TextToolbar({
     if (point) {
       const [, section, entry, localId] = point;
       const id = adoptBullet(section, entry, lang, field.value);
-      if (!id)
-        return toastError(
-          new Error(
-            t("editor.thisPointCantGoInto"),
-          ),
-        );
+      if (!id) return toastError(new Error(t("editor.thisPointCantGoInto")));
       updateCv((d) => {
         const swapped = cvEdit.updateEntry(
           d,
@@ -110,21 +105,14 @@ export function TextToolbar({
         { key: field.key, lang, text: field.value },
       ]);
       if (missed.length)
-        return toastError(
-          new Error(
-            t("editor.thisTextCantGoInto"),
-          ),
-        );
+        return toastError(new Error(t("editor.thisTextCantGoInto")));
       updateCv((d) => cvEdit.resetText(d, field.key, lang));
     }
     leave();
-    undoToast(
-      t("editor.savedToYourProfileYour"),
-      () => {
-        saveProfile(beforeProfile);
-        updateCv(() => beforeDoc);
-      },
-    );
+    undoToast(t("editor.savedToYourProfileYour"), () => {
+      saveProfile(beforeProfile);
+      updateCv(() => beforeDoc);
+    });
   };
 
   return (

@@ -224,10 +224,8 @@ export function blockBars({
               onClick: () => {
                 if (details?.sectionId === sid) setDetails(null);
                 updateCv((d) => cvEdit.setSection(d, profile, sid, false));
-                undoToast(
-                  t("editor.sectionHiddenOnThisCv"),
-                  () =>
-                    updateCv((d) => cvEdit.setSection(d, profile, sid, true)),
+                undoToast(t("editor.sectionHiddenOnThisCv"), () =>
+                  updateCv((d) => cvEdit.setSection(d, profile, sid, true)),
                 );
               },
             },
@@ -290,12 +288,10 @@ export function blockBars({
                 updateCv((d) =>
                   cvEdit.setEntry(d, profile, sid, entryId, false),
                 );
-                undoToast(
-                  t("editor.entryHiddenOnThisCv"),
-                  () =>
-                    updateCv((d) =>
-                      cvEdit.setEntry(d, profile, sid, entryId, true),
-                    ),
+                undoToast(t("editor.entryHiddenOnThisCv"), () =>
+                  updateCv((d) =>
+                    cvEdit.setEntry(d, profile, sid, entryId, true),
+                  ),
                 );
               },
             },
@@ -331,12 +327,10 @@ export function blockBars({
                 updateCv((d) =>
                   cvEdit.setEntry(d, profile, sid, groupId, false),
                 );
-                undoToast(
-                  t("editor.groupHiddenOnThisCv"),
-                  () =>
-                    updateCv((d) =>
-                      cvEdit.setEntry(d, profile, sid, groupId, true),
-                    ),
+                undoToast(t("editor.groupHiddenOnThisCv"), () =>
+                  updateCv((d) =>
+                    cvEdit.setEntry(d, profile, sid, groupId, true),
+                  ),
                 );
               },
             },

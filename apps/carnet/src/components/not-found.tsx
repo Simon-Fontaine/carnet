@@ -8,8 +8,7 @@ export function NotFound({ message }: { message?: string }) {
         {t("notFound.pageNotFound")}
       </h1>
       <p className="text-ink-2">
-        {message ??
-          t("notFound.thisAddressLeadsNowhereOr")}
+        {message ?? t("notFound.thisAddressLeadsNowhereOr")}
       </p>
       <Link
         href="/"

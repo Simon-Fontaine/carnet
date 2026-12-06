@@ -336,9 +336,7 @@ function SectionRow({
         {section.on && section.entries.length > 0 && (
           <button
             type="button"
-            aria-label={
-              folded ? t("editor.expand") : t("editor.collapse")
-            }
+            aria-label={folded ? t("editor.expand") : t("editor.collapse")}
             aria-expanded={!folded}
             onClick={() => toggleOpen(key)}
             className={chevron}
@@ -490,9 +488,7 @@ function EntryRow({
         {hasDetails && (
           <button
             type="button"
-            aria-label={
-              expanded ? t("editor.collapse") : t("editor.expand")
-            }
+            aria-label={expanded ? t("editor.collapse") : t("editor.expand")}
             aria-expanded={expanded}
             onClick={toggle}
             className={chevron}
@@ -575,9 +571,7 @@ function EntryRow({
                   className="line-clamp-2 min-w-0 flex-1 text-left text-ink-2"
                 >
                   {bullet.label || (
-                    <em className="text-ink-3">
-                      {t("editor.emptyPoint")}
-                    </em>
+                    <em className="text-ink-3">{t("editor.emptyPoint")}</em>
                   )}
                 </button>
                 {(bullet.local || bullet.adapted) && (

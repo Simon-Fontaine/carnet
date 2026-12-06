@@ -512,9 +512,7 @@ export function Shell({ children }: { children: ReactNode }) {
           className={buttonClass("primary", "md", "mb-5 h-9")}
         >
           <Icon name="plus" />
-          <span className="hidden lg:inline">
-            {t("common.newApplication")}
-          </span>
+          <span className="hidden lg:inline">{t("common.newApplication")}</span>
           <span className="sr-only lg:hidden">
             {t("common.newApplication")}
           </span>

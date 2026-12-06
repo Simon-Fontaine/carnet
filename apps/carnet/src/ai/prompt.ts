@@ -8,7 +8,7 @@
  */
 import { t, type UiLang } from "~/i18n";
 import { followUpAsk } from "~/lib/assistant";
-import type { Application, Doc, Lang, OfferSummary, Store } from "~/lib/types";
+import type { Doc, OfferSummary, Store } from "~/lib/types";
 import {
   type EditorContext,
   followUpCandidate,
@@ -167,7 +167,8 @@ export const proposeOfferSummary: ToolSpec = {
       },
       language: {
         type: "string",
-        description: 'Language the offer is written in: "fr", "en", "nl", "de"…',
+        description:
+          'Language the offer is written in: "fr", "en", "nl", "de"…',
       },
       contract: {
         type: "string",
@@ -270,9 +271,7 @@ export function unifiedStarters(
       list.push({
         id: "tailor",
         label: t("ai.tailorToTheOffer"),
-        message: cv
-          ? t("ai.tailorThisCvToThe")
-          : t("ai.tailorThisLetterToThe"),
+        message: cv ? t("ai.tailorThisCvToThe") : t("ai.tailorThisLetterToThe"),
       });
     if (!cv)
       list.push({

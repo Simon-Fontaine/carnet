@@ -93,8 +93,9 @@ const months = (short = false) =>
   Array.from({ length: 12 }, (_, i) => capitalize(monthName(i + 1, short)));
 
 /** Monday–Sunday short weekday headers from Intl, for the active locale. */
-const weekdayCache = new Map<string, string[]>();
-function weekdays(): string[] {
+const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+const weekdayCache = new Map<string, { id: string; label: string }[]>();
+function weekdays(): { id: string; label: string }[] {
   const loc = locale();
   const cached = weekdayCache.get(loc);
   if (cached) return cached;
@@ -103,14 +104,15 @@ function weekdays(): string[] {
     timeZone: "UTC",
   });
   // 2024-01-01 is a Monday.
-  const list = Array.from({ length: 7 }, (_, i) =>
-    capitalize(
+  const list = DAY_KEYS.map((id, i) => ({
+    id,
+    label: capitalize(
       fmt
         .format(Date.UTC(2024, 0, 1 + i))
         .replace(/\.$/, "")
         .slice(0, 2),
     ),
-  );
+  }));
   weekdayCache.set(loc, list);
   return list;
 }
@@ -172,7 +174,6 @@ export function DateField({
   /** Among inline values (inline-field.tsx): text until focused. */
   inline?: boolean;
 }) {
-  const lang = uiLang();
   const [text, setText] = useState(short(value));
   const [focused, setFocused] = useState(false);
   const picker = usePopover();
@@ -333,9 +334,9 @@ export function DateField({
         </div>
 
         <div className="mb-1 grid grid-cols-7 text-center text-xs font-medium text-ink-3">
-          {weekdays().map((w, i) => (
-            <span key={`${i}-${w}`} className="py-1">
-              {w}
+          {weekdays().map((w) => (
+            <span key={w.id} className="py-1">
+              {w.label}
             </span>
           ))}
         </div>

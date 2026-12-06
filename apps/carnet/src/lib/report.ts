@@ -330,7 +330,10 @@ export function reportChecks(store: Store, from: string, to: string) {
   for (const a of store.activities)
     if (inPeriod(a.date, from, to) && needsOutcome(a))
       checks.push({
-        text: t("report.outcomeToNote", { title: a.title, date: short(a.date) }),
+        text: t("report.outcomeToNote", {
+          title: a.title,
+          date: short(a.date),
+        }),
         href: `/activities#${a.id}`,
       });
   for (const a of store.applications)

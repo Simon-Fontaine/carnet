@@ -83,11 +83,7 @@ function RenameDialog({
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button
-            variant="primary"
-            disabled={!label.trim()}
-            onClick={save}
-          >
+          <Button variant="primary" disabled={!label.trim()} onClick={save}>
             {t("common.save")}
           </Button>
         </>

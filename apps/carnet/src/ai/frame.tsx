@@ -154,11 +154,7 @@ export function AssistantFrame({
         <Popover
           align="end"
           button={(p) => (
-            <IconButton
-              icon="more"
-              label={t("ai.assistantOptions")}
-              {...p}
-            />
+            <IconButton icon="more" label={t("ai.assistantOptions")} {...p} />
           )}
         >
           {(close) => (

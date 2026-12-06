@@ -42,7 +42,9 @@ export function IncomingDetails({ incoming }: { incoming: Incoming }) {
     notes.push(...incoming.notes);
     if (incoming.store.updatedAt)
       notes.push(
-        t("restore.lastChange", { compact: compact(incoming.store.updatedAt.slice(0, 10)) }),
+        t("restore.lastChange", {
+          compact: compact(incoming.store.updatedAt.slice(0, 10)),
+        }),
       );
   }
   return (
@@ -92,10 +94,10 @@ export function RestoreButton({
       try {
         const read = await readIncoming(file);
         if (profileOnly && read.kind !== "profile") {
-          toast(
-            t("restore.thisFileIsAFull"),
-            { tone: "error", duration: 10_000 },
-          );
+          toast(t("restore.thisFileIsAFull"), {
+            tone: "error",
+            duration: 10_000,
+          });
           return;
         }
         setIncoming(read);

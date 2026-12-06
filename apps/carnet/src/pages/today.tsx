@@ -135,33 +135,18 @@ export default function TodayPage() {
           ),
   );
   const cvDone = store.documents.some((d) => d.kind === "cv");
-  const appDone =
-    store.applications.length > 0 || store.activities.length > 0;
+  const appDone = store.applications.length > 0 || store.activities.length > 0;
   const freshStart = !appDone;
 
   const summary = freshStart
     ? t("today.yourNotebookIsReady")
     : todo === 0 && soon === 0
       ? preparing.length > 0
-        ? plural(
-            preparing.length,
-            ["candidature en préparation", "candidatures en préparation"],
-            ["application being prepared", "applications being prepared"],
-          )
+        ? tPlural("today.preparingCount", preparing.length)
         : t("today.nothingUrgentAGoodDay")
       : [
-          todo > 0 &&
-            plural(
-              todo,
-              ["chose à faire", "choses à faire"],
-              ["thing to do", "things to do"],
-            ),
-          soon > 0 &&
-            plural(
-              soon,
-              ["rendez-vous cette semaine", "rendez-vous cette semaine"],
-              ["appointment this week", "appointments this week"],
-            ),
+          todo > 0 && tPlural("today.todoCount", todo),
+          soon > 0 && tPlural("today.appointmentCount", soon),
         ]
           .filter(Boolean)
           .join(" · ");
@@ -175,9 +160,7 @@ export default function TodayPage() {
           {describe(now)}
         </p>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
-          {firstName
-            ? t("today.hello", { firstName })
-            : t("today.hello2")}
+          {firstName ? t("today.hello", { firstName }) : t("today.hello2")}
         </h1>
         <p className="mt-1 text-md text-ink-2">{summary}</p>
       </header>
@@ -254,7 +237,10 @@ export default function TodayPage() {
                 <span className="font-normal text-ink-2">· {a.position}</span>
               </>
             }
-            meta={t("today.noNewsForDaysSent", { days, appliedOn: compact(a.appliedOn) })}
+            meta={t("today.noNewsForDaysSent", {
+              days,
+              appliedOn: compact(a.appliedOn),
+            })}
             actions={<QuietActions application={a} />}
           />
         ))}
@@ -277,10 +263,7 @@ export default function TodayPage() {
         ))}
       </Group>
 
-      <Group
-        title={t("today.beingPrepared")}
-        count={preparing.length}
-      >
+      <Group title={t("today.beingPrepared")} count={preparing.length}>
         {preparing.map((a) => {
           const docs = store.documents.filter((d) => d.applicationId === a.id);
           const hasCv = docs.some((d) => d.kind === "cv");
@@ -351,9 +334,7 @@ export default function TodayPage() {
                   {t("today.createABaseCvTo")}
                 </p>
                 <ButtonLink href="/documents" size="sm" className="self-start">
-                  {cvDone
-                    ? t("today.viewMyDocuments")
-                    : t("today.createACv")}
+                  {cvDone ? t("today.viewMyDocuments") : t("today.createACv")}
                 </ButtonLink>
               </li>
               <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
@@ -374,9 +355,7 @@ export default function TodayPage() {
             <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-green-soft text-green">
               <Icon name="check" size="lg" />
             </span>
-            <p className="text-md font-medium">
-              {t("today.allUpToDate")}
-            </p>
+            <p className="text-md font-medium">{t("today.allUpToDate")}</p>
             <p className="mt-1 text-base text-ink-2">
               {t("today.spottedAnOpeningCreateThe")}
             </p>

@@ -35,14 +35,10 @@ import {
 } from "./providers";
 
 const blurbs: Record<ProviderId, () => string> = {
-  openrouter: () =>
-    t("ai.theSimplestOneAccountFor"),
-  anthropic: () =>
-    t("ai.claudeWithAKeyFrom"),
-  openai: () =>
-    t("ai.gptWithAKeyFrom"),
-  gemini: () =>
-    t("ai.geminiWithAKeyFrom"),
+  openrouter: () => t("ai.theSimplestOneAccountFor"),
+  anthropic: () => t("ai.claudeWithAKeyFrom"),
+  openai: () => t("ai.gptWithAKeyFrom"),
+  gemini: () => t("ai.geminiWithAKeyFrom"),
 };
 
 function ModelChoice({
@@ -61,9 +57,7 @@ function ModelChoice({
   return (
     <Field
       label={t("ai.model")}
-      hint={
-        price ? t("ai.perMessage2", { price }) : undefined
-      }
+      hint={price ? t("ai.perMessage2", { price }) : undefined}
       className="max-w-md"
     >
       <Select
@@ -257,7 +251,9 @@ function ProviderRow({
                 forgetKey(id)
                   .then(() =>
                     toast(
-                      t("ai.isDisconnectedFromThisBrowser", { label: info.label }),
+                      t("ai.isDisconnectedFromThisBrowser", {
+                        label: info.label,
+                      }),
                     ),
                   )
                   .catch(toastError)
@@ -320,9 +316,7 @@ export default function AiSettings() {
           onClick={() => setShowDirect((v) => !v)}
           className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
         >
-          <span>
-            {t("ai.useADirectApiKey")}
-          </span>
+          <span>{t("ai.useADirectApiKey")}</span>
           <Icon
             name={showDirect ? "chevronDown" : "chevronRight"}
             size="sm"
@@ -339,22 +333,14 @@ export default function AiSettings() {
       </div>
       <div className="grid gap-5 px-5 py-4 text-sm text-ink-2 md:grid-cols-2">
         <section>
-          <h3 className="font-medium text-ink">
-            {t("ai.withoutAKeyCopyAnd")}
-          </h3>
-          <p className="mt-1">
-            {t("ai.theAssistantAlsoWorksBy")}
-          </p>
+          <h3 className="font-medium text-ink">{t("ai.withoutAKeyCopyAnd")}</h3>
+          <p className="mt-1">{t("ai.theAssistantAlsoWorksBy")}</p>
         </section>
         <section>
           <h3 className="font-medium text-ink">{t("ai.yourKeys")}</h3>
           <ul className="mt-1 list-disc space-y-1 pl-4">
-            <li>
-              {t("ai.aKeyOnlyLeavesThis")}
-            </li>
-            <li>
-              {t("ai.sharedComputerTickForThis")}
-            </li>
+            <li>{t("ai.aKeyOnlyLeavesThis")}</li>
+            <li>{t("ai.sharedComputerTickForThis")}</li>
             <li>
               {t("ai.setASpendingLimitWith")}
               <a

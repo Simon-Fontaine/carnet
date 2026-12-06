@@ -128,7 +128,8 @@ export function retryDelayMs(attempt: number, error: AiError): number {
 
 /** Abortable delay for rate-limit / server-error backoff. */
 export function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.reject(signal.reason ?? new Error("abort"));
+  if (signal.aborted)
+    return Promise.reject(signal.reason ?? new Error("abort"));
   return new Promise((resolve, reject) => {
     const onAbort = () => {
       clearTimeout(timer);

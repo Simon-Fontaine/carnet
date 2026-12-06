@@ -265,12 +265,7 @@ export function ChannelSelect({
 
 /** After the label of a field a form can do without; never in its placeholder. */
 export function OptionalMark() {
-  return (
-    <span className="font-normal text-ink-3">
-      {" "}
-      {t("ui.optional")}
-    </span>
-  );
+  return <span className="font-normal text-ink-3"> {t("ui.optional")}</span>;
 }
 
 /** A label above its control; the hint or the error below it. */

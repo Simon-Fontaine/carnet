@@ -114,7 +114,8 @@ function unreportedDecisions(conversation: Conversation) {
     const ref = list("refused");
     if (acc.length) lines.push(`Accepted actions: ${acc.join("; ")}.`);
     if (ref.length) lines.push(`Refused actions: ${ref.join("; ")}.`);
-    if (next.actionBatches) next.actionBatches[id] = { ...batch, reported: true };
+    if (next.actionBatches)
+      next.actionBatches[id] = { ...batch, reported: true };
   }
 
   for (const [id, batch] of Object.entries(next.profileBatches ?? {})) {
@@ -227,7 +228,10 @@ function UnifiedChat({
           ...c.batches,
           [callId]: {
             ...c.batches[callId],
-            decisions: { ...c.batches[callId].decisions, [proposalId]: "stale" },
+            decisions: {
+              ...c.batches[callId].decisions,
+              [proposalId]: "stale",
+            },
           },
         },
       }));
@@ -245,7 +249,10 @@ function UnifiedChat({
           ...c.batches,
           [callId]: {
             ...c.batches[callId],
-            decisions: { ...c.batches[callId].decisions, [proposalId]: "stale" },
+            decisions: {
+              ...c.batches[callId].decisions,
+              [proposalId]: "stale",
+            },
           },
         },
       }));
@@ -294,7 +301,10 @@ function UnifiedChat({
         ...c.batches,
         [callId]: {
           ...c.batches[callId],
-          decisions: { ...c.batches[callId].decisions, [proposalId]: "refused" },
+          decisions: {
+            ...c.batches[callId].decisions,
+            [proposalId]: "refused",
+          },
         },
       },
     }));
@@ -777,7 +787,7 @@ function UnifiedChat({
         before={
           <>
             {!noticed && <Notice target={target} />}
-            {editor && scope === "doc" && editor.application && (
+            {noticed && editor && scope === "doc" && editor.application && (
               <OfferCard application={editor.application} target={target} />
             )}
             {!conversation.items.length && noticed && (

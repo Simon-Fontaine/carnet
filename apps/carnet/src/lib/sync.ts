@@ -135,10 +135,8 @@ const readme = [
 
 function describe(error: unknown): string {
   const name = (error as DOMException)?.name;
-  if (name === "NotFoundError")
-    return t("sync.theFolderCantBeFound");
-  if (name === "QuotaExceededError")
-    return t("sync.theDiskIsFull");
+  if (name === "NotFoundError") return t("sync.theFolderCantBeFound");
+  if (name === "QuotaExceededError") return t("sync.theDiskIsFull");
   if (name === "NoModificationAllowedError" || name === "InvalidStateError")
     return t("sync.aFileInTheFolder");
   return error instanceof Error ? error.message : String(error);
@@ -366,17 +364,11 @@ export async function reconnect(): Promise<boolean> {
 
 /** The folder changed elsewhere: take its version (returns the replaced state). */
 export async function takeFolderVersion(): Promise<Store> {
-  if (!folder)
-    throw new Error(
-      t("sync.noSyncFolder"),
-    );
+  if (!folder) throw new Error(t("sync.noSyncFolder"));
   if ((await permission(folder, true)) !== "granted")
     throw new Error(t("sync.accessDenied"));
   const text = await readText(folder, "carnet.json");
-  if (text === null)
-    throw new ImportError([
-      t("sync.theFolderNoLongerHolds"),
-    ]);
+  if (text === null) throw new ImportError([t("sync.theFolderNoLongerHolds")]);
   const incoming = await readContent(folder, text);
   const stamp = stampOf(text);
   setMeta({ syncStamp: stamp, syncState: "on", syncError: "" });

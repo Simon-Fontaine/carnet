@@ -19,12 +19,7 @@ import type { BatchRecord } from "./chat";
 import { contextBlock, contextParts, workspaceParts } from "./context";
 import { Starters } from "./frame";
 import { OfferLists } from "./offer-card";
-import {
-  pasteRequest,
-  readOffer,
-  readPasted,
-  unifiedStarters,
-} from "./prompt";
+import { pasteRequest, readOffer, readPasted, unifiedStarters } from "./prompt";
 
 export function PasteMode({
   editor,
@@ -46,7 +41,9 @@ export function PasteMode({
         }
       : undefined,
   );
-  const [request, setRequest] = useState(() => (editor ? "" : (takeAsk() ?? "")));
+  const [request, setRequest] = useState(() =>
+    editor ? "" : (takeAsk() ?? ""),
+  );
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<{
@@ -173,9 +170,7 @@ export function PasteMode({
 
   return (
     <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
-      <p className="text-sm text-ink-2">
-        {t("ai.withChatgptClaudeGeminiOr2")}
-      </p>
+      <p className="text-sm text-ink-2">{t("ai.withChatgptClaudeGeminiOr2")}</p>
       <ol className="flex flex-col gap-5">
         {step(
           1,

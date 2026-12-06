@@ -462,9 +462,7 @@ export function ImportCv({
               {t("ai.pasteTheFullTextOf", { length: text.trim().length })}
             </p>
           )}
-          {useAi && !noticed && (
-            <Notice target={{ ...active, key: "" }} />
-          )}
+          {useAi && !noticed && <Notice target={{ ...active, key: "" }} />}
           {useAi ? (
             <p className="text-sm text-ink-3">
               {t("ai.theTextGoesStraightFrom", {

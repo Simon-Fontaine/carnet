@@ -89,10 +89,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
     startWith(profile, lang)
       .then(() => {
         navigate("/profile");
-        toast(
-          t("welcome.yourNotebookIsReadyNow"),
-          { duration: 8000 },
-        );
+        toast(t("welcome.yourNotebookIsReadyNow"), { duration: 8000 });
       })
       .catch((error) => {
         setBusy(false);
@@ -179,10 +176,7 @@ export default function Welcome() {
       .then(() => {
         setImporting(false);
         navigate("/profile");
-        toast(
-          t("welcome.profileCreatedFromYourCv"),
-          { duration: 8000 },
-        );
+        toast(t("welcome.profileCreatedFromYourCv"), { duration: 8000 });
       })
       .catch(toastError);
 
@@ -244,9 +238,7 @@ export default function Welcome() {
         </div>
 
         <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-line pt-6 text-ink-2">
-          <span>
-            {t("welcome.alreadyHaveACarnetBackup")}
-          </span>
+          <span>{t("welcome.alreadyHaveACarnetBackup")}</span>
           <RestoreButton />
         </div>
       </div>

@@ -312,9 +312,7 @@ export function Notices() {
         {last
           ? t("notices.lastBackupDaysAgo", { since })
           : t("notices.youHaventMadeABackup")}{" "}
-        <span className="text-ink-2">
-          {t("notices.yourDataIsOnlyIn")}
-        </span>
+        <span className="text-ink-2">{t("notices.yourDataIsOnlyIn")}</span>
       </Notice>,
     );
 
@@ -347,9 +345,7 @@ export function Notices() {
           </>
         }
       >
-        <p className="text-ink-2">
-          {t("notices.theFictionalDataAndAnything")}
-        </p>
+        <p className="text-ink-2">{t("notices.theFictionalDataAndAnything")}</p>
       </Dialog>
     </>
   );

@@ -139,9 +139,7 @@ export default function Landing() {
   };
 
   const way = started ? "/" : "/welcome";
-  const wayIn = started
-    ? t("common.openCarnet")
-    : t("common.getStarted");
+  const wayIn = started ? t("common.openCarnet") : t("common.getStarted");
 
   return (
     <PublicFrame
@@ -206,34 +204,19 @@ export default function Landing() {
           >
             {t("landing.whereYouStandWhatsWaiting")}
           </Feature>
-          <Feature
-            icon="documents"
-            title={t("landing.aCvForEachOffer")}
-          >
+          <Feature icon="documents" title={t("landing.aCvForEachOffer")}>
             {t("landing.oneProfileForAllYour")}
           </Feature>
-          <Feature
-            icon="report"
-            title={t("landing.theRecordReadyToHand")}
-          >
+          <Feature icon="report" title={t("landing.theRecordReadyToHand")}>
             {t("landing.yourApplicationsAndActivitiesOver")}
           </Feature>
-          <Feature
-            icon="sparkles"
-            title={t("landing.anAssistantIfYouLike")}
-          >
+          <Feature icon="sparkles" title={t("landing.anAssistantIfYouLike")}>
             {t("landing.itTailorsYourCvsAnd")}
           </Feature>
-          <Feature
-            icon="archive"
-            title={t("landing.proofInTheRightPlace")}
-          >
+          <Feature icon="archive" title={t("landing.proofInTheRightPlace")}>
             {t("landing.sentPdfsAndAcknowledgementsAttached")}
           </Feature>
-          <Feature
-            icon="globe"
-            title={t("landing.anywhereEvenOffline")}
-          >
+          <Feature icon="globe" title={t("landing.anywhereEvenOffline")}>
             {t("landing.installsOnAComputerOr")}
           </Feature>
         </ul>
@@ -253,22 +236,14 @@ export default function Landing() {
           <Closer
             title={t("landing.youWriteOnThePage")}
             text={t("landing.theCvIsEditedExactly")}
-            shot={
-              <Shot
-                name="editor"
-                alt={t("landing.theCvEditorTheA4")}
-              />
-            }
+            shot={<Shot name="editor" alt={t("landing.theCvEditorTheA4")} />}
           />
           <Closer
             flip
             title={t("landing.theRecordInOneClick")}
             text={t("landing.pickThePeriodApplicationsAnswers")}
             shot={
-              <Shot
-                name="report"
-                alt={t("landing.theJobSearchRecordWith")}
-              />
+              <Shot name="report" alt={t("landing.theJobSearchRecordWith")} />
             }
           />
         </div>
@@ -309,9 +284,7 @@ export default function Landing() {
               {t("landing.whatYouEnterStaysIn")}
             </li>
             <li>
-              <strong className="text-ink">
-                {t("landing.simpleBackups")}
-              </strong>{" "}
+              <strong className="text-ink">{t("landing.simpleBackups")}</strong>{" "}
               {t("landing.aZipFileToDownload")}
             </li>
             <li>

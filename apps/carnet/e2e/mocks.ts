@@ -35,6 +35,8 @@ export interface Call {
   url: string;
   body?: Body | null;
   headers?: Record<string, string>;
+  /** Set when the mock intentionally returns HTTP 429 to exercise retry logic. */
+  simulated429?: boolean;
 }
 
 interface Answer {
@@ -77,8 +79,15 @@ export function documentState(body: unknown): unknown {
 export function lastUserText(body: Body | null | undefined): string {
   const turns = body?.messages ?? body?.input ?? [];
   for (const turn of [...turns].reverse()) {
-    if (turn?.role === "user" && typeof turn.content === "string")
-      return turn.content;
+    if (turn?.role === "user") {
+      if (typeof turn.content === "string") return turn.content;
+      if (Array.isArray(turn.content)) {
+        const texts = (turn.content as { type?: string; text?: string }[])
+          .filter((b) => b?.type === "text" && typeof b.text === "string")
+          .map((b) => b.text as string);
+        if (texts.length) return texts.join("\n");
+      }
+    }
     if (turn?.type === "user_input") return strings(turn.content).join(" ");
   }
   return "";
@@ -201,25 +210,33 @@ function findAppId(body: Body | null, said: string): string {
   return "";
 }
 
+function isUserTextTurn(turn: Turn | undefined): boolean {
+  if (!turn) return false;
+  if (turn.type === "user_input") return true;
+  if (turn.role !== "user") return false;
+  if (typeof turn.content === "string") return true;
+  if (Array.isArray(turn.content)) {
+    return (turn.content as { type?: string; text?: string }[]).some(
+      (b) => b?.type === "text" && typeof b.text === "string",
+    );
+  }
+  return false;
+}
+
 /** Whether a previous round already returned a read-tool result for this user turn. */
 function hasToolResultAfterLastUser(body: Body | null, name: string): boolean {
   const turns = body?.messages ?? body?.input ?? [];
-  let sawUser = false;
+  let sawResult = false;
+  let sawTool = false;
   for (let i = turns.length - 1; i >= 0; i--) {
     const turn = turns[i];
+    if (isUserTextTurn(turn)) break;
     const text = JSON.stringify(turn);
-    if (text.includes(`"${name}"`) && /tool_result|function_call_output|function_result/.test(text))
-      return true;
-    if (turn?.role === "user" && typeof turn.content === "string") {
-      if (sawUser) break;
-      sawUser = true;
-    }
-    if (turn?.type === "user_input") {
-      if (sawUser) break;
-      sawUser = true;
-    }
+    if (/tool_result|function_call_output|function_result/.test(text))
+      sawResult = true;
+    if (text.includes(`"${name}"`)) sawTool = true;
   }
-  return false;
+  return sawResult && sawTool;
 }
 
 /**
@@ -240,7 +257,9 @@ function answerFor(body: Body | null): Answer {
     };
   if (full.includes("<cv>")) return { text: JSON.stringify(importedProfile) };
   if (/simuler 429/i.test(said))
-    return { text: say("Réponse après nouvelle tentative.", "Reply after retry.") };
+    return {
+      text: say("Réponse après nouvelle tentative.", "Reply after retry."),
+    };
 
   // Two-step read tool -> Action Review Card test flow
   if (/détails de studio pastel|entretien studio pastel/i.test(said)) {
@@ -296,8 +315,7 @@ function answerFor(body: Body | null): Answer {
     };
   }
 
-  if (/Merci/i.test(said))
-    return { text: "Bien noté. Autre chose à revoir ?" };
+  if (/Merci/i.test(said)) return { text: "Bien noté. Autre chose à revoir ?" };
 
   const doc = documentState(body);
   if (doc && /adapte|modifie|lettre|cv|tailor|edit/i.test(said)) {
@@ -558,9 +576,19 @@ export async function mockProviders(
   context: BrowserContext,
   log: (call: Call) => void,
 ) {
-  const called = (provider: Call["provider"], request: Request) => {
+  const called = (
+    provider: Call["provider"],
+    request: Request,
+    extra?: Partial<Call>,
+  ) => {
     const body = bodyOf(request);
-    log({ provider, url: request.url(), body, headers: request.headers() });
+    log({
+      provider,
+      url: request.url(),
+      body,
+      headers: request.headers(),
+      ...extra,
+    });
     return body;
   };
 
@@ -576,10 +604,11 @@ export async function mockProviders(
         first_id: null,
         last_id: null,
       });
-    const body = called("anthropic", request);
+    const body = bodyOf(request);
     const said = lastUserText(body).split("</carnet_state>").at(-1) ?? "";
     if (/simuler 429/i.test(said) && !rateLimitedOnce) {
       rateLimitedOnce = true;
+      called("anthropic", request, { simulated429: true });
       return route.fulfill({
         status: 429,
         contentType: "application/json",
@@ -587,6 +616,7 @@ export async function mockProviders(
         body: JSON.stringify({ error: { message: "rate limited" } }),
       });
     }
+    called("anthropic", request);
     return stream(route, anthropicStream(answerFor(body), body?.model));
   });
 

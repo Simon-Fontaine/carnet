@@ -55,9 +55,7 @@ function folderOf(file: FileRecord, store: Store) {
   const activity = store.activities.find((a) => a.id === file.activityId);
   if (activity)
     return `${t("backup.activities")}/${activity.date} ${ascii(activity.title).slice(0, 40)}`;
-  return file.role === "library"
-    ? t("backup.attachments")
-    : "documents";
+  return file.role === "library" ? t("backup.attachments") : "documents";
 }
 
 /** Characters Windows refuses in a file name. */
@@ -91,8 +89,7 @@ export async function buildBackup(store: Store): Promise<Blob> {
   return zip(entries);
 }
 
-export const backupName = () =>
-  `${t("backup.carnetBackup")}_${today()}.zip`;
+export const backupName = () => `${t("backup.carnetBackup")}_${today()}.zip`;
 
 /** Download a backup of everything; resets the reminder. */
 export async function downloadBackup() {
@@ -119,8 +116,7 @@ export type Incoming =
     }
   | { kind: "profile"; profile: Profile };
 
-const notCarnet = () =>
-  t("backup.thisFileIsNotA");
+const notCarnet = () => t("backup.thisFileIsNotA");
 
 function parseJson(data: Uint8Array | string, name: string): unknown {
   try {
@@ -128,9 +124,7 @@ function parseJson(data: Uint8Array | string, name: string): unknown {
       typeof data === "string" ? data : new TextDecoder().decode(data),
     );
   } catch {
-    throw new ImportError([
-      t("backup.isNotValidJson", { name }),
-    ]);
+    throw new ImportError([t("backup.isNotValidJson", { name })]);
   }
 }
 
@@ -187,11 +181,7 @@ function profileIncoming(raw: unknown): Incoming {
   const result = parseProfile(raw, uiLang());
   if (!result.ok)
     throw new ImportError(
-      result.newerVersion
-        ? [
-            t("backup.thisProfileComesFromA"),
-          ]
-        : result.issues,
+      result.newerVersion ? [t("backup.thisProfileComesFromA")] : result.issues,
     );
   return {
     kind: "profile",
@@ -209,9 +199,7 @@ function find(entries: ZipEntry[], name: string) {
 /** Read a file chosen by the visitor: a backup ZIP or a JSON. Throws ImportError. */
 export async function readIncoming(file: File): Promise<Incoming> {
   if (file.size > 2_000_000_000)
-    throw new ImportError([
-      t("backup.thisFileIsTooLarge"),
-    ]);
+    throw new ImportError([t("backup.thisFileIsTooLarge")]);
   const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   const isZip = head[0] === 0x50 && head[1] === 0x4b;
   if (!isZip) {

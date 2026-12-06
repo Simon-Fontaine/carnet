@@ -130,7 +130,9 @@ function EventForm({
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-ink-3">
           {nextStatus
-            ? t("application.theStatusWillBecome", { label: statusInfo[nextStatus].label })
+            ? t("application.theStatusWillBecome", {
+                label: statusInfo[nextStatus].label,
+              })
             : emptyNote
               ? t("application.writeAFewWordsFor")
               : ""}
@@ -240,9 +242,8 @@ function EventRow({
             onClick={() =>
               attempt(() => {
                 const removed = deleteEvent(application.id, event.id);
-                undoToast(
-                  t("application.deleted", { label: info.label }),
-                  () => restoreEvent(application.id, removed),
+                undoToast(t("application.deleted", { label: info.label }), () =>
+                  restoreEvent(application.id, removed),
                 );
               })
             }
@@ -330,7 +331,9 @@ export function Timeline({
               const status = addEvent(application.id, draft);
               toast(
                 status
-                  ? t("application.addedToTheTimelineStatus", { label: statusInfo[status].label })
+                  ? t("application.addedToTheTimelineStatus", {
+                      label: statusInfo[status].label,
+                    })
                   : t("application.addedToTheTimeline"),
               );
               setKey((k) => k + 1);

@@ -138,7 +138,9 @@ test("floating panels: menus, entry details, nested pickers", async ({
   await test.step("toasts render in the browser top layer above open dialogs", async () => {
     await page.goto("/welcome");
     await settled(page);
-    await page.getByRole("button", { name: /Importer mon CV existant/ }).click();
+    await page
+      .getByRole("button", { name: /Importer mon CV existant/ })
+      .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog

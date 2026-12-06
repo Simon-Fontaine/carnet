@@ -98,11 +98,7 @@ export async function copyText(text: string, done: string) {
     toast(done);
     return true;
   } catch {
-    toastError(
-      new Error(
-        t("overlays.theClipboardIsntAvailable"),
-      ),
-    );
+    toastError(new Error(t("overlays.theClipboardIsntAvailable")));
     return false;
   }
 }

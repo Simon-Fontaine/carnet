@@ -374,7 +374,7 @@ export function validateActionBatch(
     input &&
     typeof input === "object" &&
     Array.isArray((input as { actions?: unknown }).actions)
-      ? ((input as { actions: unknown[] }).actions).slice(0, 10)
+      ? (input as { actions: unknown[] }).actions.slice(0, 10)
       : null;
   if (!raw || raw.length === 0) {
     return {
@@ -405,7 +405,9 @@ export function validateActionBatch(
           label: t("ai.action.createApplication", {
             company: action.company,
           }),
-          summary: [action.position, action.location].filter(Boolean).join(" · "),
+          summary: [action.position, action.location]
+            .filter(Boolean)
+            .join(" · "),
           localFields: ["contact", "notes"],
           reason,
         });
@@ -492,10 +494,7 @@ export function validateActionBatch(
           id,
           action,
           label: t("ai.action.updateEvent", { company: app.company }),
-          summary: [
-            action.date ?? ev.date,
-            action.note ?? ev.note,
-          ]
+          summary: [action.date ?? ev.date, action.note ?? ev.note]
             .filter(Boolean)
             .join(" · "),
           localFields: ["place"],
@@ -516,17 +515,16 @@ export function validateActionBatch(
           !action.requirements.length &&
           !action.keywords.length
         ) {
-          errors.push("Offer summary has no missions, requirements or keywords.");
+          errors.push(
+            "Offer summary has no missions, requirements or keywords.",
+          );
           return;
         }
         proposals.push({
           id,
           action,
           label: t("ai.action.saveOffer", { company: app.company }),
-          summary: [
-            action.contract,
-            action.keywords.slice(0, 5).join(", "),
-          ]
+          summary: [action.contract, action.keywords.slice(0, 5).join(", ")]
             .filter(Boolean)
             .join(" · "),
           reason,
@@ -584,7 +582,7 @@ export function applyActionProposal(
   const a = proposal.action;
   switch (a.action) {
     case "create_application": {
-      const created = createApplication({
+      const createdId = createApplication({
         company: a.company,
         position: a.position,
         kind: a.kind,
@@ -592,20 +590,20 @@ export function applyActionProposal(
         channel: a.channel ?? "",
         offerUrl: a.offerUrl ?? "",
         description: a.description ?? "",
-        lang: a.lang ?? store.settings.defaultLang,
+        lang: a.lang ?? uiLang(),
         contact: overrides.contact?.trim() ?? "",
       });
       if (overrides.notes?.trim()) {
-        updateApplication(created.id, { notes: overrides.notes.trim() });
+        updateApplication(createdId, { notes: overrides.notes.trim() });
       }
       if (a.next) {
-        setNextStep(created.id, { date: a.next.date, note: a.next.note });
+        setNextStep(createdId, { date: a.next.date, note: a.next.note });
       }
       return {
         undo: () => {
-          deleteApplication(created.id);
+          deleteApplication(createdId);
         },
-        navigateTo: `/applications/${created.id}`,
+        navigateTo: `/applications/${createdId}`,
       };
     }
     case "update_application": {
@@ -644,19 +642,25 @@ export function applyActionProposal(
       };
     }
     case "add_event": {
-      const beforeApp = store.applications.find((x) => x.id === a.applicationId);
+      const beforeApp = store.applications.find(
+        (x) => x.id === a.applicationId,
+      );
       if (!beforeApp) throw new Error(t("ai.action.notFound"));
       const prevStatus = beforeApp.status;
-      const created = addEvent(a.applicationId, {
+      const beforeIds = new Set(beforeApp.events.map((e) => e.id));
+      addEvent(a.applicationId, {
         kind: a.kind,
         date: a.date,
         time: a.time ?? "",
         place: overrides.place?.trim() ?? "",
         note: a.note,
       });
+      const addedId = getStore()
+        .applications.find((x) => x.id === a.applicationId)
+        ?.events.find((e) => !beforeIds.has(e.id))?.id;
       return {
         undo: () => {
-          deleteEvent(a.applicationId, created.id);
+          if (addedId) deleteEvent(a.applicationId, addedId);
           setStatus(a.applicationId, prevStatus);
         },
         navigateTo: `/applications/${a.applicationId}`,
@@ -708,7 +712,7 @@ export function applyActionProposal(
       };
     }
     case "create_activity": {
-      const created = createActivity({
+      const createdId = createActivity({
         date: a.date,
         time: a.time ?? "",
         kind: a.kind,
@@ -720,9 +724,9 @@ export function applyActionProposal(
       });
       return {
         undo: () => {
-          deleteActivity(created.id);
+          deleteActivity(createdId);
         },
-        navigateTo: `/activities#${created.id}`,
+        navigateTo: `/activities#${createdId}`,
       };
     }
     case "update_activity": {
@@ -766,7 +770,10 @@ export function applyActionProposal(
 const profilePeriodSchema = z.object({
   start: z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/),
   end: z
-    .union([z.literal("present"), z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/)])
+    .union([
+      z.literal("present"),
+      z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/),
+    ])
     .optional(),
 });
 
@@ -862,7 +869,7 @@ export function validateProfileBatch(
     input &&
     typeof input === "object" &&
     Array.isArray((input as { edits?: unknown }).edits)
-      ? ((input as { edits: unknown[] }).edits).slice(0, 10)
+      ? (input as { edits: unknown[] }).edits.slice(0, 10)
       : null;
   if (!raw || raw.length === 0) {
     return {
@@ -918,7 +925,7 @@ export function validateProfileBatch(
       }
       case "set_entry_text": {
         const sec = profile.sections.find((s) => s.id === edit.sectionId);
-        if (!sec || sec.kind !== "entries") {
+        if (sec?.kind !== "entries") {
           errors.push(`No entries section "${edit.sectionId}".`);
           return;
         }
@@ -941,7 +948,7 @@ export function validateProfileBatch(
       }
       case "add_entry": {
         const sec = profile.sections.find((s) => s.id === edit.sectionId);
-        if (!sec || sec.kind !== "entries") {
+        if (sec?.kind !== "entries") {
           errors.push(`No entries section "${edit.sectionId}".`);
           return;
         }
@@ -1013,7 +1020,7 @@ export function validateProfileBatch(
       }
       case "set_skill_group": {
         const sec = profile.sections.find((s) => s.id === edit.sectionId);
-        if (!sec || sec.kind !== "skills") {
+        if (sec?.kind !== "skills") {
           errors.push(`No skills section "${edit.sectionId}".`);
           return;
         }
@@ -1037,7 +1044,7 @@ export function validateProfileBatch(
       }
       case "set_section_text": {
         const sec = profile.sections.find((s) => s.id === edit.sectionId);
-        if (!sec || sec.kind !== "text") {
+        if (sec?.kind !== "text") {
           errors.push(`No text section "${edit.sectionId}".`);
           return;
         }
@@ -1076,10 +1083,20 @@ export function applyProfileProposal(proposal: ProfileProposal): {
     ensureProfileLang(profile, edit.lang);
     switch (edit.op) {
       case "set_headline":
-        profile.headline = withLang(profile.headline, edit.lang, edit.text, langs);
+        profile.headline = withLang(
+          profile.headline,
+          edit.lang,
+          edit.text,
+          langs,
+        );
         break;
       case "set_summary":
-        profile.summary = withLang(profile.summary, edit.lang, edit.text, langs);
+        profile.summary = withLang(
+          profile.summary,
+          edit.lang,
+          edit.text,
+          langs,
+        );
         break;
       case "set_entry_text": {
         const sec = profile.sections.find((s) => s.id === edit.sectionId);
@@ -1095,7 +1112,7 @@ export function applyProfileProposal(proposal: ProfileProposal): {
       }
       case "add_entry": {
         const sec = profile.sections.find((s) => s.id === edit.sectionId);
-        if (!sec || sec.kind !== "entries") return;
+        if (sec?.kind !== "entries") return;
         const entry: Entry = {
           id: newProfileId(sec.entries.map((e) => e.id)),
           title: { [edit.lang]: edit.title },
@@ -1141,7 +1158,7 @@ export function applyProfileProposal(proposal: ProfileProposal): {
       }
       case "set_skill_group": {
         const sec = profile.sections.find((s) => s.id === edit.sectionId);
-        if (!sec || sec.kind !== "skills") return;
+        if (sec?.kind !== "skills") return;
         const existing = edit.groupId
           ? sec.groups.find((g) => g.id === edit.groupId)
           : undefined;
@@ -1164,7 +1181,7 @@ export function applyProfileProposal(proposal: ProfileProposal): {
       }
       case "set_section_text": {
         const sec = profile.sections.find((s) => s.id === edit.sectionId);
-        if (!sec || sec.kind !== "text") return;
+        if (sec?.kind !== "text") return;
         sec.text = withLang(sec.text, edit.lang, edit.text, langs);
         break;
       }
@@ -1250,19 +1267,23 @@ export function applyCreateDoc(proposal: CreateDocProposal): {
     ? (store.applications.find((a) => a.id === s.applicationId) ?? null)
     : null;
   if (s.kind === "cv") {
-    const doc = createCv({
+    const docId = createCv({
       fromId: s.fromDocumentId ?? null,
       applicationId: s.applicationId ?? null,
       lang: s.lang,
       title: s.title,
     });
-    return { doc, undo: () => void deleteDoc(doc.id) };
+    const doc = getStore().documents.find((d) => d.id === docId);
+    if (!doc) throw new Error(t("ai.action.notFound"));
+    return { doc, undo: () => void deleteDoc(docId) };
   }
-  const created = createLetter({
+  const letterId = createLetter({
     fromId: s.fromDocumentId ?? null,
     applicationId: s.applicationId ?? null,
     lang: s.lang,
   });
+  const created = getStore().documents.find((d) => d.id === letterId);
+  if (created?.kind !== "letter") throw new Error(t("ai.action.notFound"));
   const restore = (text: string) =>
     restorePlaceholders(text, store, app, s.lang);
   const patched: LetterDoc = {
@@ -1327,7 +1348,8 @@ export const createDocumentSpec: ToolSpec = {
       },
       fromDocumentId: {
         type: "string",
-        description: "Optional existing document id of the same kind to copy from.",
+        description:
+          "Optional existing document id of the same kind to copy from.",
       },
       subject: { type: "string", description: "Letter only: initial subject." },
       greeting: {

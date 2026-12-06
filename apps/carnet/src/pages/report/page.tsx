@@ -224,9 +224,7 @@ export default function ReportPage() {
               <InlineField
                 label={t("report.name")}
                 value={settings.name}
-                placeholder={
-                  store.profile.name || t("report.firstLast")
-                }
+                placeholder={store.profile.name || t("report.firstLast")}
                 onSave={save("name")}
               />
               <InlineField
@@ -250,7 +248,9 @@ export default function ReportPage() {
               <InlineDate
                 label={
                   settings.organisation.trim()
-                    ? t("report.registeredWithSince", { value: settings.organisation.trim() })
+                    ? t("report.registeredWithSince", {
+                        value: settings.organisation.trim(),
+                      })
                     : t("report.registeredSince")
                 }
                 value={settings.since}

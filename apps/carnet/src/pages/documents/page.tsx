@@ -92,9 +92,8 @@ function TemplateCard({
   const remove = () =>
     attempt(() => {
       const removed = deleteDoc(doc.id);
-      undoToast(
-        t("documents.deleted", { title: removed.doc.title }),
-        () => restoreDoc(removed),
+      undoToast(t("documents.deleted", { title: removed.doc.title }), () =>
+        restoreDoc(removed),
       );
     });
   return (
@@ -306,10 +305,7 @@ export default function DocumentsPage() {
           {t("documents.byApplication")}
         </h2>
         {byApplication.length === 0 ? (
-          <Empty
-            compact
-            title={t("documents.cvsAndLettersMadeFrom")}
-          />
+          <Empty compact title={t("documents.cvsAndLettersMadeFrom")} />
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
             {byApplication.map(({ application, docs }) => (
@@ -349,8 +345,19 @@ export default function DocumentsPage() {
                 </div>
                 <div className="shrink-0 text-sm text-ink-3 sm:w-32 sm:text-right">
                   {application.appliedOn
-                    ? t("documents.sentOn", { appliedOn: compact(application.appliedOn) })
-                    : t("documents.edited", { d: relative( ( docs .map((d) => d.updatedAt) .sort() .at(-1) ?? application.updatedAt ).slice(0, 10), ) })}
+                    ? t("documents.sentOn", {
+                        appliedOn: compact(application.appliedOn),
+                      })
+                    : t("documents.edited", {
+                        d: relative(
+                          (
+                            docs
+                              .map((d) => d.updatedAt)
+                              .sort()
+                              .at(-1) ?? application.updatedAt
+                          ).slice(0, 10),
+                        ),
+                      })}
                 </div>
               </li>
             ))}

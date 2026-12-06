@@ -44,38 +44,32 @@ const stops: Stop[] = [
     // On a phone, the profile is under "Plus".
     targets: ["/profile", "more"],
     title: () => t("tour.yourProfile"),
-    text: () =>
-      t("tour.everythingTrueAboutYouWritten"),
+    text: () => t("tour.everythingTrueAboutYouWritten"),
   },
   {
     targets: ["/applications"],
     title: () => t("tour.yourApplications"),
-    text: () =>
-      t("tour.eachApplicationItsStatusAnd"),
+    text: () => t("tour.eachApplicationItsStatusAnd"),
   },
   {
     targets: ["/documents"],
     title: () => t("tour.cvsAndLetters"),
-    text: () =>
-      t("tour.aCvOrALetter"),
+    text: () => t("tour.aCvOrALetter"),
   },
   {
     targets: ["/"],
     title: () => t("common.today"),
-    text: () =>
-      t("tour.whatsComingWhatsLeftTo"),
+    text: () => t("tour.whatsComingWhatsLeftTo"),
   },
   {
     targets: ["assistant"],
     title: () => t("tour.theAssistant"),
-    text: () =>
-      t("tour.askItWhatToDo"),
+    text: () => t("tour.askItWhatToDo"),
   },
   {
     targets: ["/settings", "more"],
     title: () => t("tour.yourBackup"),
-    text: () =>
-      t("tour.everythingStaysInThisBrowser"),
+    text: () => t("tour.everythingStaysInThisBrowser"),
   },
 ];
 

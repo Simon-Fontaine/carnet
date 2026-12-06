@@ -163,9 +163,7 @@ export function LetterPanel({
                     ...d,
                     ...letterFromApplication(application, d.lang),
                   }));
-                  toast(
-                    t("editor.recipientSubjectAndGreetingTaken"),
-                  );
+                  toast(t("editor.recipientSubjectAndGreetingTaken"));
                 }}
               >
                 <Icon name="restore" size="sm" />
@@ -224,8 +222,7 @@ export function LetterPanel({
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <span className="truncate text-xs text-ink-3">
                     {p.from}
-                    {p.lang !== doc.lang &&
-                      ` · ${langName(p.lang, uiLang())}`}
+                    {p.lang !== doc.lang && ` · ${langName(p.lang, uiLang())}`}
                   </span>
                   <Button
                     size="sm"
@@ -234,9 +231,7 @@ export function LetterPanel({
                     disabled={already || readOnly}
                     onClick={() => {
                       update((d) => insertParagraph(d, p.text, selectedId));
-                      toast(
-                        t("editor.paragraphAddedAdaptItTo"),
-                      );
+                      toast(t("editor.paragraphAddedAdaptItTo"));
                     }}
                   >
                     {already

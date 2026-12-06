@@ -50,13 +50,7 @@ import {
   updateApplication,
   uploadFile,
 } from "~/lib/actions";
-import {
-  addDays,
-  compact,
-  onDate,
-  relative,
-  today,
-} from "~/lib/dates";
+import { addDays, compact, onDate, relative, today } from "~/lib/dates";
 import { openFile } from "~/lib/files";
 import { useStore } from "~/lib/store";
 import type {
@@ -146,7 +140,9 @@ function StatusMenu({
               key={status}
               hint={
                 status === "sent" && shown.status === "no_response"
-                  ? t("application.shownAsNoResponseAfter", { limit: shown.limit })
+                  ? t("application.shownAsNoResponseAfter", {
+                      limit: shown.limit,
+                    })
                   : statusInfo[status].hint
               }
               onSelect={() => {
@@ -156,7 +152,9 @@ function StatusMenu({
                 attempt(() => {
                   setStatus(application.id, status);
                   undoToast(
-                    t("application.status", { label: statusInfo[status].label }),
+                    t("application.status", {
+                      label: statusInfo[status].label,
+                    }),
                     () => setStatus(application.id, before),
                   );
                 });
@@ -376,7 +374,9 @@ function DocumentsCard({
                       {t("application.sentOn", { sentAt: compact(doc.sentAt) })}
                     </>
                   ) : (
-                    t("application.draftEdited", { relative: relative(doc.updatedAt.slice(0, 10)) })
+                    t("application.draftEdited", {
+                      relative: relative(doc.updatedAt.slice(0, 10)),
+                    })
                   )}
                   <span className="text-ink-3">· {doc.lang.toUpperCase()}</span>
                 </div>
@@ -401,9 +401,7 @@ function DocumentsCard({
                   icon="print"
                   size="sm"
                   label={t("common.printPdf")}
-                  onClick={() =>
-                    navigate(`/print/${doc.id}?from=application`)
-                  }
+                  onClick={() => navigate(`/print/${doc.id}?from=application`)}
                 />
               </div>
               <span className="hidden items-center gap-1 text-sm font-medium text-ink-2 group-hover:text-accent sm:flex">
@@ -508,9 +506,7 @@ function DocumentsCard({
               {letters.length > 0 && (
                 <>
                   <MenuSeparator />
-                  <MenuLabel>
-                    {t("application.startFromALetter")}
-                  </MenuLabel>
+                  <MenuLabel>{t("application.startFromALetter")}</MenuLabel>
                   {letters.map((letter) => (
                     <MenuItem
                       key={letter.id}
@@ -544,7 +540,9 @@ function DocumentsCard({
         <div>
           <div className="mb-1 text-sm font-medium text-ink-3">
             {application.appliedOn
-              ? t("application.sentOn2", { appliedOn: compact(application.appliedOn) })
+              ? t("application.sentOn2", {
+                  appliedOn: compact(application.appliedOn),
+                })
               : t("report.doc.col.sent")}
           </div>
           <FileList files={sentFiles} waitingByLabel={waitingByLabel} />
@@ -562,9 +560,7 @@ function DocumentsCard({
         sentFiles.length === 0 &&
         proofs.length === 0 &&
         application.appliedOn && (
-          <p className="text-ink-3">
-            {t("application.noFileKeptForThis")}
-          </p>
+          <p className="text-ink-3">{t("application.noFileKeptForThis")}</p>
         )}
     </Card>
   );
@@ -907,7 +903,9 @@ export function ApplicationView({
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title={t("application.deleteThisApplication")}
-        message={t("application.theApplicationToAlongWith", { company: application.company })}
+        message={t("application.theApplicationToAlongWith", {
+          company: application.company,
+        })}
         confirmLabel={t("common.delete")}
         danger
         onConfirm={removeApplication}

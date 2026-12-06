@@ -34,8 +34,7 @@ system?.addEventListener("change", () => {
 });
 
 onPrefChange(KEY, (value) => {
-  const next: Theme =
-    value === "light" || value === "dark" ? value : "system";
+  const next: Theme = value === "light" || value === "dark" ? value : "system";
   if (next === current) return;
   current = next;
   changed();

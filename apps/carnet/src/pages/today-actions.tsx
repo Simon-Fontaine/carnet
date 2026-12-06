@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { openNewApplication } from "~/components/new-application";
-import { attempt, Floating, undoToast, usePopover } from "~/components/overlays";
+import {
+  attempt,
+  Floating,
+  undoToast,
+  usePopover,
+} from "~/components/overlays";
 import { PostponeMenu } from "~/components/postpone-menu";
 import { Button, Textarea } from "~/components/ui";
 import { t } from "~/i18n";
@@ -23,9 +28,7 @@ export function DueActions({ id, next }: { id: string; next: NextStep }) {
         onClick={() =>
           attempt(() => {
             setNextStep(id, null);
-            undoToast(t("today.stepDone"), () =>
-              setNextStep(id, next),
-            );
+            undoToast(t("today.stepDone"), () => setNextStep(id, next));
           })
         }
       >
@@ -53,9 +56,8 @@ export function QuietActions({ application }: { application: Application }) {
         onClick={() =>
           attempt(() => {
             const snapshot = followedUp(id);
-            undoToast(
-              t("today.followUpAddedToThe"),
-              () => undoFollowUp(snapshot),
+            undoToast(t("today.followUpAddedToThe"), () =>
+              undoFollowUp(snapshot),
             );
           })
         }

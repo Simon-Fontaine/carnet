@@ -29,7 +29,7 @@ export const primaryLang = (lang: Lang): string =>
  * Text that is the same in every language (`"Java"`), or written per
  * language (`{ "fr": "Projets", "en": "Projects", "nl": "Projecten" }`).
  */
-export type Text = string | Partial<Record<Lang, string>>;
+export type Text = string | Record<Lang, string>;
 
 /**
  * The text in one language. When it is missing, falls back in `preferred`
@@ -114,7 +114,8 @@ export function withLang(
 const displayNamesCache = new Map<string, Intl.DisplayNames | null>();
 
 function displayNamesFor(locale: string): Intl.DisplayNames | null {
-  if (displayNamesCache.has(locale)) return displayNamesCache.get(locale) ?? null;
+  if (displayNamesCache.has(locale))
+    return displayNamesCache.get(locale) ?? null;
   let instance: Intl.DisplayNames | null = null;
   try {
     instance = new Intl.DisplayNames([locale], { type: "language" });

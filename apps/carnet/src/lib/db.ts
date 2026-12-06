@@ -66,11 +66,7 @@ function open(): Promise<IDBDatabase> {
     };
     request.onblocked = () => {
       opening = null;
-      reject(
-        new Error(
-          t("db.carnetIsOpenInAn"),
-        ),
-      );
+      reject(new Error(t("db.carnetIsOpenInAn")));
     };
   });
   return opening;
@@ -89,12 +85,7 @@ function run<T>(
         tx.oncomplete = () => resolve(request.result);
         tx.onerror = () => reject(tx.error ?? request.error);
         tx.onabort = () =>
-          reject(
-            tx.error ??
-              new Error(
-                t("db.theSaveWasInterrupted"),
-              ),
-          );
+          reject(tx.error ?? new Error(t("db.theSaveWasInterrupted")));
       }),
   );
 }

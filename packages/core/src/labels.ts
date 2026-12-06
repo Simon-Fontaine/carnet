@@ -61,8 +61,7 @@ export const docLabels: Record<BuiltinLang, DocLabels> = {
     greeting: "Sehr geehrte Damen und Herren,",
     closing: "Mit freundlichen Grüßen,",
     letterKind: "Anschreiben",
-    placeDate: (place, date) =>
-      place ? `${place}, den ${date}` : date,
+    placeDate: (place, date) => (place ? `${place}, den ${date}` : date),
   },
 };
 

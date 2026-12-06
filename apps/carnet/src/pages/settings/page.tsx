@@ -29,8 +29,8 @@ function AccentCard() {
         onPick={(hex, final) => {
           if (!final) return;
           attempt(() => {
-            if (!accents.includes(hex)) addAccent(hex);
-            updateSettings({ defaultAccent: hex });
+            if (accents.includes(hex)) updateSettings({ defaultAccent: hex });
+            else addAccent(hex);
           });
         }}
         onRemove={removeAccent}
@@ -136,8 +136,7 @@ export default function SettingsPage() {
   const hash = useHash();
   // /settings#backup, #assistant: straight to that part.
   useEffect(() => {
-    if (hash)
-      document.getElementById(hash)?.scrollIntoView({ block: "start" });
+    if (hash) document.getElementById(hash)?.scrollIntoView({ block: "start" });
   }, [hash]);
   return (
     <Page>

@@ -184,8 +184,10 @@ function useDebounced<T>(value: T, onCommit: (next: T) => void, delay = 200) {
     dirty.current = false;
     commitRef.current(latest.current);
   };
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
 
-  useEffect(() => () => flush(), []);
+  useEffect(() => () => flushRef.current(), []);
 
   const change = (next: T) => {
     dirty.current = true;
@@ -241,7 +243,8 @@ export function TextField({
                   writing.languages,
                 )
               : undefined;
-          const missing = multi && isMissingLang(draft, lang, writing.languages);
+          const missing =
+            multi && isMissingLang(draft, lang, writing.languages);
           const props = {
             id: `${id}-${lang}`,
             lang,
@@ -256,9 +259,7 @@ export function TextField({
             onChange: (
               e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
             ) =>
-              change(
-                writeText(draft, lang, e.target.value, writing.languages),
-              ),
+              change(writeText(draft, lang, e.target.value, writing.languages)),
             onBlur: flush,
           };
           const className = cn(multi && "pr-8", missing && missingBox);
@@ -493,9 +494,7 @@ export function TagsField({
       .filter(Boolean);
     if (tags.length > 40) return setError(t("profile.n40AtMost"));
     if (tags.some((tag) => tag.length > 60))
-      return setError(
-        t("profile.n60CharactersAtMostEach"),
-      );
+      return setError(t("profile.n60CharactersAtMostEach"));
     setError("");
     if (tags.join("\n") !== (value ?? []).join("\n"))
       onChange(tags.length ? tags : undefined);
@@ -612,10 +611,7 @@ export function ItemsField({
 
   return (
     <div ref={groupRef}>
-      <FieldLabel
-        htmlFor={`${id}-${langs[0]}`}
-        hint={t("profile.onePerLine")}
-      >
+      <FieldLabel htmlFor={`${id}-${langs[0]}`} hint={t("profile.onePerLine")}>
         {label}
       </FieldLabel>
       <div className={cn("grid gap-2", side && "sm:grid-cols-2")}>
@@ -630,9 +626,7 @@ export function ItemsField({
                 lang={lang}
                 spellCheck
                 value={texts[lang] ?? ""}
-                aria-label={
-                  multi ? sideLabel(label, lang, missing) : undefined
-                }
+                aria-label={multi ? sideLabel(label, lang, missing) : undefined}
                 data-missing={missing || undefined}
                 aria-invalid={Boolean(error) || undefined}
                 onChange={(e) => {
@@ -677,9 +671,7 @@ export function BulletsField({
   const set = (next: Highlight[]) => onChange(next.length ? next : undefined);
   return (
     <div>
-      <FieldLabel
-        hint={t("profile.eachCvPicksItsOwn")}
-      >
+      <FieldLabel hint={t("profile.eachCvPicksItsOwn")}>
         {t("profile.points")}
       </FieldLabel>
       <div className="flex flex-col gap-2">

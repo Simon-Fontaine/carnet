@@ -248,7 +248,9 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                     </Badge>
                     <span className="text-xs text-ink-3 tabular-nums">
                       {row.appliedOn
-                        ? t("applications.sentOn", { appliedOn: compact(row.appliedOn) })
+                        ? t("applications.sentOn", {
+                            appliedOn: compact(row.appliedOn),
+                          })
                         : ""}
                     </span>
                   </div>
@@ -291,7 +293,9 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                   <div className="mt-1 line-clamp-2 text-sm text-ink-3 md:hidden">
                     {[
                       row.appliedOn &&
-                        t("applications.sentOn2", { appliedOn: compact(row.appliedOn) }),
+                        t("applications.sentOn2", {
+                          appliedOn: compact(row.appliedOn),
+                        }),
                       row.next &&
                         t("applications.nextStep", {
                           note: row.next.note || t("common.todo"),

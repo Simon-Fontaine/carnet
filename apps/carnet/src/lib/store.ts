@@ -168,16 +168,12 @@ export function useStoreReady(): boolean {
 
 export function findApplication(store: Store, id: string) {
   const application = store.applications.find((a) => a.id === id);
-  if (!application)
-    throw new Error(
-      t("store.applicationNotFound"),
-    );
+  if (!application) throw new Error(t("store.applicationNotFound"));
   return application;
 }
 
 export function findDoc(store: Store, id: string) {
   const doc = store.documents.find((d) => d.id === id);
-  if (!doc)
-    throw new Error(t("store.documentNotFound"));
+  if (!doc) throw new Error(t("store.documentNotFound"));
   return doc;
 }

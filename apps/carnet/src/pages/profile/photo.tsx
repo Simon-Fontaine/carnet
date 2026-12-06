@@ -62,10 +62,7 @@ export function PhotoField({
     try {
       onChange(await squarePhoto(file));
     } catch {
-      toast(
-        t("profile.thisPictureCantBeRead"),
-        { tone: "error" },
-      );
+      toast(t("profile.thisPictureCantBeRead"), { tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -103,9 +100,7 @@ export function PhotoField({
             busy={busy}
             onClick={() => input.current?.click()}
           >
-            {value
-              ? t("profile.changePhoto")
-              : t("profile.addAPhoto")}
+            {value ? t("profile.changePhoto") : t("profile.addAPhoto")}
           </Button>
           {value && (
             <Button
@@ -115,9 +110,7 @@ export function PhotoField({
               onClick={() => {
                 const before = value;
                 onChange(undefined);
-                undoToast(t("profile.photoRemoved"), () =>
-                  onChange(before),
-                );
+                undoToast(t("profile.photoRemoved"), () => onChange(before));
               }}
             >
               {t("common.remove")}

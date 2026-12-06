@@ -177,15 +177,12 @@ export function AddContentDialog({
           ? cvEdit.moveEntry(next, res.profile, targetSection.id, from, 0)
           : next;
       });
-      undoToast(
-        t("editor.addedToYourProfileAnd"),
-        () => {
-          saveProfile(beforeProfile);
-          updateCv((d) =>
-            cvEdit.setEntry(d, beforeProfile, targetSection.id, id, false),
-          );
-        },
-      );
+      undoToast(t("editor.addedToYourProfileAnd"), () => {
+        saveProfile(beforeProfile);
+        updateCv((d) =>
+          cvEdit.setEntry(d, beforeProfile, targetSection.id, id, false),
+        );
+      });
       onClose();
       focusField(`${targetSection.id}:${id}:title`);
       return;
@@ -206,15 +203,12 @@ export function AddContentDialog({
       updateCv((d) =>
         cvEdit.setEntry(d, res.profile, targetSection.id, id, true),
       );
-      undoToast(
-        t("editor.groupAddedToYourProfile"),
-        () => {
-          saveProfile(beforeProfile);
-          updateCv((d) =>
-            cvEdit.setEntry(d, beforeProfile, targetSection.id, id, false),
-          );
-        },
-      );
+      undoToast(t("editor.groupAddedToYourProfile"), () => {
+        saveProfile(beforeProfile);
+        updateCv((d) =>
+          cvEdit.setEntry(d, beforeProfile, targetSection.id, id, false),
+        );
+      });
       onClose();
       focusField(`${targetSection.id}:${id}:items`);
     }
@@ -237,13 +231,10 @@ export function AddContentDialog({
     const res = addProfileSection(section);
     if (!res.ok) return toastError(new Error(res.issue));
     updateCv((d) => cvEdit.setSection(d, res.profile, id, true));
-    undoToast(
-      t("editor.sectionAddedToYourProfile"),
-      () => {
-        saveProfile(beforeProfile);
-        updateCv((d) => cvEdit.setSection(d, beforeProfile, id, false));
-      },
-    );
+    undoToast(t("editor.sectionAddedToYourProfile"), () => {
+      saveProfile(beforeProfile);
+      updateCv((d) => cvEdit.setSection(d, beforeProfile, id, false));
+    });
     if (kind === "text") {
       onClose();
       focusField(`${id}:text`);
@@ -343,9 +334,7 @@ export function AddContentDialog({
                           true,
                         ),
                       );
-                      toast(
-                        t("editor.shown", { label: item.label }),
-                      );
+                      toast(t("editor.shown", { label: item.label }));
                     }}
                     className="flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-sm text-ink-2 transition-colors hover:border-accent hover:bg-accent-soft/50 hover:text-ink"
                   >
@@ -418,10 +407,7 @@ export function AddContentDialog({
                       placeholder={t("editor.jobTitleDegreeOrProject")}
                     />
                   </Field>
-                  <Field
-                    label={t("editor.organisationOrSchool")}
-                    optional
-                  >
+                  <Field label={t("editor.organisationOrSchool")} optional>
                     <Input
                       value={subtitle}
                       onChange={(e) => setSubtitle(e.target.value)}

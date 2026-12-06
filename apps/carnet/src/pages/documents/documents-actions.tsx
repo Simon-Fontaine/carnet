@@ -77,9 +77,7 @@ export function DocumentsActions({
             {letters.length > 0 && (
               <>
                 <MenuSeparator />
-                <MenuLabel>
-                  {t("documents.startFromALetter")}
-                </MenuLabel>
+                <MenuLabel>{t("documents.startFromALetter")}</MenuLabel>
                 {letters.map((letter) => (
                   <MenuItem
                     key={letter.id}
@@ -210,10 +208,7 @@ export function LibrarySection({ files }: { files: FileRecord[] }) {
           <FileList files={files} waitingByLabel={{}} />
         </div>
       ) : (
-        <Empty
-          compact
-          title={t("documents.noAttachmentsYet")}
-        />
+        <Empty compact title={t("documents.noAttachmentsYet")} />
       )}
     </section>
   );

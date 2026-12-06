@@ -12,8 +12,8 @@ import {
   type Period,
   type Place,
   type Profile,
-  profileLanguages,
   type ProfileText,
+  profileLanguages,
   type Section,
   type SkillGroup,
   type SkillsSection,
@@ -436,23 +436,19 @@ function EntriesBody({
       const s = findEntries(p, sid);
       if (s) s.entries = s.entries.filter((e) => e.id !== entry.id);
     });
-    undoToast(
-      t("profile.itemDeletedFromTheProfile"),
-      () =>
-        update((p) => {
-          const s = findEntries(p, sid);
-          if (s && !s.entries.some((e) => e.id === entry.id))
-            s.entries.splice(index, 0, entry);
-        }),
+    undoToast(t("profile.itemDeletedFromTheProfile"), () =>
+      update((p) => {
+        const s = findEntries(p, sid);
+        if (s && !s.entries.some((e) => e.id === entry.id))
+          s.entries.splice(index, 0, entry);
+      }),
     );
   };
 
   return (
     <div className="flex flex-col">
       {entries.length === 0 && (
-        <Nothing>
-          {t("profile.nothingYetAddTheMost")}
-        </Nothing>
+        <Nothing>{t("profile.nothingYetAddTheMost")}</Nothing>
       )}
       <SortableList items={entries} getId={(e) => e.id} onMove={reorder}>
         {(entry, handle) => {
@@ -536,23 +532,19 @@ function SkillsBody({
       const s = findGroups(p, sid);
       if (s) s.groups = s.groups.filter((g) => g.id !== group.id);
     });
-    undoToast(
-      t("profile.groupDeletedFromTheProfile"),
-      () =>
-        update((p) => {
-          const s = findGroups(p, sid);
-          if (s && !s.groups.some((g) => g.id === group.id))
-            s.groups.splice(index, 0, group);
-        }),
+    undoToast(t("profile.groupDeletedFromTheProfile"), () =>
+      update((p) => {
+        const s = findGroups(p, sid);
+        if (s && !s.groups.some((g) => g.id === group.id))
+          s.groups.splice(index, 0, group);
+      }),
     );
   };
 
   return (
     <div className="flex flex-col">
       {groups.length === 0 && (
-        <Nothing>
-          {t("profile.nothingYetOnTheCv")}
-        </Nothing>
+        <Nothing>{t("profile.nothingYetOnTheCv")}</Nothing>
       )}
       <SortableList items={groups} getId={(g) => g.id} onMove={reorder}>
         {(group, handle) => {
@@ -650,13 +642,11 @@ export function SectionBlock({
     update((p) => {
       p.sections = p.sections.filter((s) => s.id !== sid);
     });
-    undoToast(
-      t("profile.sectionDeleted", { title }),
-      () =>
-        update((p) => {
-          if (!p.sections.some((s) => s.id === sid))
-            p.sections.splice(index, 0, section);
-        }),
+    undoToast(t("profile.sectionDeleted", { title }), () =>
+      update((p) => {
+        if (!p.sections.some((s) => s.id === sid))
+          p.sections.splice(index, 0, section);
+      }),
     );
   };
   const addItem = () => {

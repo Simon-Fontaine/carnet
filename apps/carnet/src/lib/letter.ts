@@ -47,7 +47,10 @@ export function subjectFor(application: Application | null, lang: Lang) {
   return `Application for the ${position} position`;
 }
 
-export function recipientFor(application: Application | null, lang: Lang = "fr") {
+export function recipientFor(
+  application: Application | null,
+  lang: Lang = "fr",
+) {
   if (!application) return "";
   const contact = application.contact.replace(/\(.*?\)/g, "").trim();
   const full =
@@ -80,7 +83,5 @@ export function docTitle(
 ) {
   const what = kind === "cv" ? "CV" : t("letter.letter");
   if (application) return `${what} – ${application.company}`;
-  return kind === "cv"
-    ? t("common.newCv")
-    : t("letter.newLetter");
+  return kind === "cv" ? t("common.newCv") : t("letter.newLetter");
 }

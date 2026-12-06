@@ -171,8 +171,7 @@ export async function geminiTurn(request: TurnRequest): Promise<TurnResult> {
           const msg = error?.message ?? t("common.unknownError");
           if (typeof error?.code === "number" && error.code >= 400)
             throw httpError(error.code, msg);
-          if (error?.status === "RESOURCE_EXHAUSTED")
-            throw httpError(429, msg);
+          if (error?.status === "RESOURCE_EXHAUSTED") throw httpError(429, msg);
           if (
             error?.status === "UNAUTHENTICATED" ||
             error?.status === "PERMISSION_DENIED"

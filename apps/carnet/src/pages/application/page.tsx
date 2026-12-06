@@ -21,11 +21,7 @@ export default function ApplicationPage({ id }: { id: string }) {
   }, [application]);
 
   if (!application)
-    return (
-      <NotFound
-        message={t("application.thisApplicationDoesntExistOr")}
-      />
-    );
+    return <NotFound message={t("application.thisApplicationDoesntExistOr")} />;
 
   const docs: DocCard[] = store.documents
     .filter((d) => d.applicationId === id)

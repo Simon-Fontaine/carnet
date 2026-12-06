@@ -115,9 +115,7 @@ export function OfferCard({
     }
   };
 
-  const cost = usage
-    ? costOf(target.provider, target.model, usage)
-    : undefined;
+  const cost = usage ? costOf(target.provider, target.model, usage) : undefined;
 
   if (
     application.offer &&
@@ -128,7 +126,9 @@ export function OfferCard({
     return (
       <div
         className={
-          expanded ? "text-sm" : "rounded-lg border border-line px-3 py-2 text-sm"
+          expanded
+            ? "text-sm"
+            : "rounded-lg border border-line px-3 py-2 text-sm"
         }
       >
         {!expanded && (

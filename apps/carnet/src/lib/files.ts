@@ -7,10 +7,7 @@ import { t } from "~/i18n";
 import { idb, OVERVIEW } from "./db";
 import type { FileRecord, Store } from "./types";
 
-const missingFile = () =>
-  new Error(
-    t("files.thisFileIsNoLonger"),
-  );
+const missingFile = () => new Error(t("files.thisFileIsNoLonger"));
 
 export async function sha256(data: ArrayBuffer | Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", data as BufferSource);

@@ -69,8 +69,7 @@ export function adoptInProfile(profile: Profile, items: Adopt[]): string[] {
     }
     if (field === "b") {
       const highlight = entry.highlights?.find((h) => h.id === bullet);
-      if (highlight)
-        highlight.text = set(highlight.text, lang, text, siblings);
+      if (highlight) highlight.text = set(highlight.text, lang, text, siblings);
       else missed.push(key);
     } else if (
       field === "title" ||

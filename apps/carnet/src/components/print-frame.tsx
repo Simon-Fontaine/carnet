@@ -17,21 +17,13 @@ function Guide({ fileName, report }: { fileName: string; report: boolean }) {
   const chrome = printsLikeChrome();
   return (
     <div className="mx-auto mt-4 max-w-2xl rounded-lg border border-line bg-surface p-5 text-base shadow-sm">
-      <h2 className="mb-2 font-semibold">
-        {t("printFrame.saveAsPdf")}
-      </h2>
+      <h2 className="mb-2 font-semibold">{t("printFrame.saveAsPdf")}</h2>
       <ol className="flex list-decimal flex-col gap-1 pl-5 text-ink-2">
-        <li>
-          {t("printFrame.clickPrintPdfOrCtrl")}
-        </li>
+        <li>{t("printFrame.clickPrintPdfOrCtrl")}</li>
         {browser === "safari" ? (
-          <li>
-            {t("printFrame.choosePdfThenSaveAs")}
-          </li>
+          <li>{t("printFrame.choosePdfThenSaveAs")}</li>
         ) : (
-          <li>
-            {t("printFrame.destinationSaveAsPdf")}
-          </li>
+          <li>{t("printFrame.destinationSaveAsPdf")}</li>
         )}
         {browser === "firefox" ? (
           <li>

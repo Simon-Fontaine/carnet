@@ -245,11 +245,7 @@ export function formatCost(dollars: number, lang: UiLang) {
  * What a typical message costs, formatted: the state and the history (12k
  * tokens in), an answer (1.5k out). Null for a model without a known price.
  */
-export function typicalCost(
-  provider: ProviderId,
-  model: string,
-  lang: UiLang,
-) {
+export function typicalCost(provider: ProviderId, model: string, lang: UiLang) {
   const cost = costOf(provider, model, { input: 12000, output: 1500 });
   return cost === undefined ? null : formatCost(cost, lang);
 }

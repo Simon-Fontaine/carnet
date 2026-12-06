@@ -1259,6 +1259,10 @@
   "sync.theFolderNoLongerHolds": "The folder no longer holds a carnet.json.",
   "sync.thisFoldersContentCantBe": "This folder's content can't be read.",
   "today.allUpToDate": "All up to date",
+  "today.appointmentCount": {
+    "one": "{count} appointment this week",
+    "other": "{count} appointments this week"
+  },
   "today.beingPrepared": "Being prepared",
   "today.comingUp": "Coming up",
   "today.complete": "Complete",
@@ -1286,11 +1290,19 @@
   "today.outcomeNoted": "Outcome noted",
   "today.overdue": "Overdue · ",
   "today.planned": "Planned {date}",
+  "today.preparingCount": {
+    "one": "{count} application being prepared",
+    "other": "{count} applications being prepared"
+  },
   "today.showLess": "Show less",
   "today.showMore": "Show {value} more",
   "today.spottedAnOpeningCreateThe": "Spotted an opening? Create the application: the CV and letter will follow.",
   "today.stepDone": "Step done",
   "today.thisMonth": "This month",
+  "today.todoCount": {
+    "one": "{count} thing to do",
+    "other": "{count} things to do"
+  },
   "today.viewMyDocuments": "View my documents",
   "today.viewMyProfile": "View my profile",
   "today.whatCameOfIt": "What came of it?",

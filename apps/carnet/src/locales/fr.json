@@ -1259,6 +1259,10 @@
   "sync.theFolderNoLongerHolds": "Le dossier ne contient plus de carnet.json.",
   "sync.thisFoldersContentCantBe": "Le contenu de ce dossier est illisible.",
   "today.allUpToDate": "Tout est à jour",
+  "today.appointmentCount": {
+    "one": "{count} rendez-vous cette semaine",
+    "other": "{count} rendez-vous cette semaine"
+  },
   "today.beingPrepared": "En préparation",
   "today.comingUp": "À venir",
   "today.complete": "Compléter",
@@ -1286,11 +1290,19 @@
   "today.outcomeNoted": "Suite notée",
   "today.overdue": "En retard · ",
   "today.planned": "Prévu {date}",
+  "today.preparingCount": {
+    "one": "{count} candidature en préparation",
+    "other": "{count} candidatures en préparation"
+  },
   "today.showLess": "Afficher moins",
   "today.showMore": "Voir les {value} autres",
   "today.spottedAnOpeningCreateThe": "Une offre repérée ? Créez la candidature : le CV et la lettre suivront.",
   "today.stepDone": "Étape faite",
   "today.thisMonth": "Ce mois-ci",
+  "today.todoCount": {
+    "one": "{count} chose à faire",
+    "other": "{count} choses à faire"
+  },
   "today.viewMyDocuments": "Voir mes documents",
   "today.viewMyProfile": "Voir mon profil",
   "today.whatCameOfIt": "Qu'est-ce que ça a donné ?",

@@ -11,7 +11,11 @@ import {
   includedEntries,
   normalizeSections,
 } from "@carnet/core/cv";
-import { type Entry, type Profile, profileLanguages } from "@carnet/core/profile";
+import {
+  type Entry,
+  type Profile,
+  profileLanguages,
+} from "@carnet/core/profile";
 import { tr } from "@carnet/core/text";
 import { Icon } from "~/components/icons";
 import { Floating, toast, undoToast } from "~/components/overlays";
@@ -102,10 +106,7 @@ export function EntryDetailsPopover({
         tone: "error",
       });
     else
-      undoToast(
-        t("editor.profileUpdatedAllDrafts"),
-        () => saveProfile(before),
-      );
+      undoToast(t("editor.profileUpdatedAllDrafts"), () => saveProfile(before));
   };
 
   return (

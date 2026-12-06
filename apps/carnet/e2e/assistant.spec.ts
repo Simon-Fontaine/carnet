@@ -285,7 +285,7 @@ test("OpenRouter: sign-in with PKCE, proposals, the cost shown", async ({
   expect(body).toContain("function_call_output");
   expect(body).toContain('"store":false');
   await expect(
-    aside.getByText(/≈ 0,00 \$|< 0,01 \$/).first(),
+    aside.getByText(/≈\s*0,00\s*\$|<\s*0,01\s*\$/).first(),
     "the cost OpenRouter reports",
   ).toBeVisible();
 });
@@ -347,7 +347,9 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
     expect(copied).toContain("Bonjour,");
     expect(copied).toMatch(/John Doe$/);
     await drawer.getByRole("button", { name: "Noter la relance" }).click();
-    await expect(drawer.getByRole("button", { name: "Relance notée" })).toBeDisabled();
+    await expect(
+      drawer.getByRole("button", { name: "Relance notée" }),
+    ).toBeDisabled();
   });
 
   await test.step("read tool + action Review Card + HTTP 429 automatic retry", async () => {
@@ -356,17 +358,21 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
       .fill("Vérifie les détails de Studio Pastel et ajoute un entretien.");
     await drawer.getByRole("button", { name: "Envoyer" }).click();
     await expect(
-      drawer.getByText(/Ajouter : Entretien · Studio Pastel/),
+      drawer.getByText(/Ajouter\s*:\s*Entretien · Studio Pastel/),
     ).toBeVisible();
     await drawer
-      .getByRole("button", { name: /^Accepter : Ajouter : Entretien/ })
+      .getByRole("button", { name: /^Accepter\s*:\s*Ajouter\s*:\s*Entretien/ })
       .click();
     await expect(drawer.getByText("Acceptée").first()).toBeVisible();
     await expect
       .poll(async () => {
         const store = await readStore(page);
-        const app = store.applications.find((a) => a.company === "Studio Pastel");
-        return app?.events.some((e) => e.kind === "interview" && e.note === "Entretien RH");
+        const app = store.applications.find(
+          (a) => a.company === "Studio Pastel",
+        );
+        return app?.events.some(
+          (e) => e.kind === "interview" && e.note === "Entretien RH",
+        );
       })
       .toBe(true);
 
@@ -415,7 +421,9 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
     await settled(page);
     const drawerAgain = page.getByRole("complementary", { name: "Assistant" });
     if ((await drawerAgain.count()) === 0) {
-      await page.getByRole("button", { name: "Assistant", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Assistant", exact: true })
+        .click();
     }
     await drawerAgain
       .getByRole("button", { name: "Options de l'assistant" })

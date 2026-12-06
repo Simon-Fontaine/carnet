@@ -158,9 +158,7 @@ function ActivityRow({
           {(pendingOutcome || future) && (
             <div className="mt-1 md:hidden">
               {pendingOutcome ? (
-                <Badge tone="amber">
-                  {t("common.outcomeToNote")}
-                </Badge>
+                <Badge tone="amber">{t("common.outcomeToNote")}</Badge>
               ) : (
                 <Badge tone="blue">{t("activities.upcoming")}</Badge>
               )}
@@ -430,10 +428,7 @@ export function ActivitiesView({
         </div>
       )}
       {activities.length === 0 ? (
-        <Empty
-          icon="activities"
-          title={t("activities.noActivitiesYet")}
-        >
+        <Empty icon="activities" title={t("activities.noActivitiesYet")}>
           {t("activities.aFollowUpAppointmentAn")}
         </Empty>
       ) : visible.length === 0 ? (

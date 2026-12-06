@@ -112,8 +112,8 @@ function ProposalRow({
       {proposal.before || proposal.after ? (
         <Diff before={proposal.before} after={proposal.after} />
       ) : null}
-      {proposal.reason && (
-        <p className="mt-1 text-sm text-ink-2">{proposal.reason}</p>
+      {proposal.edit.reason && (
+        <p className="mt-1 text-sm text-ink-2">{proposal.edit.reason}</p>
       )}
       {proposal.unknown.length > 0 && (
         <p className="mt-1.5 flex items-start gap-1.5 rounded-md bg-amber-soft px-2 py-1.5 text-sm text-ink">

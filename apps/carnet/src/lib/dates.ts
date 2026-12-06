@@ -289,8 +289,7 @@ export function parseDate(
       month = found[1];
     }
   }
-  if (!month)
-    return { ok: false, error: t("dates.dateNotRecognised") };
+  if (!month) return { ok: false, error: t("dates.dateNotRecognised") };
   if (day) {
     const y = year || guessYear(month, day, ref, prefer);
     if (!validDay(y, month, day))

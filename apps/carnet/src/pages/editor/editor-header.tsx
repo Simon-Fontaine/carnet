@@ -14,12 +14,7 @@ import {
   toastError,
   undoToast,
 } from "~/components/overlays";
-import {
-  Button,
-  ButtonLink,
-  IconButton,
-  Select,
-} from "~/components/ui";
+import { Button, ButtonLink, IconButton, Select } from "~/components/ui";
 import { t } from "~/i18n";
 import {
   deleteDoc,
@@ -85,15 +80,17 @@ export function EditorHeader({
     params.get("from") === "documents"
       ? { href: "/documents", label: t("nav.documents") }
       : application
-        ? { href: `/applications/${application.id}`, label: application.company }
+        ? {
+            href: `/applications/${application.id}`,
+            label: application.company,
+          }
         : { href: "/documents", label: t("nav.documents") };
   const remove = () =>
     attempt(() => {
       const removed = deleteDoc(doc.id);
       navigate(back.href);
-      undoToast(
-        t("editor.deleted", { title: doc.title }),
-        () => restoreDoc(removed),
+      undoToast(t("editor.deleted", { title: doc.title }), () =>
+        restoreDoc(removed),
       );
     });
   // A sent document stays with its application.
@@ -187,11 +184,7 @@ export function EditorHeader({
               <>
                 <MenuItem
                   icon="copy"
-                  hint={
-                    readOnly
-                      ? t("editor.anEditableCopy")
-                      : undefined
-                  }
+                  hint={readOnly ? t("editor.anEditableCopy") : undefined}
                   onSelect={() => {
                     close();
                     save();
@@ -246,9 +239,7 @@ export function EditorHeader({
             </Button>
           )}
           <Button variant="primary" icon="print" onClick={print}>
-            <span className="max-sm:hidden">
-              {t("common.printPdf")}
-            </span>
+            <span className="max-sm:hidden">{t("common.printPdf")}</span>
             <span className="sm:hidden">PDF</span>
           </Button>
         </div>
@@ -296,7 +287,9 @@ export function SentBanner({ doc }: { doc: Doc }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-line bg-sunken px-4 py-2 text-ink-2">
       <Icon name="lock" size="sm" />
-      {t("editor.sentOnThisDocumentStays", { sentAt: describe(doc.sentAt, false) })}
+      {t("editor.sentOnThisDocumentStays", {
+        sentAt: describe(doc.sentAt, false),
+      })}
       {sentPdf && (
         <Button
           size="sm"

@@ -300,7 +300,7 @@ test("multilingual: Dutch document labels and profile language addition", async 
   await page.goto("/profile");
   await settled(page);
   await page.getByRole("button", { name: "Ajouter une langue" }).click();
-  await page.getByRole("button", { name: /Nederlands/ }).click();
+  await page.getByRole("button", { name: /^nl\s+Néerlandais/i }).click();
   await expect
     .poll(async () => (await readStore(page)).profile.languages)
     .toContain("nl");
@@ -308,7 +308,7 @@ test("multilingual: Dutch document labels and profile language addition", async 
   const cv = draft(demo, "cv");
   await open(page, `/editor/${cv.id}`);
   await page.getByRole("button", { name: "Langue du document" }).click();
-  await page.getByRole("button", { name: /Nederlands/ }).click();
+  await page.getByRole("button", { name: /Néerlandais/ }).click();
   await expect
     .poll(
       async () =>

@@ -41,9 +41,7 @@ export function ContentDrawer({
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div>
           <h2 className="font-semibold">{t("editor.content")}</h2>
-          <p className="text-xs text-ink-3">
-            {t("editor.tickDragToReorder")}
-          </p>
+          <p className="text-xs text-ink-3">{t("editor.tickDragToReorder")}</p>
         </div>
         <div className="flex items-center gap-1">
           {!readOnly && (

@@ -283,10 +283,7 @@ export function Editor({ initial }: { initial: Doc }) {
             updateCv((d) =>
               cvEdit.removeBullet(d, profile, sid, entryId, bulletId),
             );
-            if (!isLocal(bulletId))
-              toast(
-                t("editor.pointRemovedFromThisCv"),
-              );
+            if (!isLocal(bulletId)) toast(t("editor.pointRemovedFromThisCv"));
           },
           onParagraphEnter: (id, before, after) => {
             const nextId = newId();
@@ -359,9 +356,7 @@ export function Editor({ initial }: { initial: Doc }) {
       };
     });
     if (doc.kind === "letter" && next !== lang)
-      toast(
-        t("editor.rememberToTranslateYourParagraphs"),
-      );
+      toast(t("editor.rememberToTranslateYourParagraphs"));
   };
 
   // Paragraphs of every other letter, newest first, without duplicates.

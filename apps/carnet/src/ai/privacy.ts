@@ -176,7 +176,7 @@ export function restorePlaceholders(
   application?: Application | null,
   lang?: Lang,
 ): string {
-  if (!text || !text.includes("{{")) return text;
+  if (!text?.includes("{{")) return text;
   const { profile } = store;
   const city = tr(profile.contact.location?.city, lang ?? "fr").trim();
   const contact = application?.contact
@@ -193,7 +193,10 @@ export function restorePlaceholders(
     out = out.replace(/\{\{\s*phone\s*\}\}/gi, profile.contact.phone.trim());
   }
   if (profile.contact.website?.trim()) {
-    out = out.replace(/\{\{\s*website\s*\}\}/gi, profile.contact.website.trim());
+    out = out.replace(
+      /\{\{\s*website\s*\}\}/gi,
+      profile.contact.website.trim(),
+    );
   }
   if (city) {
     out = out.replace(/\{\{\s*city\s*\}\}/gi, city);

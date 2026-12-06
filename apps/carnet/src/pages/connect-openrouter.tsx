@@ -25,9 +25,7 @@ export default function OpenRouterCallback() {
     finishing.done
       .then((back) => {
         if (!live) return;
-        toast(
-          t("app.openrouterIsConnectedTheAssistant"),
-        );
+        toast(t("app.openrouterIsConnectedTheAssistant"));
         navigate(back, { replace: true });
       })
       .catch(

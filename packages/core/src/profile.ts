@@ -159,10 +159,7 @@ export function issuesOf(error: z.ZodError, lang: UiLang): string[] {
  * Validate a profile read from a file or pasted by someone. A later version
  * than this code knows is refused with a clear reason, never guessed at.
  */
-export function parseProfile(
-  value: unknown,
-  lang: UiLang = "en",
-): ParseResult {
+export function parseProfile(value: unknown, lang: UiLang = "en"): ParseResult {
   const newer = newerVersion(value);
   if (newer)
     return {

@@ -29,10 +29,7 @@ const langCode = z
   .describe('BCP-47 language code, e.g. "fr", "en", "nl", "de".');
 
 const text = z
-  .union([
-    z.string().max(4000),
-    z.record(langCode, z.string().max(4000)),
-  ])
+  .union([z.string().max(4000), z.record(langCode, z.string().max(4000))])
   .describe(
     'The same text in every language ("Java"), or one per language ({ "fr": "Projets", "en": "Projects", "nl": "Projecten" }).',
   );

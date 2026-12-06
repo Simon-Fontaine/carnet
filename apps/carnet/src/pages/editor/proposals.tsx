@@ -31,10 +31,7 @@ export function useProposals(
     setProposals((all) => all.filter((p) => p.id !== id));
     decide([[id, next ? "accepted" : "stale"]]);
     if (!next) {
-      toast(
-        t("editor.thisChangeNoLongerFits"),
-        { tone: "error" },
-      );
+      toast(t("editor.thisChangeNoLongerFits"), { tone: "error" });
       return;
     }
     apply(next);

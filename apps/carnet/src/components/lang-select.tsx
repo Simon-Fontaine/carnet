@@ -103,9 +103,7 @@ export function LangPicker({
                 <span className="w-7 text-xs font-semibold text-ink-3 uppercase">
                   {code}
                 </span>
-                <span className="flex-1 truncate">
-                  {displayLang(code, ui)}
-                </span>
+                <span className="flex-1 truncate">{displayLang(code, ui)}</span>
                 {nativeLangName(code).toLowerCase() !==
                   displayLang(code, ui).toLowerCase() && (
                   <span className="text-xs text-ink-3" lang={code}>

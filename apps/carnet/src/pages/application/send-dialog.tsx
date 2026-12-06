@@ -125,8 +125,7 @@ export function SendDialog({
         for (const id of selected) {
           const file = pdfs[id];
           if (!file) continue;
-          if (file.size === 0)
-            throw new Error(t("common.emptyFile"));
+          if (file.size === 0) throw new Error(t("common.emptyFile"));
           const { sha, size } = await putBlob(file);
           documentPdfs[id] = {
             sha,
@@ -136,8 +135,7 @@ export function SendDialog({
           added++;
         }
         if (template && templatePdf) {
-          if (templatePdf.size === 0)
-            throw new Error(t("common.emptyFile"));
+          if (templatePdf.size === 0) throw new Error(t("common.emptyFile"));
           const { sha, size } = await putBlob(templatePdf);
           documentPdfs.template = {
             sha,
@@ -190,9 +188,7 @@ export function SendDialog({
             {t("common.cancel")}
           </Button>
           <Button variant="primary" icon="send" busy={pending} onClick={submit}>
-            {alreadySent
-              ? t("common.save")
-              : t("application.markAsSent")}
+            {alreadySent ? t("common.save") : t("application.markAsSent")}
           </Button>
         </>
       }

@@ -87,10 +87,16 @@ export function SortableList<T>({
   const position = (id: string | number) => ids.indexOf(String(id)) + 1;
   const announcements: Announcements = {
     onDragStart: ({ active }) =>
-      t("sortable.pickedUpItemOf", { id: position(active.id), length: ids.length }),
+      t("sortable.pickedUpItemOf", {
+        id: position(active.id),
+        length: ids.length,
+      }),
     onDragOver: ({ over }) =>
       over
-        ? t("sortable.positionOf", { id: position(over.id), length: ids.length })
+        ? t("sortable.positionOf", {
+            id: position(over.id),
+            length: ids.length,
+          })
         : "",
     onDragEnd: ({ over }) =>
       over

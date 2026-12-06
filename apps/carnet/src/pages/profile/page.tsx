@@ -353,9 +353,7 @@ function LinkRow({ link, index }: { link: Link; index: number }) {
         />
       </div>
       {error && (
-        <p className="text-sm text-red">
-          {t("profile.aWebAddressLikeHttps")}
-        </p>
+        <p className="text-sm text-red">{t("profile.aWebAddressLikeHttps")}</p>
       )}
     </div>
   );
@@ -491,17 +489,12 @@ export default function ProfilePage() {
     const before = getStore().profile;
     saveProfile({ ...next, photo: before.photo });
     setImporting(false);
-    undoToast(
-      t("profile.profileReplacedByYourCvs"),
-      () => saveProfile(before),
-    );
+    undoToast(t("profile.profileReplacedByYourCvs"), () => saveProfile(before));
   };
 
   // Multi-language: what is left to translate across the shown languages.
   const missing =
-    writing.languages.length > 1
-      ? untranslated(profile, writing.shown)
-      : null;
+    writing.languages.length > 1 ? untranslated(profile, writing.shown) : null;
   const [visited, setVisited] = useState(0);
   const nextMissing = () => {
     const places = missing?.places ?? [];
@@ -546,7 +539,10 @@ export default function ProfilePage() {
                     attempt(() =>
                       navigate(
                         `/editor/${createCv({
-                          lang: writing === "both" ? uiLang() : writing,
+                          lang:
+                            writing.shown.length === 1
+                              ? writing.shown[0]
+                              : uiLang(),
                           title: t("profile.mainCv"),
                         })}`,
                       ),
@@ -608,9 +604,7 @@ export default function ProfilePage() {
               if (e.target.value) jump(e.target.value);
             }}
           >
-            <option value="">
-              {t("profile.jumpToASection2")}
-            </option>
+            <option value="">{t("profile.jumpToASection2")}</option>
             {parts.map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
@@ -652,8 +646,7 @@ export default function ProfilePage() {
                     ? t("profile.profileLanguages")
                     : t("profile.profileLanguage")}
                 </span>
-                <div
-                  role="group"
+                <fieldset
                   aria-label={t("profile.profileLanguages")}
                   className="flex flex-wrap items-center gap-1.5"
                 >
@@ -680,7 +673,9 @@ export default function ProfilePage() {
                         {writing.languages.length > 1 && (
                           <button
                             type="button"
-                            aria-label={t("profile.remove", { code: displayLang(code, ui) })}
+                            aria-label={t("profile.remove", {
+                              code: displayLang(code, ui),
+                            })}
                             onClick={() => removeLanguage(code)}
                             className="flex h-7 w-6 items-center justify-center rounded-r-md text-ink-3 hover:bg-hover hover:text-ink"
                           >
@@ -693,7 +688,9 @@ export default function ProfilePage() {
                   {writing.languages.length === 2 && (
                     <Button
                       size="sm"
-                      variant={writing.shown.length === 2 ? "secondary" : "ghost"}
+                      variant={
+                        writing.shown.length === 2 ? "secondary" : "ghost"
+                      }
                       aria-pressed={writing.shown.length === 2}
                       className={
                         writing.shown.length === 2
@@ -721,9 +718,7 @@ export default function ProfilePage() {
                       }}
                       className="h-7 w-auto text-sm"
                     >
-                      <option value="">
-                        {t("profile.compareWith")}
-                      </option>
+                      <option value="">{t("profile.compareWith")}</option>
                       {writing.languages
                         .filter((l) => l !== writing.shown[0])
                         .map((code) => (
@@ -737,7 +732,7 @@ export default function ProfilePage() {
                     existing={writing.languages}
                     onAdd={addLanguage}
                   />
-                </div>
+                </fieldset>
               </div>
               <p className="text-sm text-ink-3">
                 {writing.languages.length > 1

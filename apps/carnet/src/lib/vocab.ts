@@ -92,18 +92,20 @@ export const statusInfo: Record<ShownStatus, StatusInfo> = Object.fromEntries(
 export const statusLabel = (status: ShownStatus, lang: UiLang = uiLang()) =>
   tIn(lang, statusSpec[status].label);
 
-const kindSpec: Record<ApplicationKind, { label: StringKey; short: StringKey }> =
-  {
-    offer: { label: "vocab.kind.offer.label", short: "vocab.kind.offer.short" },
-    spontaneous: {
-      label: "vocab.kind.spontaneous.label",
-      short: "vocab.kind.spontaneous.short",
-    },
-    agency: {
-      label: "vocab.kind.agency.label",
-      short: "vocab.kind.agency.short",
-    },
-  };
+const kindSpec: Record<
+  ApplicationKind,
+  { label: StringKey; short: StringKey }
+> = {
+  offer: { label: "vocab.kind.offer.label", short: "vocab.kind.offer.short" },
+  spontaneous: {
+    label: "vocab.kind.spontaneous.label",
+    short: "vocab.kind.spontaneous.short",
+  },
+  agency: {
+    label: "vocab.kind.agency.label",
+    short: "vocab.kind.agency.short",
+  },
+};
 
 export const kindInfo: Record<
   ApplicationKind,
@@ -245,23 +247,21 @@ const activitySpec: Record<ActivityKind, { label: StringKey; tone: Tone }> = {
   other: { label: "vocab.activity.other", tone: "grey" },
 };
 
-export const activityInfo: Record<
-  ActivityKind,
-  { label: string; tone: Tone }
-> = Object.fromEntries(
-  (Object.keys(activitySpec) as ActivityKind[]).map((key) => {
-    const spec = activitySpec[key];
-    return [
-      key,
-      {
-        get label() {
-          return t(spec.label);
+export const activityInfo: Record<ActivityKind, { label: string; tone: Tone }> =
+  Object.fromEntries(
+    (Object.keys(activitySpec) as ActivityKind[]).map((key) => {
+      const spec = activitySpec[key];
+      return [
+        key,
+        {
+          get label() {
+            return t(spec.label);
+          },
+          tone: spec.tone,
         },
-        tone: spec.tone,
-      },
-    ];
-  }),
-) as Record<ActivityKind, { label: string; tone: Tone }>;
+      ];
+    }),
+  ) as Record<ActivityKind, { label: string; tone: Tone }>;
 
 export const activityLabel = (kind: ActivityKind, lang: UiLang = uiLang()) =>
   tIn(lang, activitySpec[kind].label);

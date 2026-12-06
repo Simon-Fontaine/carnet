@@ -197,7 +197,10 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
             onChange={setKind}
             options={[
               { value: "offer", label: t("vocab.kind.offer.short") },
-              { value: "spontaneous", label: t("vocab.kind.spontaneous.short") },
+              {
+                value: "spontaneous",
+                label: t("vocab.kind.spontaneous.short"),
+              },
               { value: "agency", label: t("newApplication.agency") },
             ]}
           />

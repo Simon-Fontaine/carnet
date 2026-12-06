@@ -148,10 +148,7 @@ function SyncFolder() {
           t("settings.theFoldersDataWasRestored"),
           () => void undoFolderRestore(before).catch(toastError),
         );
-      else
-        toast(
-          t("settings.folderUpdatedWithThisBrowsers"),
-        );
+      else toast(t("settings.folderUpdatedWithThisBrowsers"));
     });
 
   const state = meta.syncState;
@@ -170,13 +167,9 @@ function SyncFolder() {
             <Badge tone="amber">{t("settings.accessNeeded")}</Badge>
           )}
           {state === "conflict" && (
-            <Badge tone="amber">
-              {t("settings.changedElsewhere")}
-            </Badge>
+            <Badge tone="amber">{t("settings.changedElsewhere")}</Badge>
           )}
-          {state === "error" && (
-            <Badge tone="red">{t("settings.error")}</Badge>
-          )}
+          {state === "error" && <Badge tone="red">{t("settings.error")}</Badge>}
           {meta.lastSyncAt && (
             <span className="text-sm text-ink-3">
               {t("settings.lastSaved", { lastSyncAt: when(meta.lastSyncAt) })}
@@ -303,8 +296,7 @@ export function DataCard() {
             />
             <span>
               {t("settings.clearingYourBrowsingDataAlso")}
-              {safari &&
-                ` ${t("settings.safariAlsoClearsASite")}`}
+              {safari && ` ${t("settings.safariAlsoClearsASite")}`}
             </span>
           </p>
         </div>
@@ -327,16 +319,16 @@ export function DataCard() {
           </div>
           <p className="text-sm text-ink-3">
             {meta.lastBackupAt
-              ? t("settings.lastBackup", { lastBackupAt: when(meta.lastBackupAt) })
+              ? t("settings.lastBackup", {
+                  lastBackupAt: when(meta.lastBackupAt),
+                })
               : t("settings.noBackupYet")}
           </p>
         </section>
 
         {syncSupported() && (
           <section className="flex flex-col gap-3 border-t border-line pt-5">
-            <h3 className="font-medium">
-              {t("settings.automaticBackup")}
-            </h3>
+            <h3 className="font-medium">{t("settings.automaticBackup")}</h3>
             <SyncFolder />
           </section>
         )}

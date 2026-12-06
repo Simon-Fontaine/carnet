@@ -139,7 +139,10 @@ export function keyProblem(provider: ProviderId, key: string): string | null {
       (id) => id !== "openai" && providers[id].keyPattern?.test(key),
     ) ?? (providers.openai.keyPattern?.test(key) ? "openai" : undefined);
   if (owner && owner !== provider)
-    return t("ai.thisKeyLooksLikeA", { label: providers[owner].label, value: providers[provider].label });
+    return t("ai.thisKeyLooksLikeA", {
+      label: providers[owner].label,
+      value: providers[provider].label,
+    });
   if (!owner || /\s/.test(key) || key.length < 20)
     return t("ai.thisIsntACompleteKey", { label: providers[provider].label });
   return null;
@@ -282,15 +285,10 @@ export async function finishOpenRouter(
         returnTo: string;
       })
     : null;
-  if (!pending)
-    throw new Error(
-      t("ai.thisConnectionWasntStartedFrom"),
-    );
+  if (!pending) throw new Error(t("ai.thisConnectionWasntStartedFrom"));
   const code = search.get("code");
   if (!code || search.get("state") !== pending.state)
-    throw new Error(
-      t("ai.openrouterDidntConfirmTheConnection"),
-    );
+    throw new Error(t("ai.openrouterDidntConfirmTheConnection"));
   const response = await fetch("https://openrouter.ai/api/v1/auth/keys", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -306,9 +304,7 @@ export async function finishOpenRouter(
     );
   const { key } = (await response.json()) as { key?: unknown };
   if (typeof key !== "string" || !key)
-    throw new Error(
-      t("ai.openrouterSentNoKey"),
-    );
+    throw new Error(t("ai.openrouterSentNoKey"));
   await saveKey("openrouter", key, pending.place);
   setPrefs({ provider: "openrouter" });
   return pending.returnTo.startsWith("/") ? pending.returnTo : "/settings";
