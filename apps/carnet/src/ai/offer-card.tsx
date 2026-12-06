@@ -128,7 +128,7 @@ export function OfferCard({
         className={
           expanded
             ? "text-sm"
-            : "rounded-lg border border-line px-3 py-2 text-sm"
+            : "rounded-lg border border-line bg-sunken/45 px-3 py-2 text-sm"
         }
       >
         {!expanded && (
@@ -195,7 +195,7 @@ export function OfferCard({
       className={
         expanded
           ? "text-sm"
-          : "rounded-lg border border-line bg-sunken/60 px-3 py-2.5 text-sm"
+          : "rounded-lg border border-line bg-sunken/45 p-3 text-sm"
       }
     >
       {step === "review" && candidate ? (

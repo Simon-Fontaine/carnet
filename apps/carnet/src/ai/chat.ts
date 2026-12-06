@@ -10,6 +10,7 @@
 import { t, type UiLang, uiLang } from "~/i18n";
 import { broadcast, idb } from "~/lib/db";
 import { getStore, newId, now } from "~/lib/store";
+import type { Store } from "~/lib/types";
 import type { Proposal } from "./edits";
 import {
   type Activity,
@@ -180,6 +181,47 @@ export interface Target {
 export interface Draft {
   text: string;
   activity: Activity | null;
+  /** Human-readable detail for the active step (e.g. which record is read). */
+  detail?: string;
+  /** Epoch timestamp (ms) when an automatic 429/5xx retry will run. */
+  retryAt?: number;
+}
+
+/** Human-readable description of a Tier A read-tool call, for status pills. */
+export function describeReadCall(
+  call: ToolCall,
+  store: Store,
+  mode: "live" | "done",
+): string {
+  const input =
+    call.input && typeof call.input === "object"
+      ? (call.input as Record<string, unknown>)
+      : {};
+  const id = typeof input.id === "string" ? input.id.trim() : "";
+
+  if (call.name === "get_application") {
+    const name = store.applications.find((a) => a.id === id)?.company;
+    if (mode === "live")
+      return name ? t("ai.step.readingApplication", { name }) : t("ai.reading");
+    return name
+      ? t("ai.step.applicationNamed", { name })
+      : t("ai.step.application");
+  }
+  if (call.name === "get_document") {
+    const name = store.documents.find((d) => d.id === id)?.title;
+    if (mode === "live")
+      return name ? t("ai.step.readingDocument", { name }) : t("ai.reading");
+    return name ? t("ai.step.documentNamed", { name }) : t("ai.step.document");
+  }
+  if (call.name === "get_profile") {
+    return mode === "live" ? t("ai.step.readingProfile") : t("ai.step.profile");
+  }
+  if (call.name === "list_activities") {
+    return mode === "live"
+      ? t("ai.step.readingActivities")
+      : t("ai.step.activities");
+  }
+  return mode === "live" ? t("ai.reading") : call.name;
 }
 
 /** What a terminal proposal tool call did. */
@@ -210,6 +252,7 @@ async function callWithRetry(options: {
   onReset: () => void;
   onText: (delta: string) => void;
   onActivity: (activity: Activity) => void;
+  onRetry?: (delayMs: number) => void;
 }): Promise<TurnResult> {
   let replay = options.replay;
   const maxAttempts = 3;
@@ -237,8 +280,10 @@ async function callWithRetry(options: {
       const canRetry =
         attempt < maxAttempts - 1 && error instanceof AiError && error.retry;
       if (!canRetry) throw error;
+      const delay = retryDelayMs(attempt, error);
+      options.onRetry?.(delay);
       options.onActivity("retrying");
-      await sleepAbortable(retryDelayMs(attempt, error), options.signal);
+      await sleepAbortable(delay, options.signal);
     }
   }
   throw new AiError(t("ai.theAisAnswerCouldntBe"));
@@ -296,7 +341,17 @@ export async function runTurn(options: {
           draft += delta;
           options.onDraft({ text: draft, activity: "writing" });
         },
-        onActivity: (activity) => options.onDraft({ text: draft, activity }),
+        onActivity: (activity) => {
+          if (activity !== "retrying")
+            options.onDraft({ text: draft, activity });
+        },
+        onRetry: (delayMs) => {
+          options.onDraft({
+            text: draft,
+            activity: "retrying",
+            retryAt: Date.now() + delayMs,
+          });
+        },
       });
     } catch (error) {
       const failed = signal.aborted
@@ -380,8 +435,13 @@ export async function runTurn(options: {
         };
       }
       if (isReadTool(call.name)) {
-        options.onDraft({ text: "", activity: "reading" });
-        return runReadTool(call, getStore());
+        const currentStore = getStore();
+        options.onDraft({
+          text: "",
+          activity: "reading",
+          detail: describeReadCall(call, currentStore, "live"),
+        });
+        return runReadTool(call, currentStore);
       }
       allRead = false;
       const handled = options.handle(call);

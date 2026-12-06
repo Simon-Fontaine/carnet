@@ -98,9 +98,43 @@ test("Anthropic: offer, proposals, decisions, history, paste mode", async ({
   const aside = await openAssistant(page);
 
   await test.step("a first-use notice, with a cost estimate", async () => {
+    // Full-width 50/50 thread switcher inside the editor assistant header.
+    const docTab = aside.getByRole("radio", { name: "Ce document" });
+    const searchTab = aside.getByRole("radio", { name: "Recherche" });
+    const docBox = await docTab.boundingBox();
+    const searchBox = await searchTab.boundingBox();
+    expect(docBox && searchBox).toBeTruthy();
+    if (docBox && searchBox) {
+      expect(Math.abs(docBox.width - searchBox.width)).toBeLessThanOrEqual(2);
+      expect(docBox.width).toBeGreaterThan(140);
+    }
+
     await expect(aside.getByText("Avant de commencer")).toBeVisible();
     await expect(aside.getByText(/par message avec/).first()).toBeVisible();
     await aside.getByRole("button", { name: "J'ai compris" }).click();
+
+    // Send button stays visibly solid (never transparent) when disabled and hovered.
+    const sendBtn = aside.getByRole("button", { name: "Envoyer" });
+    await expect(sendBtn).toBeDisabled();
+    await sendBtn.hover({ force: true });
+    const bg = await sendBtn.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    expect(bg).not.toBe("rgba(0, 0, 0, 0)");
+
+    // Inline Model Switcher switches models right from the composer without losing draft text.
+    await aside.getByLabel("Message à l'assistant").fill("brouillon");
+    const switcher = aside.getByRole("button", { name: "Choisir un modèle" });
+    await switcher.click();
+    await page.getByRole("button", { name: /Claude Sonnet 5\.5/ }).click();
+    await expect(switcher).toContainText("Claude Sonnet 5.5");
+    await expect(aside.getByLabel("Message à l'assistant")).toHaveValue(
+      "brouillon",
+    );
+    await switcher.click();
+    await page.getByRole("button", { name: /Claude Haiku 5\.5/ }).click();
+    await expect(switcher).toContainText("Claude Haiku 5.5");
+    await aside.getByLabel("Message à l'assistant").fill("");
   });
 
   await test.step("the offer is read with Anthropic's web fetch", async () => {
@@ -358,6 +392,9 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
       .fill("Vérifie les détails de Studio Pastel et ajoute un entretien.");
     await drawer.getByRole("button", { name: "Envoyer" }).click();
     await expect(
+      drawer.getByText(/Consulté\s*:\s*Studio Pastel/).first(),
+    ).toBeVisible();
+    await expect(
       drawer.getByText(/Ajouter\s*:\s*Entretien · Studio Pastel/),
     ).toBeVisible();
     await drawer
@@ -426,9 +463,8 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
         .click();
     }
     await drawerAgain
-      .getByRole("button", { name: "Options de l'assistant" })
+      .getByRole("button", { name: "Nouvelle conversation" })
       .click();
-    await page.getByRole("button", { name: "Nouvelle conversation" }).click();
     await drawerAgain
       .getByRole("button", { name: "Que faire maintenant ?" })
       .click();

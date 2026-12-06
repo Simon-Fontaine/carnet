@@ -10,6 +10,7 @@
  *   canvas proposals when editing the open document.
  */
 import { useEffect, useRef, useState } from "react";
+import { Icon, type IconName } from "~/components/icons";
 import { toastError, undoToast } from "~/components/overlays";
 import { Segmented } from "~/components/ui";
 import { t, tPlural, uiLang } from "~/i18n";
@@ -151,12 +152,14 @@ function UnifiedChat({
   setScope,
   target,
   head,
+  onPaste,
 }: {
   editor?: EditorBridge;
   scope: "doc" | "workspace";
   setScope: (next: "doc" | "workspace") => void;
   target: Target;
   head: Head;
+  onPaste: () => void;
 }) {
   const store = useStore();
   const pathname = usePathname();
@@ -617,7 +620,8 @@ function UnifiedChat({
       value={scope}
       onChange={setScope}
       label={t("ai.thread.scopeLabel")}
-      className="w-full"
+      size="sm"
+      fullWidth
       options={[
         { value: "doc", label: t("ai.thread.thisDocument") },
         { value: "workspace", label: t("ai.thread.jobSearch") },
@@ -625,7 +629,11 @@ function UnifiedChat({
     />
   ) : undefined;
 
-  const header = head(chat.menu, switcher);
+  const header = head({
+    onNew: chat.restart,
+    canNew: chat.canRestart,
+    subheader: switcher,
+  });
   if (!conversation)
     return (
       <>
@@ -791,19 +799,15 @@ function UnifiedChat({
               <OfferCard application={editor.application} target={target} />
             )}
             {!conversation.items.length && noticed && (
-              <div className="flex flex-col gap-2">
-                <p className="text-ink-2">
-                  {editor && scope === "doc"
-                    ? editor.doc.kind === "cv"
-                      ? t("ai.introCv")
-                      : t("ai.introLetter")
-                    : t("ai.introUnified")}
-                </p>
-                <Starters
-                  list={unifiedStarters(store, pathname, editorCtx)}
-                  onPick={send}
-                />
-              </div>
+              <EmptyState
+                editor={editor && scope === "doc" ? editor : undefined}
+                pathname={pathname}
+                starters={unifiedStarters(store, pathname, editorCtx).slice(
+                  0,
+                  3,
+                )}
+                onPick={send}
+              />
             )}
           </>
         }
@@ -822,8 +826,83 @@ function UnifiedChat({
             ? t("ai.askForAChangeOr")
             : t("ai.askAQuestionAskFor")
         }
+        onPaste={onPaste}
       />
     </>
+  );
+}
+
+/** Calm, context-grounded empty state with 2–3 tactile starter cards. */
+function EmptyState({
+  editor,
+  pathname,
+  starters,
+  onPick,
+}: {
+  editor?: EditorBridge;
+  pathname: string;
+  starters: ReturnType<typeof unifiedStarters>;
+  onPick: (message: string) => void;
+}) {
+  const store = useStore();
+  let badge: { icon: IconName; label: string } | null = null;
+  let heading = t("ai.empty.workspaceTitle");
+  let body = t("ai.introUnified");
+
+  if (editor) {
+    const company =
+      editor.application?.company &&
+      !editor.doc.title
+        .toLowerCase()
+        .includes(editor.application.company.toLowerCase())
+        ? editor.application.company
+        : undefined;
+    badge = {
+      icon: "documents",
+      label: [editor.doc.title, company].filter(Boolean).join(" · "),
+    };
+    heading =
+      editor.doc.kind === "cv"
+        ? t("ai.empty.cvTitle")
+        : t("ai.empty.letterTitle");
+    body = editor.doc.kind === "cv" ? t("ai.introCv") : t("ai.introLetter");
+  } else {
+    const appMatch = /^\/applications\/([^/]+)$/.exec(pathname);
+    const focused = appMatch
+      ? store.applications.find((a) => a.id === appMatch[1])
+      : undefined;
+    if (focused) {
+      badge = {
+        icon: "applications",
+        label: [focused.company, focused.position].filter(Boolean).join(" · "),
+      };
+      heading = focused.company;
+    } else if (pathname.startsWith("/profile")) {
+      badge = { icon: "profile", label: t("nav.profile") };
+      heading = t("ai.empty.profileTitle");
+    }
+  }
+
+  return (
+    <div className="my-auto flex flex-col gap-4 py-4">
+      <div className="flex flex-col gap-1.5">
+        {badge && (
+          <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-full border border-line bg-sunken/70 px-2.5 py-0.5 text-xs font-medium text-ink-2">
+            <Icon
+              name={badge.icon}
+              size="xs"
+              className="shrink-0 text-accent"
+            />
+            <span className="truncate">{badge.label}</span>
+          </span>
+        )}
+        <h3 className="text-md font-semibold tracking-tight text-ink">
+          {heading}
+        </h3>
+        <p className="text-sm leading-relaxed text-ink-2">{body}</p>
+      </div>
+      <Starters list={starters} onPick={onPick} variant="cards" />
+    </div>
   );
 }
 
@@ -834,14 +913,15 @@ export default function Assistant({ editor, onClose }: AssistantProps) {
   return (
     <AssistantFrame
       onClose={onClose}
-      chat={(target, head) => (
+      chat={(target, head, onPaste) => (
         <UnifiedChat
-          key={`${target.provider}:${target.model}:${editor && scope === "doc" ? editor.doc.id : OVERVIEW}`}
+          key={editor && scope === "doc" ? editor.doc.id : OVERVIEW}
           editor={editor}
           scope={scope}
           setScope={setScope}
           target={target}
           head={head}
+          onPaste={onPaste}
         />
       )}
       paste={(onBack) => <PasteMode editor={editor} onBack={onBack} />}

@@ -545,7 +545,16 @@ export function Editor({ initial }: { initial: Doc }) {
         </Canvas>
 
         {assistantOpen && !readOnly && !phone && (
-          <aside className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:fixed max-lg:top-14 max-lg:right-0 max-lg:bottom-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-xl">
+          <aside
+            onKeyDown={(e) => {
+              if (
+                e.key === "Escape" &&
+                !e.currentTarget.querySelector(":popover-open")
+              )
+                setAssistantOpen(false);
+            }}
+            className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:fixed max-lg:top-14 max-lg:right-0 max-lg:bottom-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-xl"
+          >
             <Suspense
               fallback={
                 <div className="flex flex-1 items-center justify-center text-ink-3">

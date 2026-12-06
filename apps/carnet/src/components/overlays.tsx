@@ -511,6 +511,7 @@ export function Popover({
   button,
   children,
   align = "start",
+  side = "bottom",
   className,
 }: {
   /** Render the trigger; spread `props` on the <button>. */
@@ -520,6 +521,7 @@ export function Popover({
   }) => ReactNode;
   children: (close: () => void) => ReactNode;
   align?: "start" | "end";
+  side?: "bottom" | "top";
   className?: string;
 }) {
   const state = usePopover();
@@ -530,7 +532,7 @@ export function Popover({
       <Floating
         {...state}
         anchor={wrap}
-        placement={align === "end" ? "bottom-end" : "bottom-start"}
+        placement={`${side}-${align}`}
         className={cn(
           "min-w-48 rounded-lg border border-line bg-surface p-1 shadow-md",
           className,
