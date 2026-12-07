@@ -77,8 +77,7 @@ test("floating panels: menus, entry details, nested pickers", async ({
     await expect(page.locator(".paper").first()).toBeVisible();
     await settled(page);
     // The entry's bar shows on hover, as for a person.
-    const entry = (i: number) =>
-      page.locator(".paper [class*='group/entry']").nth(i);
+    const entry = (i: number) => page.locator(".paper .paper-entry").nth(i);
     const details = (i: number) =>
       entry(i).getByRole("button", { name: "Détails" });
     const panel = page.getByRole("dialog", { name: "Détails de l'élément" });

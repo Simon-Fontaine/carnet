@@ -1,0 +1,42 @@
+/* Floating action bar above editable CV and letter blocks (block-bars.tsx). */
+@layer features {
+  .bar {
+    position: absolute;
+    right: 0;
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms;
+
+    &[data-place="section"] {
+      top: -4pt;
+    }
+
+    &[data-place="entry"],
+    &[data-place="paragraph"] {
+      top: -24pt;
+      padding-bottom: 4pt;
+    }
+
+    &[data-place="skill"] {
+      top: -23pt;
+      padding-bottom: 3pt;
+    }
+
+    &[data-pinned] {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  [data-editable]:is(:hover, :focus-within) > .bar:not([data-suppressed]) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media print {
+  .bar {
+    display: none;
+  }
+}

@@ -1,8 +1,20 @@
+@layer theme,
+  reset,
+  tokens,
+  base,
+  core,
+  primitives,
+  features,
+  components,
+  utilities;
+
 @import "tailwindcss" source("../");
 @import "./theme-reset.css";
+@import "@carnet/core/reset.css";
 @import "@carnet/core/tokens.css";
+@import "@carnet/core/base.css";
+@import "@carnet/core/icon.css";
 @import "@carnet/core/paper.css";
-@source "../../../packages/core/src";
 
 /* Design system.
    Warm paper, ink, one accent: the palette is core's (tokens.css), shared
@@ -86,54 +98,28 @@
   --shadow-paper:
     0 1px 2px rgb(var(--shadow-rgb) / 0.08),
     0 10px 30px -8px rgb(var(--shadow-rgb) / 0.18);
+  /* Bridge for Carnet files still using Tailwind doc utilities during migration. */
+  --font-doc: var(--doc-font);
+  --color-paper: var(--doc-paper);
+  --color-doc-ink: var(--doc-ink);
+  --color-doc-muted: var(--doc-muted);
+  --color-doc-soft: var(--doc-soft);
+  --color-doc-faint: var(--doc-faint);
+  --color-doc-rule: var(--doc-rule);
+  --color-doc-placeholder: var(--doc-placeholder);
+  --color-mark: var(--doc-mark);
+  --color-proposal: var(--doc-proposal);
 }
 
 @layer base {
-  * {
-    border-color: var(--line);
-  }
-  html {
-    @apply bg-bg text-ink;
-  }
   body {
     @apply text-base;
-  }
-  h1,
-  h2,
-  h3 {
-    text-wrap: balance;
-  }
-  p {
-    text-wrap: pretty;
-  }
-  button,
-  [role="button"],
-  summary {
-    cursor: pointer;
-  }
-  button:disabled {
-    cursor: default;
-  }
-  ::selection {
-    background: color-mix(in oklch, var(--accent) 22%, transparent);
-  }
-  :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  input::placeholder,
-  textarea::placeholder {
-    color: var(--ink-3);
   }
   dialog::backdrop {
     background: rgb(var(--shadow-rgb) / 0.32);
   }
   dialog[open] {
     animation: var(--animate-pop);
-  }
-  [popover] {
-    margin: 0;
-    inset: auto;
   }
   /* Floating panels (overlays.tsx) are placed by script: hidden until then,
      and while their anchor is scrolled out of sight. */
@@ -167,15 +153,6 @@
   from {
     opacity: 0;
     transform: translateY(12px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    animation: none;
-    transition: none;
   }
 }
 

@@ -222,7 +222,7 @@ test("colours: favourites, a default, each document its own", async ({
     });
     await colours.getByRole("radio", { name: "Vert", exact: true }).click();
     await expect(
-      page.locator(".paper header .font-bold").first(),
+      page.locator(".paper .paper-name").first(),
       "the name takes the colour",
     ).toHaveCSS("color", "rgb(47, 107, 79)");
     await expect.poll(() => accentOf(cv.id)).toBe("#2f6b4f");

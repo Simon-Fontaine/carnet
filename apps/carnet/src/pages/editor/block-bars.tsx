@@ -18,6 +18,7 @@ import { undoToast } from "~/components/overlays";
 import { t } from "~/i18n";
 import { newId } from "~/lib/store";
 import type { CvDoc, Doc, Lang, LetterDoc, Profile } from "~/lib/types";
+import styles from "./block-bars.module.css";
 
 const pill =
   "flex items-center gap-0.5 rounded-md border border-line bg-surface/95 p-0.5 font-sans text-xs leading-none font-medium tracking-normal normal-case not-italic text-ink-2 shadow-sm backdrop-blur-xs";
@@ -26,29 +27,7 @@ const pillBtn =
 const pillIconBtn =
   "flex size-6 items-center justify-center rounded-xs text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
 
-/** Where each bar sits above its block, and the hover or focus that shows it. */
-const places = {
-  section: {
-    at: "-top-[4pt]",
-    reveal:
-      "group-focus-within/section:pointer-events-auto group-focus-within/section:opacity-100 group-hover/section:pointer-events-auto group-hover/section:opacity-100",
-  },
-  entry: {
-    at: "-top-[24pt] pb-[4pt]",
-    reveal:
-      "group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
-  },
-  skill: {
-    at: "-top-[23pt] pb-[3pt]",
-    reveal:
-      "group-focus-within/skill:pointer-events-auto group-focus-within/skill:opacity-100 group-hover/skill:pointer-events-auto group-hover/skill:opacity-100",
-  },
-  paragraph: {
-    at: "-top-[24pt] pb-[4pt]",
-    reveal:
-      "group-focus-within/para:pointer-events-auto group-focus-within/para:opacity-100 group-hover/para:pointer-events-auto group-hover/para:opacity-100",
-  },
-};
+type Place = "section" | "entry" | "skill" | "paragraph";
 
 interface Action {
   icon: IconName;
@@ -68,30 +47,24 @@ function BlockBar({
   suppressed,
   actions,
 }: {
-  place: keyof typeof places;
+  place: Place;
   /** Shown without hover, while something it opened is open. */
   pinned?: boolean;
   /** Hidden while TextToolbar is shown for this block so the two never overlap. */
   suppressed?: boolean;
   actions: Action[];
 }) {
-  const { at, reveal } = places[place];
   return (
     <div
       data-editor-ui=""
+      data-place={place}
+      data-pinned={pinned ? "" : undefined}
+      data-suppressed={suppressed && !pinned ? "" : undefined}
       style={{
         transform: "scale(calc(1 / min(1, var(--paper-scale, 1))))",
         transformOrigin: "top right",
       }}
-      className={cn(
-        "absolute right-0 z-20 transition-opacity duration-150 print:hidden",
-        at,
-        pinned
-          ? "pointer-events-auto opacity-100"
-          : suppressed
-            ? "pointer-events-none opacity-0"
-            : cn("pointer-events-none opacity-0", reveal),
-      )}
+      className={styles.bar}
     >
       <div className={pill}>
         {actions.map((action) => (

@@ -1,16 +1,267 @@
 /* The A4 documents (CV, letter, job-search report) are print: fixed colours,
-   the same in light and dark mode. Imported by both apps after Tailwind. */
-@theme {
-  --font-doc: "Source Sans 3", "Segoe UI", Arial, sans-serif;
-  --color-paper: #fff;
-  --color-doc-ink: #111;
-  --color-doc-muted: #444;
-  --color-doc-soft: #555;
-  --color-doc-faint: #737373;
-  --color-doc-rule: #d8d4cc;
-  --color-doc-placeholder: #9a948c;
-  /* Marks of the editor on the sheet, never printed: hover, focus, the block
-     pointed at, text adapted for one document, changes proposed. */
-  --color-mark: rgb(205 85 40);
-  --color-proposal: rgb(30 120 200);
+   the same in light and dark mode, set in exact points and millimetres so
+   screen layout and printed PDFs match. */
+@layer tokens {
+  :root {
+    --doc-font: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+    --doc-paper: #fff;
+    --doc-ink: #111;
+    --doc-muted: #444;
+    --doc-soft: #555;
+    --doc-faint: #737373;
+    --doc-rule: #d8d4cc;
+    --doc-placeholder: #9a948c;
+    /* Marks of the editor on the sheet, never printed: hover, focus, the block
+       pointed at, text adapted for one document, changes proposed. */
+    --doc-mark-rgb: 205 85 40;
+    --doc-mark: rgb(var(--doc-mark-rgb));
+    --doc-proposal-rgb: 30 120 200;
+    --doc-proposal: rgb(var(--doc-proposal-rgb));
+  }
+}
+
+@layer core {
+  .paper {
+    position: relative;
+    width: 210mm;
+    height: 297mm;
+    overflow: hidden;
+    background: var(--doc-paper);
+    font-family: var(--doc-font);
+    color: var(--doc-ink);
+    font-kerning: normal;
+    font-variant-ligatures: none;
+    font-feature-settings:
+      "liga" 0,
+      "clig" 0,
+      "dlig" 0;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: manual;
+    text-wrap: wrap;
+
+    & p {
+      text-wrap: wrap;
+    }
+
+    &.paper-paged {
+      height: auto;
+      min-height: 297mm;
+      overflow: visible;
+      background: transparent;
+    }
+
+    /* Blocks with changes proposed by the assistant or hovered in the outline. */
+    & [data-marked] {
+      border-radius: 2pt;
+      background: rgb(var(--doc-proposal-rgb) / 0.08);
+      box-shadow: 0 0 0 3pt rgb(var(--doc-proposal-rgb) / 0.12);
+    }
+
+    & [data-highlighted] {
+      border-radius: 2pt;
+      background: rgb(var(--doc-mark-rgb) / 0.07);
+      box-shadow: 0 0 0 3pt rgb(var(--doc-mark-rgb) / 0.07);
+    }
+  }
+
+  .paper-cv {
+    padding: 28pt 32pt 18pt;
+    font-size: 9.3pt;
+    line-height: 1.26;
+  }
+
+  .paper-letter {
+    padding: 36pt 56pt;
+    font-size: 10.4pt;
+    line-height: 1.38;
+  }
+
+  .paper-header-photo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14pt;
+  }
+
+  .paper-header-main {
+    min-width: 0;
+  }
+
+  .paper-name {
+    font-size: 21pt;
+    line-height: 1.1;
+    font-weight: 700;
+    color: var(--doc-accent, var(--doc-ink));
+  }
+
+  .paper-headline {
+    margin-top: 2pt;
+    font-size: 11pt;
+    color: var(--doc-muted);
+  }
+
+  .paper-contacts {
+    margin-top: 6pt;
+    font-size: 9pt;
+    line-height: 1.3;
+  }
+
+  .paper-contact-line + .paper-contact-line {
+    margin-top: 1pt;
+  }
+
+  .paper-contact-sep {
+    margin-inline: 5pt;
+    color: var(--doc-muted);
+  }
+
+  .paper-photo {
+    width: 64pt;
+    height: 64pt;
+    flex-shrink: 0;
+    border-radius: 4pt;
+    object-fit: cover;
+  }
+
+  .paper-section {
+    margin-top: 8pt;
+  }
+
+  .paper-section-head[data-editable],
+  .paper-entry[data-editable],
+  .paper-skill[data-editable],
+  .paper-paragraph[data-editable] {
+    position: relative;
+  }
+
+  /* The host app's heading styles must not leak into A4 documents. */
+  .paper-section-title {
+    margin-bottom: 4.5pt;
+    border-bottom: 0.8pt solid var(--doc-accent, var(--doc-ink));
+    padding-bottom: 1.5pt;
+    font-family: var(--doc-font);
+    font-size: 9.8pt;
+    line-height: inherit;
+    font-weight: 700;
+    letter-spacing: 0.5pt;
+    text-wrap: wrap;
+    text-transform: uppercase;
+    break-after: avoid;
+    color: var(--doc-accent, var(--doc-ink));
+  }
+
+  .paper-entry,
+  .paper-text-block {
+    margin-bottom: 5pt;
+    break-inside: avoid;
+  }
+
+  .paper-preline {
+    white-space: pre-line;
+  }
+
+  .paper-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12pt;
+  }
+
+  .paper-row-main {
+    min-width: 0;
+  }
+
+  .paper-entry-title {
+    font-size: 10.2pt;
+    font-weight: 700;
+  }
+
+  .paper-italic {
+    font-style: italic;
+  }
+
+  .paper-aside {
+    flex-shrink: 0;
+    text-align: right;
+    white-space: nowrap;
+    color: var(--doc-muted);
+  }
+
+  .paper-subtitle {
+    min-width: 0;
+    font-style: italic;
+  }
+
+  .paper-tags {
+    color: var(--doc-muted);
+    font-style: italic;
+  }
+
+  .paper-summary,
+  .paper-bullets {
+    margin-top: 1.5pt;
+  }
+
+  .paper-bullet {
+    margin-top: 0.6pt;
+    display: flex;
+  }
+
+  .paper-bullet-mark {
+    width: 9pt;
+    flex-shrink: 0;
+    padding-left: 1pt;
+  }
+
+  .paper-bullet-text {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .paper-skill {
+    margin-bottom: 1.4pt;
+  }
+
+  .paper-skill-label {
+    font-weight: 700;
+  }
+
+  .paper-letter-meta {
+    margin-top: 30pt;
+    display: flex;
+    justify-content: space-between;
+    gap: 24pt;
+  }
+
+  .paper-recipient {
+    min-width: 0;
+  }
+
+  .paper-place-date {
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  .paper-subject {
+    margin-top: 22pt;
+    font-weight: 700;
+  }
+
+  .paper-greeting {
+    margin-top: 18pt;
+  }
+
+  .paper-paragraph {
+    margin-top: 9pt;
+  }
+
+  .paper-closing-group {
+    margin-top: 14pt;
+  }
+
+  .paper-signature {
+    margin-top: 22pt;
+    font-weight: 700;
+  }
 }
