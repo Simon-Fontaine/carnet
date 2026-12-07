@@ -39,9 +39,10 @@ const cache: Partial<Record<UiLang, Messages>> = {
 const inflight: Partial<Record<UiLang, Promise<Messages>>> = {};
 const pluralRules = new Map<string, Intl.PluralRules>();
 
-let current: UiLang = isUiLang(document.documentElement.lang)
-  ? document.documentElement.lang
-  : "fr";
+let current: UiLang =
+  typeof document !== "undefined" && isUiLang(document.documentElement.lang)
+    ? document.documentElement.lang
+    : "fr";
 let switchSeq = 0;
 const listeners = new Set<() => void>();
 
@@ -79,11 +80,14 @@ export async function loadLocale(lang: UiLang): Promise<void> {
   if (cache[lang]) return;
   let pending = inflight[lang];
   if (!pending) {
-    pending = localeLoaders[lang]().then((messages) => {
-      cache[lang] = messages;
-      delete inflight[lang];
-      return messages;
-    });
+    pending = localeLoaders[lang]()
+      .then((messages) => {
+        cache[lang] = messages;
+        return messages;
+      })
+      .finally(() => {
+        delete inflight[lang];
+      });
     inflight[lang] = pending;
   }
   await pending;
@@ -127,7 +131,7 @@ export function tPluralIn(
 
 function applyLang(next: UiLang) {
   current = next;
-  document.documentElement.lang = next;
+  if (typeof document !== "undefined") document.documentElement.lang = next;
   for (const listener of listeners) listener();
 }
 

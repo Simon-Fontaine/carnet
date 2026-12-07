@@ -18,7 +18,7 @@ import {
   collectGarbage,
   downloadBlob,
   getBlob,
-  putBlob,
+  putBlobWithSha,
   sha256,
 } from "./files";
 import { setMeta } from "./meta";
@@ -99,8 +99,10 @@ export async function downloadBackup() {
 }
 
 export class ImportError extends Error {
-  constructor(readonly issues: string[]) {
+  readonly issues: string[];
+  constructor(issues: string[]) {
     super(issues[0]);
+    this.issues = issues;
   }
 }
 
@@ -211,11 +213,18 @@ export async function readIncoming(file: File): Promise<Incoming> {
   try {
     entries = await unzip(await file.arrayBuffer());
   } catch (error) {
-    throw new ImportError([
-      error instanceof ZipError && error.message === "compression"
-        ? t("backup.thisArchiveUsesACompression")
-        : t("backup.thisArchiveIsDamaged"),
-    ]);
+    if (error instanceof ZipError) {
+      const messages: Record<typeof error.code, string> = {
+        compression: t("backup.thisArchiveUsesACompression"),
+        encrypted: t("backup.thisArchiveIsEncrypted"),
+        zip64: t("backup.thisArchiveUsesZip64"),
+        "too-large": t("backup.thisArchiveIsTooLarge"),
+        "not-a-zip": t("backup.thisArchiveIsDamaged"),
+        damaged: t("backup.thisArchiveIsDamaged"),
+      };
+      throw new ImportError([messages[error.code]]);
+    }
+    throw new ImportError([t("backup.thisArchiveIsDamaged")]);
   }
   const data = find(entries, "carnet.json");
   const profile = find(entries, "profile.json");
@@ -259,7 +268,7 @@ export async function applyIncoming(
     );
     return before;
   }
-  for (const blob of incoming.blobs.values()) await putBlob(blob);
+  for (const [sha, blob] of incoming.blobs) await putBlobWithSha(sha, blob);
   const store = structuredClone(incoming.store);
   // A file that wasn't found is "to add" again rather than a broken link.
   for (const record of store.files)

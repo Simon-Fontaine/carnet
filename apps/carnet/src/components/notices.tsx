@@ -7,7 +7,7 @@ import { t } from "~/i18n";
 import { downloadBackup } from "~/lib/backup";
 import { addDays, daysBetween, today } from "~/lib/dates";
 import { setMeta, useMeta } from "~/lib/meta";
-import { useStore } from "~/lib/store";
+import { useStore, useStoreStatus } from "~/lib/store";
 import {
   keepBrowserVersion,
   reconnect,
@@ -77,21 +77,6 @@ function useWorkerUpdate() {
   return waiting;
 }
 
-function useSaveError() {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const failedNow = () => setFailed(true);
-    const savedNow = () => setFailed(false);
-    window.addEventListener("carnet:save-error", failedNow);
-    window.addEventListener("carnet:save-ok", savedNow);
-    return () => {
-      window.removeEventListener("carnet:save-error", failedNow);
-      window.removeEventListener("carnet:save-ok", savedNow);
-    };
-  }, []);
-  return failed;
-}
-
 async function run(action: () => Promise<unknown>) {
   try {
     await action();
@@ -102,9 +87,9 @@ async function run(action: () => Promise<unknown>) {
 
 export function Notices() {
   const store = useStore();
+  const { saveError: saveFailed } = useStoreStatus();
   const meta = useMeta();
   const update = useWorkerUpdate();
-  const saveFailed = useSaveError();
   const [busy, setBusy] = useState("");
   const [confirmDemo, setConfirmDemo] = useState(false);
 

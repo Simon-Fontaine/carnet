@@ -15,7 +15,7 @@ export const OVERVIEW = "@carnet";
 export type StoreName = "data" | "files" | "chats" | "secrets" | "meta";
 
 const channel =
-  typeof BroadcastChannel === "undefined"
+  typeof window === "undefined" || typeof BroadcastChannel === "undefined"
     ? null
     : new BroadcastChannel("carnet");
 

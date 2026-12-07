@@ -43,8 +43,23 @@ export function emptyStore(lang: Lang = uiLang()): Store {
   };
 }
 
+export interface StoreStatus {
+  /** Validation issues when IndexedDB held unreadable data on load. */
+  loadIssues: string[] | null;
+  /** Raw IndexedDB payload kept in memory so the visitor can export it safely. */
+  rawOnError: unknown;
+  /** True after an IndexedDB save failure, cleared on the next successful save. */
+  saveError: boolean;
+}
+
+const okStatus: StoreStatus = {
+  loadIssues: null,
+  rawOnError: undefined,
+  saveError: false,
+};
+
 let state: Store = emptyStore();
-let ready = false;
+let status: StoreStatus = okStatus;
 const listeners = new Set<() => void>();
 const emit = () => {
   for (const listener of listeners) listener();
@@ -54,6 +69,12 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+function setSaveError(saveError: boolean) {
+  if (status.saveError === saveError) return;
+  status = { ...status, saveError };
+  emit();
+}
+
 /** Called after each save with the saved state (the sync folder listens). */
 export const afterSave = new Set<(store: Store) => void>();
 
@@ -61,20 +82,25 @@ export async function loadStore() {
   const saved = await idb.get<unknown>("data", "store");
   const read = saved ? readData(saved) : null;
   if (read && !read.ok) {
-    // Never replaced by an empty store: what is there stays, as saved.
+    // Never replace or mutate unreadable IndexedDB data: lock writes and keep
+    // the raw payload available for export on the recovery screen.
     console.error(
       "[carnet] the saved data does not read as expected",
       read.issues,
     );
-    window.dispatchEvent(new CustomEvent("carnet:save-error"));
+    state = emptyStore();
+    status = { loadIssues: read.issues, rawOnError: saved, saveError: false };
+  } else {
+    state = read?.ok ? read.store : emptyStore();
+    status = okStatus;
   }
-  state = read?.ok ? read.store : saved ? (saved as Store) : emptyStore();
-  ready = true;
   emit();
 }
 
 let writing: Promise<void> = Promise.resolve();
 let queued = false;
+/** Incremented by `replaceStore` so any earlier queued `save()` is skipped. */
+let writeGen = 0;
 
 // Another tab changed or erased the data: sync cleanly after any local write.
 onBroadcast((message) => {
@@ -83,9 +109,11 @@ onBroadcast((message) => {
     return;
   }
   if (message.type === "changed" && message.at !== state.updatedAt) {
+    const gen = writeGen;
     writing = writing
       .then(async () => {
-        if (!queued && message.at !== state.updatedAt) await loadStore();
+        if (!queued && gen === writeGen && message.at !== state.updatedAt)
+          await loadStore();
       })
       .catch(() => {});
   }
@@ -94,19 +122,20 @@ onBroadcast((message) => {
 function save() {
   if (queued) return;
   queued = true;
+  const gen = writeGen;
   writing = writing.then(async () => {
     queued = false;
+    if (gen !== writeGen) return;
     const snapshot = state;
     try {
       await idb.put("data", "store", snapshot);
+      if (gen !== writeGen) return;
+      setSaveError(false);
       broadcast({ type: "changed", at: snapshot.updatedAt });
-      window.dispatchEvent(new CustomEvent("carnet:save-ok"));
       for (const listener of afterSave) listener(snapshot);
     } catch (error) {
       console.error("[carnet] save failed", error);
-      window.dispatchEvent(
-        new CustomEvent("carnet:save-error", { detail: error }),
-      );
+      setSaveError(true);
     }
   });
 }
@@ -121,6 +150,7 @@ export function flushed(): Promise<void> {
  * is returned (an id, for instance).
  */
 export function mutate<T>(change: (store: Store) => T): T {
+  if (status.loadIssues) throw new Error(t("store.lockedOnLoadError"));
   const draft = structuredClone(state);
   const result = change(draft);
   draft.updatedAt = now();
@@ -139,14 +169,16 @@ export async function replaceStore(
   next: Store,
   options: { updatedAt?: string; sync?: boolean } = {},
 ): Promise<void> {
+  const gen = ++writeGen;
+  queued = false;
   const snapshot = { ...next, updatedAt: options.updatedAt ?? now() };
   const done = writing.then(async () => {
-    queued = false;
+    if (gen !== writeGen) return;
     await idb.put("data", "store", snapshot);
     state = snapshot;
+    status = okStatus;
     emit();
     broadcast({ type: "changed", at: snapshot.updatedAt });
-    window.dispatchEvent(new CustomEvent("carnet:save-ok"));
     if (options.sync !== false)
       for (const listener of afterSave) listener(snapshot);
   });
@@ -158,12 +190,16 @@ export function getStore(): Store {
   return state;
 }
 
+export function getStoreStatus(): StoreStatus {
+  return status;
+}
+
 export function useStore(): Store {
   return useSyncExternalStore(subscribe, () => state);
 }
 
-export function useStoreReady(): boolean {
-  return useSyncExternalStore(subscribe, () => ready);
+export function useStoreStatus(): StoreStatus {
+  return useSyncExternalStore(subscribe, () => status);
 }
 
 export function findApplication(store: Store, id: string) {

@@ -31,22 +31,27 @@ function offline(): Plugin {
       const files = readdirSync(dir, { recursive: true })
         .map((f) => String(f).replaceAll("\\", "/"))
         // Not cached in advance: the worker itself, link previews, the
-        // landing's screenshots (sw.js keeps those shown), source maps, and
-        // the .woff fonts, asked for only by browsers without .woff2 (none
-        // that can run Carnet: see build.target).
+        // public JSON Schema, the landing's screenshots (sw.js keeps those
+        // shown), source maps, and the .woff fonts, asked for only by
+        // browsers without .woff2 (none that can run Carnet: see build.target).
         .filter(
           (f) =>
             /\.[a-z0-9]+$/i.test(f) &&
-            !["sw.js", "og.png"].includes(f) &&
+            !["sw.js", "og.png", "profile.schema.json"].includes(f) &&
             !f.startsWith("screens/") &&
             !/\.(map|woff)$/.test(f),
         )
         .sort();
-      const version = createHash("sha256")
-        .update(files.join("\n"))
-        .update(readFileSync(join(dir, "index.html")))
-        .digest("hex")
-        .slice(0, 12);
+      // Hash every precached file's contents so edits to unhashed assets
+      // (theme.js, manifest.webmanifest, icons) always rotate the SW cache.
+      const hash = createHash("sha256");
+      for (const file of files) {
+        hash
+          .update(file)
+          .update("\0")
+          .update(readFileSync(join(dir, file)));
+      }
+      const version = hash.digest("hex").slice(0, 12);
       writeFileSync(
         join(dir, "sw.js"),
         readFileSync(here("sw.js"), "utf8")

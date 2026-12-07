@@ -232,7 +232,7 @@ export function stripCvContact(raw: string): {
       return "[email]";
     })
     .replace(
-      /(?:(?:\+|00)\d{1,3}[\s.\-/()]*)?(?:\(?\d{2,4}\)?[\s.\-/()]*){2,4}\d{2,4}/g,
+      /(?:(?:\+|00)\d{1,3}[ \t.\-/()]*)?(?:\(?\d{2,4}\)?[ \t.\-/()]*){2,4}\d{2,4}/g,
       (match) => {
         const digits = match.replace(/\D/g, "");
         // Ignore short numbers and years/date ranges (e.g. 2021-2024).

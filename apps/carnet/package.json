@@ -8,9 +8,10 @@
     "dev": "vite --port 4310 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 4311 --strictPort",
+    "test": "node --import ./test/register.mjs --test test/*.test.ts",
     "test:e2e": "playwright test",
     "screens": "playwright test --config screens.config.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p e2e"
   },
   "dependencies": {
     "@carnet/core": "*",

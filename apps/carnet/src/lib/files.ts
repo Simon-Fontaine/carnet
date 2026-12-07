@@ -16,15 +16,20 @@ export async function sha256(data: ArrayBuffer | Uint8Array): Promise<string> {
     .join("");
 }
 
+/** Keep a file whose SHA-256 was already verified (avoids re-hashing on import). */
+export async function putBlobWithSha(sha: string, blob: Blob): Promise<void> {
+  if (!/^[0-9a-f]{64}$/.test(sha)) return;
+  const existing = await idb.get<Blob>("files", sha);
+  if (!existing) await idb.put("files", sha, blob);
+}
+
 /** Keep a file; returns its hash and size. */
 export async function putBlob(
   file: Blob,
 ): Promise<{ sha: string; size: number }> {
   const data = await file.arrayBuffer();
   const sha = await sha256(data);
-  const existing = await idb.get<Blob>("files", sha);
-  if (!existing)
-    await idb.put("files", sha, new Blob([data], { type: file.type }));
+  await putBlobWithSha(sha, new Blob([data], { type: file.type }));
   return { sha, size: data.byteLength };
 }
 

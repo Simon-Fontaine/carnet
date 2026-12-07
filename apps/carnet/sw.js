@@ -37,32 +37,39 @@ self.addEventListener("fetch", (event) => {
   // Only Carnet's own files: requests to AI providers go straight out.
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
-    // Every page is the same app: the network first (fresh after a
-    // release), the cached shell when offline.
+    // Serve this version's cached app shell so active tabs stay atomically on
+    // one release until the visitor chooses "Update" (or closes all tabs).
     event.respondWith(
-      fetch(request).catch(() =>
-        caches
-          .match("/index.html", { ignoreVary: true })
-          .then((r) => r || Response.error()),
-      ),
+      caches
+        .open(CACHE)
+        .then((cache) => cache.match("/index.html", { ignoreVary: true }))
+        .then(
+          (cached) => cached || fetch(request).catch(() => Response.error()),
+        ),
     );
     return;
   }
   event.respondWith(
-    caches.match(request, { ignoreVary: true }).then(
-      (cached) =>
-        cached ||
-        fetch(request).then((response) => {
-          // The landing page's pictures are not in FILES (a visitor needs one
-          // language and one theme): each is kept once shown, for offline.
-          if (response.status === 200 && url.pathname.startsWith("/screens/")) {
-            const copy = response.clone();
-            event.waitUntil(
-              caches.open(CACHE).then((cache) => cache.put(request, copy)),
-            );
-          }
-          return response;
-        }),
-    ),
+    caches
+      .open(CACHE)
+      .then((cache) => cache.match(request, { ignoreVary: true }))
+      .then(
+        (cached) =>
+          cached ||
+          fetch(request).then((response) => {
+            // The landing page's pictures are not in FILES (a visitor needs one
+            // language and one theme): each is kept once shown, for offline.
+            if (
+              response.status === 200 &&
+              url.pathname.startsWith("/screens/")
+            ) {
+              const copy = response.clone();
+              event.waitUntil(
+                caches.open(CACHE).then((cache) => cache.put(request, copy)),
+              );
+            }
+            return response;
+          }),
+      ),
   );
 });

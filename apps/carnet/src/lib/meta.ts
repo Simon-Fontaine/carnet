@@ -43,15 +43,25 @@ let meta: Meta = { ...defaults };
 let writing: Promise<void> = Promise.resolve();
 const listeners = new Set<() => void>();
 
-export async function loadMeta() {
+async function readMeta(): Promise<void> {
   const saved = await idb.get<Partial<Meta>>("meta", "meta");
   meta = { ...defaults, ...(saved ?? {}) };
   for (const listener of listeners) listener();
 }
 
+/**
+ * Reload meta from IndexedDB after any pending local write finishes, so
+ * callers like `sync.ts` never observe a stale pre-write snapshot.
+ */
+export function loadMeta(): Promise<void> {
+  const done = writing.then(() => readMeta());
+  writing = done.catch(() => {});
+  return done;
+}
+
 onBroadcast((message) => {
   if (message.type === "meta") {
-    writing = writing.then(() => loadMeta()).catch(() => {});
+    writing = writing.then(() => readMeta()).catch(() => {});
   }
 });
 
@@ -68,7 +78,9 @@ export function setMeta(patch: Partial<Meta>) {
       await idb.put("meta", "meta", snapshot);
       broadcast({ type: "meta" });
     })
-    .catch(() => {});
+    .catch((error) => {
+      console.error("[carnet] meta save failed", error);
+    });
 }
 
 export function useMeta(): Meta {

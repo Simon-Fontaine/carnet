@@ -15,7 +15,7 @@ import { App } from "./app";
 import { loadLocale, t, uiLang } from "./i18n";
 import { collectGarbage } from "./lib/files";
 import { askPersistence, getMeta, loadMeta } from "./lib/meta";
-import { flushed, getStore, loadStore } from "./lib/store";
+import { flushed, getStore, getStoreStatus, loadStore } from "./lib/store";
 import { resumeSync } from "./lib/sync";
 
 const root = createRoot(document.getElementById("root") as HTMLElement);
@@ -76,12 +76,18 @@ async function start() {
     return;
   }
   root.render(<App />);
-  void collectGarbage(getStore()).catch(() => {});
-  void resumeSync().catch(() => {});
-  // Once someone keeps data here, ask the browser not to clear it under
-  // storage pressure (once; Réglages shows the answer and can ask again).
-  if (getStore().startedAt && !getStore().demo && getMeta().persisted === null)
-    void askPersistence();
+  if (!getStoreStatus().loadIssues) {
+    void collectGarbage(getStore()).catch(() => {});
+    void resumeSync().catch(() => {});
+    // Once someone keeps data here, ask the browser not to clear it under
+    // storage pressure (once; Réglages shows the answer and can ask again).
+    if (
+      getStore().startedAt &&
+      !getStore().demo &&
+      getMeta().persisted === null
+    )
+      void askPersistence();
+  }
   if (import.meta.env.PROD && "serviceWorker" in navigator) registerWorker();
 }
 

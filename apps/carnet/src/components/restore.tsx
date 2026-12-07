@@ -15,7 +15,7 @@ import {
 } from "~/lib/backup";
 import { compact } from "~/lib/dates";
 import { askPersistence } from "~/lib/meta";
-import { useStore } from "~/lib/store";
+import { useStore, useStoreStatus } from "~/lib/store";
 import { navigate } from "~/router";
 import { Icon } from "./icons";
 import { Dialog, toast, toastError, undoToast } from "./overlays";
@@ -67,6 +67,7 @@ export function RestoreButton({
   variant = "secondary",
   after = "/",
   profileOnly = false,
+  dataOnly = false,
   trigger,
 }: {
   label?: string;
@@ -75,15 +76,19 @@ export function RestoreButton({
   after?: string;
   /** Only accept a profile JSON file (Profil page). */
   profileOnly?: boolean;
+  /** Only accept a full backup or carnet.json (load recovery screen). */
+  dataOnly?: boolean;
   /** In place of the button: a menu item, say, that calls `choose`. */
   trigger?: (choose: () => void, busy: boolean) => ReactNode;
 }) {
   const store = useStore();
+  const { loadIssues } = useStoreStatus();
   const input = useRef<HTMLInputElement>(null);
   const [incoming, setIncoming] = useState<Incoming | null>(null);
   const [reading, startReading] = useTransition();
   const [applying, startApplying] = useTransition();
   const hasData =
+    !loadIssues &&
     !store.demo &&
     (store.applications.length > 0 ||
       store.documents.length > 0 ||
@@ -95,6 +100,13 @@ export function RestoreButton({
         const read = await readIncoming(file);
         if (profileOnly && read.kind !== "profile") {
           toast(t("restore.thisFileIsAFull"), {
+            tone: "error",
+            duration: 10_000,
+          });
+          return;
+        }
+        if (dataOnly && read.kind !== "data") {
+          toast(t("backup.thisFileIsNotA"), {
             tone: "error",
             duration: 10_000,
           });
@@ -118,17 +130,22 @@ export function RestoreButton({
     startApplying(async () => {
       if (!incoming) return;
       try {
+        const recovering = Boolean(loadIssues);
         const before = await applyIncoming(incoming);
         const kind = incoming.kind;
         void askPersistence().catch(() => {});
         setIncoming(null);
         navigate(kind === "profile" && after === "/" ? "/profile" : after);
-        undoToast(
-          kind === "profile"
-            ? t("restore.profileImported")
-            : t("restore.backupRestored"),
-          () => void undoIncoming(before).catch(toastError),
-        );
+        if (recovering) {
+          toast(t("restore.backupRestored"));
+        } else {
+          undoToast(
+            kind === "profile"
+              ? t("restore.profileImported")
+              : t("restore.backupRestored"),
+            () => void undoIncoming(before).catch(toastError),
+          );
+        }
       } catch (error) {
         toastError(error);
       }

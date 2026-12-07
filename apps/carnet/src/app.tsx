@@ -6,12 +6,13 @@
  */
 import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
 import { Consent } from "~/components/consent";
+import { ErrorBoundary, LoadRecovery } from "~/components/error-boundary";
 import { NotFound } from "~/components/not-found";
 import { Toaster } from "~/components/overlays";
 import { Shell } from "~/components/shell";
 import { Spinner } from "~/components/ui";
 import { t, useUiLang } from "~/i18n";
-import { useStore } from "~/lib/store";
+import { useStore, useStoreStatus } from "~/lib/store";
 import ActivitiesPage from "~/pages/activities/page";
 import ApplicationPage from "~/pages/application/page";
 import ApplicationsPage from "~/pages/applications/page";
@@ -187,14 +188,19 @@ export function App() {
   useUiLang();
   const pathname = usePathname();
   const store = useStore();
+  const { loadIssues, rawOnError } = useStoreStatus();
   const started = Boolean(store.startedAt);
   const { node, framed, title } = resolve(pathname, started, store.demo);
 
   useEffect(() => {
+    if (loadIssues) {
+      document.title = `${t("store.recoveryTitle")} · Carnet`;
+      return;
+    }
     if (title === null) return;
     document.title =
       title && title !== "Carnet" ? `${title} · Carnet` : "Carnet";
-  }, [title]);
+  }, [title, loadIssues]);
 
   // After a change of page, move the focus to it (screen readers announce it).
   const first = useRef(true);
@@ -208,18 +214,31 @@ export function App() {
       document.getElementById("main")?.focus({ preventScroll: true });
   }, [pathname]);
 
+  if (loadIssues) {
+    return (
+      <ErrorBoundary>
+        <div className="contents">
+          <LoadRecovery issues={loadIssues} raw={rawOnError} />
+          <Toaster />
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
   const page = <Suspense fallback={<Loading />}>{node}</Suspense>;
   return (
-    <div className="contents">
-      {framed ? (
-        <Shell>{page}</Shell>
-      ) : (
-        <div id="main" tabIndex={-1} className="outline-none">
-          {page}
-        </div>
-      )}
-      <Toaster />
-      <Consent />
-    </div>
+    <ErrorBoundary>
+      <div className="contents">
+        {framed ? (
+          <Shell>{page}</Shell>
+        ) : (
+          <div id="main" tabIndex={-1} className="outline-none">
+            {page}
+          </div>
+        )}
+        <Toaster />
+        <Consent />
+      </div>
+    </ErrorBoundary>
   );
 }

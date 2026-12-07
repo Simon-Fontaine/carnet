@@ -27,7 +27,7 @@ import { today } from "./dates";
 import { idb } from "./db";
 import { getBlob } from "./files";
 import { getMeta, loadMeta, setMeta } from "./meta";
-import { afterSave, getStore, now } from "./store";
+import { afterSave, getStore, getStoreStatus, now } from "./store";
 import type { Store } from "./types";
 
 type Permission = "granted" | "denied" | "prompt";
@@ -92,23 +92,44 @@ function stampOf(text: string): string {
   }
 }
 
+/** Extract referenced 64-hex SHA-256 hashes from raw carnet.json (best-effort filter for append-only `fichiers/`). */
+function referencedShas(json: string): Set<string> | null {
+  try {
+    const raw = JSON.parse(json) as { files?: unknown };
+    if (!Array.isArray(raw?.files)) return null;
+    const shas = new Set<string>();
+    for (const entry of raw.files) {
+      const sha = (entry as { sha?: unknown })?.sha;
+      if (typeof sha === "string" && /^[0-9a-f]{64}$/.test(sha)) shas.add(sha);
+    }
+    return shas;
+  } catch {
+    return null;
+  }
+}
+
 async function readContent(
   dir: FileSystemDirectoryHandle,
   json: string,
 ): Promise<Incoming> {
+  const wanted = referencedShas(json);
   const files: { name: string; data: Uint8Array }[] = [];
   try {
     const sub = await dir.getDirectoryHandle("fichiers");
-    for await (const [name, handle] of sub.entries())
-      if (handle.kind === "file")
-        files.push({
-          name,
-          data: new Uint8Array(
-            await (
-              await (handle as FileSystemFileHandle).getFile()
-            ).arrayBuffer(),
-          ),
-        });
+    for await (const [name, handle] of sub.entries()) {
+      if (handle.kind !== "file") continue;
+      // Skip orphaned blobs left behind in append-only `fichiers/`.
+      const shaPrefix = name.match(/^([0-9a-f]{64})(?:\.|$)/)?.[1];
+      if (wanted && shaPrefix && !wanted.has(shaPrefix)) continue;
+      files.push({
+        name,
+        data: new Uint8Array(
+          await (
+            await (handle as FileSystemFileHandle).getFile()
+          ).arrayBuffer(),
+        ),
+      });
+    }
   } catch (error) {
     if ((error as DOMException)?.name !== "NotFoundError") throw error;
   }
@@ -159,6 +180,7 @@ async function prune(copies: FileSystemDirectoryHandle) {
 }
 
 async function writeAll(store: Store) {
+  if (getStoreStatus().loadIssues) return;
   const dir = folder;
   // Another tab may have written to the folder since: read its stamp too.
   await loadMeta();
