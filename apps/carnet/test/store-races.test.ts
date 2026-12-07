@@ -120,6 +120,7 @@ const {
 const { getStoreIndexes } = await import("~/lib/indexes");
 const { createApplication, createCv } = await import("~/lib/actions");
 const { getMeta, loadMeta, setMeta } = await import("~/lib/meta");
+const { connectFolder } = await import("~/lib/sync");
 
 describe("store & meta persistence races", () => {
   beforeEach(async () => {
@@ -184,6 +185,35 @@ describe("store & meta persistence races", () => {
     } finally {
       afterSave.delete(listener);
     }
+  });
+
+  it("keeps a folder out of step when its data can't be taken", async () => {
+    const before = getStore();
+    const handle = { kind: "directory", name: "Carnet" };
+    // Applying fails: here, data that can't be copied.
+    const store = { ...emptyStore("fr"), broken: () => {} };
+    await assert.rejects(
+      connectFolder(
+        {
+          ok: true,
+          handle: handle as unknown as FileSystemDirectoryHandle,
+          existing: {
+            kind: "data",
+            store,
+            blobs: new Map(),
+            missing: 0,
+            notes: [],
+          },
+          stamp: "2026-12-07T10:00:00.000Z",
+        },
+        "folder",
+      ),
+    );
+    // Marked in step, the next save would have written over the folder's data.
+    assert.equal(getMeta().syncState, "off");
+    assert.equal(getMeta().syncStamp, "");
+    assert.equal(tables.get("meta")?.has("sync-folder") ?? false, false);
+    assert.equal(getStore(), before);
   });
 
   it("chains loadMeta() after pending setMeta() writes so sync never reads stale meta", async () => {

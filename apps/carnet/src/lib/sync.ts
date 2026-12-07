@@ -372,6 +372,15 @@ export async function connectFolder(
   picked: Extract<Picked, { ok: true }>,
   keep: "folder" | "browser",
 ): Promise<Store | null> {
+  // The folder's data first: if it can't be taken, the folder isn't marked
+  // in step, or the next save would overwrite the data chosen to keep.
+  const replaced =
+    keep === "folder" && picked.existing
+      ? await applyIncoming(picked.existing, {
+          updatedAt: picked.stamp || undefined,
+          sync: false,
+        })
+      : null;
   folder = picked.handle;
   await idb.put("meta", HANDLE, picked.handle);
   setMeta({
@@ -380,13 +389,8 @@ export async function connectFolder(
     syncError: "",
     syncStamp: picked.stamp,
   });
-  if (keep === "folder" && picked.existing)
-    return applyIncoming(picked.existing, {
-      updatedAt: picked.stamp || undefined,
-      sync: false,
-    });
-  await syncNow();
-  return null;
+  if (!replaced) await syncNow();
+  return replaced;
 }
 
 /** At start: find the folder again; the browser may want a click first. */
