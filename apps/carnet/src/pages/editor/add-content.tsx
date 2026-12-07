@@ -295,7 +295,7 @@ export function AddContentDialog({
       <div className="flex flex-col gap-5">
         {hasHidden && (
           <div className="flex flex-col gap-2.5 rounded-lg border border-line bg-sunken/50 p-3.5">
-            <div className="text-xs font-semibold text-ink-2 uppercase">
+            <div className="text-xs font-semibold tracking-wide text-ink-2 uppercase">
               {t("editor.hiddenFromYourProfile")}
             </div>
             {hiddenSections.length > 0 && (
@@ -460,7 +460,7 @@ export function AddContentDialog({
           <div className="flex flex-col gap-4">
             {availablePresets.length > 0 && (
               <div>
-                <div className="mb-2 text-xs font-medium text-ink-3 uppercase">
+                <div className="mb-2 text-xs font-medium tracking-wide text-ink-3 uppercase">
                   {t("editor.commonSections")}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -486,7 +486,7 @@ export function AddContentDialog({
                 if (customTitle.trim()) createSection();
               }}
             >
-              <div className="text-xs font-medium text-ink-3 uppercase">
+              <div className="text-xs font-medium tracking-wide text-ink-3 uppercase">
                 {t("editor.orACustomSection")}
               </div>
               <Field label={t("editor.sectionTitle")}>

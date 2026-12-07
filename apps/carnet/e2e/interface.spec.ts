@@ -212,19 +212,64 @@ test.describe("phone", () => {
     page,
   }) => {
     const demo = await startDemo(page);
-    for (const path of ["/", "/applications", "/activities", "/report"]) {
-      await page.goto(path);
-      await settled(page);
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - window.innerWidth,
-      );
-      expect
-        .soft(overflow, `no sideways scrolling on ${path}`)
-        .toBeLessThanOrEqual(1);
-      await page.screenshot({
-        path: test.info().outputPath(`phone-${path.slice(1) || "today"}.png`),
-      });
+    const app = demo.applications[0];
+    const paths: [string, string][] = [
+      ["today", "/"],
+      ["applications", "/applications"],
+      ...(app
+        ? ([["application", `/applications/${app.id}`]] as [string, string][])
+        : []),
+      ["activities", "/activities"],
+      ["profile", "/profile"],
+      ["report", "/report"],
+      ["settings", "/settings"],
+    ];
+
+    for (const theme of ["light", "dark"] as const) {
+      await page.evaluate((next) => {
+        localStorage.setItem("carnet-theme", next);
+      }, theme);
+      for (const [name, path] of paths) {
+        await page.goto(path);
+        await settled(page);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect
+          .soft(overflow, `no sideways scrolling on ${path} (${theme})`)
+          .toBeLessThanOrEqual(1);
+        if (name === "activities" && theme === "light") {
+          const addBtn = page.getByRole("button", {
+            name: "Nouvelle démarche",
+          });
+          await expect(addBtn).toBeVisible();
+          const firstRow = page.locator("main li > button").first();
+          const box = await firstRow.boundingBox();
+          expect(
+            box?.y ?? Number.POSITIVE_INFINITY,
+            "first activity visible above the fold on phone",
+          ).toBeLessThan(844);
+          await addBtn.click();
+          await expect(
+            page.getByRole("textbox", { name: "Démarche" }),
+          ).toBeVisible();
+          await page
+            .locator("main form")
+            .getByRole("button", { name: "Fermer" })
+            .click();
+          await expect(addBtn).toBeVisible();
+        }
+        if (
+          ["today", "applications", "activities", "application"].includes(name)
+        ) {
+          await page.screenshot({
+            path: test.info().outputPath(`phone-${theme}-${name}.png`),
+          });
+        }
+      }
     }
+
+    await page.evaluate(() => localStorage.setItem("carnet-theme", "light"));
     await page.goto(`/editor/${draft(demo, "cv").id}`);
     await expect(
       page.getByText("Pour le modifier, utilisez un écran plus large."),
@@ -238,6 +283,84 @@ test.describe("phone", () => {
       page.getByRole("button", { name: /Ajouter une section/ }),
     ).toHaveCount(0);
     await expect(page.getByRole("button", { name: "PDF" })).toBeVisible();
+  });
+});
+
+test.describe("desktop light and dark", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("theme sync, docked assistant at 1280px, and swatch keyboard nav", async ({
+    page,
+  }) => {
+    const demo = await startDemo(page);
+    const themeColor = () =>
+      page.locator('meta[name="theme-color"]').first().getAttribute("content");
+
+    // Light mode default + theme-color sync
+    await page.getByRole("radio", { name: "Clair" }).click();
+    await expect.poll(themeColor).toBe("#fbf9f5");
+
+    // Assistant docks side-by-side at 1280px (xl)
+    await page.getByRole("button", { name: "Assistant", exact: true }).click();
+    const panel = page.locator('aside[aria-label="Assistant"]');
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Fermer" })).toBeVisible();
+    await expect
+      .poll(() => panel.evaluate((el) => getComputedStyle(el).position))
+      .toBe("sticky");
+    await page.screenshot({
+      path: test.info().outputPath("desktop-light-today-docked.png"),
+    });
+    await panel.getByRole("button", { name: "Fermer" }).click();
+
+    // AccentPicker arrow-key radio navigation in Settings
+    await page.goto("/settings");
+    await settled(page);
+    const group = page.getByRole("radiogroup", {
+      name: "Couleur par défaut",
+    });
+    const checkedBefore = group.locator('[role="radio"][aria-checked="true"]');
+    const beforeName = await checkedBefore.getAttribute("aria-label");
+    await checkedBefore.focus();
+    await page.keyboard.press("ArrowRight");
+    const checkedAfter = group.locator('[role="radio"][aria-checked="true"]');
+    await expect(checkedAfter).toBeFocused();
+    expect(await checkedAfter.getAttribute("aria-label")).not.toBe(beforeName);
+
+    // Dark mode toggle + theme-color sync + visual captures
+    await page.getByRole("radio", { name: "Sombre" }).first().click();
+    await expect.poll(themeColor).toBe("#161311");
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+
+    for (const [name, path] of [
+      ["today", "/"],
+      ["applications", "/applications"],
+      ["activities", "/activities"],
+      ["editor", `/editor/${draft(demo, "cv").id}`],
+    ] as const) {
+      await page.goto(path);
+      await settled(page);
+      await page.screenshot({
+        path: test.info().outputPath(`desktop-dark-${name}.png`),
+      });
+    }
+
+    // Light mode captures for side-by-side comparison
+    await page.goto("/");
+    await settled(page);
+    await page.getByRole("radio", { name: "Clair" }).click();
+    await expect.poll(themeColor).toBe("#fbf9f5");
+    for (const [name, path] of [
+      ["applications", "/applications"],
+      ["activities", "/activities"],
+      ["editor", `/editor/${draft(demo, "cv").id}`],
+    ] as const) {
+      await page.goto(path);
+      await settled(page);
+      await page.screenshot({
+        path: test.info().outputPath(`desktop-light-${name}.png`),
+      });
+    }
   });
 });
 

@@ -91,7 +91,6 @@ export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
     <span ref={setAnchor} className="inline-flex shrink-0">
       <Button
         size="sm"
-        variant="ghost"
         popoverTarget={pop.id}
         aria-expanded={pop.open}
         onClick={() => setText(activity.outcome)}

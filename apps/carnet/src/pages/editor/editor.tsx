@@ -467,7 +467,17 @@ export function Editor({ initial }: { initial: Doc }) {
 
       <div className="relative flex min-h-0 flex-1">
         {leftOpen && !readOnly && !phone && (
-          <aside className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-lg:fixed max-lg:top-14 max-lg:bottom-0 max-lg:left-0 max-lg:z-30 max-lg:w-[min(22rem,100vw)] max-lg:shadow-xl">
+          <aside
+            aria-label={t("editor.content")}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Escape" &&
+                !e.currentTarget.querySelector(":popover-open")
+              )
+                setLeftOpen(false);
+            }}
+            className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 max-lg:w-[min(22rem,100vw)] max-lg:shadow-lg"
+          >
             {doc.kind === "cv" ? (
               <ContentDrawer
                 doc={doc}
@@ -554,6 +564,7 @@ export function Editor({ initial }: { initial: Doc }) {
 
         {assistantOpen && !readOnly && !phone && (
           <aside
+            aria-label={t("nav.assistant")}
             onKeyDown={(e) => {
               if (
                 e.key === "Escape" &&
@@ -561,7 +572,7 @@ export function Editor({ initial }: { initial: Doc }) {
               )
                 setAssistantOpen(false);
             }}
-            className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:fixed max-lg:top-14 max-lg:right-0 max-lg:bottom-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-xl"
+            className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-lg"
           >
             <Suspense
               fallback={

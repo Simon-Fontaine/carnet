@@ -184,7 +184,7 @@ function ItemCard({
         <span
           {...handle}
           title={t("profile.dragToReorder")}
-          className="cursor-grab touch-none rounded-xs p-1 text-ink-3 opacity-50 group-hover/row:opacity-100 focus-visible:opacity-100"
+          className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-50 group-hover/row:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 active:cursor-grabbing"
         >
           <Icon name="grip" size="sm" />
         </span>
@@ -678,7 +678,7 @@ export function SectionBlock({
     >
       <div className="mb-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={`h-${sid}`} className="truncate text-lg font-semibold">
+          <h2 id={`h-${sid}`} className="truncate text-md font-semibold">
             {title || t("profile.untitledSection")}
           </h2>
           <p className="text-sm text-ink-3">

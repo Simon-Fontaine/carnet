@@ -19,6 +19,7 @@ import { t } from "~/i18n";
 import { updateReportSettings } from "~/lib/actions";
 import { short } from "~/lib/dates";
 import { downloadBlob } from "~/lib/files";
+import { scrollBehavior } from "~/lib/media";
 import {
   buildReport,
   type Report,
@@ -178,7 +179,7 @@ export default function ReportPage() {
     if (hash === "header")
       document
         .getElementById("header")
-        ?.scrollIntoView({ block: "start", behavior: "smooth" });
+        ?.scrollIntoView({ block: "start", behavior: scrollBehavior() });
   }, [hash]);
 
   return (

@@ -210,7 +210,7 @@ function Card({ index }: { index: number }) {
         onKeyDown={(e) => {
           if (e.key === "Escape") end();
         }}
-        className="invisible fixed top-0 left-0 z-40 w-80 animate-pop rounded-lg border border-line bg-surface p-4 text-sm shadow-lg print:hidden"
+        className="invisible fixed top-0 left-0 z-40 w-80 max-w-[calc(100vw-1.5rem)] animate-pop rounded-lg border border-line bg-surface p-4 text-sm shadow-lg print:hidden"
       >
         <p id={`${id}-title`} className="font-semibold text-ink">
           {stop.title()}

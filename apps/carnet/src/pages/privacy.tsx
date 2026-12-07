@@ -32,7 +32,7 @@ function H3({ id, children }: { id?: string; children: ReactNode }) {
 }
 
 const Code = ({ children }: { children: ReactNode }) => (
-  <code className="rounded-xs bg-sunken px-1 py-0.5 font-mono text-[0.9em]">
+  <code className="rounded-xs bg-sunken px-1 py-0.5 font-mono text-[0.875em]">
     {children}
   </code>
 );

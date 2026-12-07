@@ -40,7 +40,7 @@ function renderInline(text: string): ReactNode {
       parts.push(
         <code
           key={key}
-          className="rounded-xs bg-sunken px-1 py-0.5 font-mono text-[0.84em] text-ink"
+          className="rounded-xs bg-sunken px-1 py-0.5 font-mono text-[0.875em] text-ink"
         >
           {raw.slice(1, -1)}
         </code>,

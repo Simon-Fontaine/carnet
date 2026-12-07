@@ -22,9 +22,9 @@ import type { CvDoc, Doc, Lang, LetterDoc, Profile } from "~/lib/types";
 const pill =
   "flex items-center gap-0.5 rounded-md border border-line bg-surface/95 p-0.5 font-sans text-xs leading-none font-medium tracking-normal normal-case not-italic text-ink-2 shadow-sm backdrop-blur-xs";
 const pillBtn =
-  "flex h-5 items-center gap-1 rounded-xs px-1.5 text-xs text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
+  "flex h-6 items-center gap-1 rounded-xs px-1.5 text-xs text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
 const pillIconBtn =
-  "flex size-5 items-center justify-center rounded-xs text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
+  "flex size-6 items-center justify-center rounded-xs text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
 
 /** Where each bar sits above its block, and the hover or focus that shows it. */
 const places = {
@@ -34,17 +34,17 @@ const places = {
       "group-focus-within/section:pointer-events-auto group-focus-within/section:opacity-100 group-hover/section:pointer-events-auto group-hover/section:opacity-100",
   },
   entry: {
-    at: "-top-[21pt] pb-[4pt]",
+    at: "-top-[24pt] pb-[4pt]",
     reveal:
       "group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
   },
   skill: {
-    at: "-top-[20pt] pb-[3pt]",
+    at: "-top-[23pt] pb-[3pt]",
     reveal:
       "group-focus-within/skill:pointer-events-auto group-focus-within/skill:opacity-100 group-hover/skill:pointer-events-auto group-hover/skill:opacity-100",
   },
   paragraph: {
-    at: "-top-[20pt] pb-[4pt]",
+    at: "-top-[24pt] pb-[4pt]",
     reveal:
       "group-focus-within/para:pointer-events-auto group-focus-within/para:opacity-100 group-hover/para:pointer-events-auto group-hover/para:opacity-100",
   },

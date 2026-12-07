@@ -38,10 +38,10 @@ function fieldClass(inline: boolean | undefined, invalid: boolean) {
       ? "bg-transparent pl-2 hover:bg-hover focus:bg-surface pointer-coarse:border-line/70 pointer-coarse:bg-sunken/40"
       : "bg-surface pl-2.5 shadow-sm hover:border-line-strong",
     invalid
-      ? "border-red focus:ring-red-soft"
+      ? "border-red focus:ring-red/25"
       : inline
-        ? "border-transparent focus:border-accent focus:ring-accent-soft"
-        : "border-line focus:border-accent focus:ring-accent-soft",
+        ? "border-transparent focus:border-accent focus:ring-accent/25"
+        : "border-line focus:border-accent focus:ring-accent/25",
   );
 }
 
@@ -237,50 +237,71 @@ export function DateField({
 
   return (
     <div
-      ref={wrapRef}
-      className={cn("group/field relative", inline && "-mx-2.25", className)}
+      className={cn(
+        "group/field",
+        inline && "pointer-fine:-mx-2.25",
+        className,
+      )}
     >
-      <input
-        id={id}
-        name={name}
-        required={required}
-        autoFocus={autoFocus}
-        value={text}
-        placeholder={effectivePlaceholder}
-        autoComplete="off"
-        spellCheck={false}
-        onChange={(e) => setText(e.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          commit();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
+      <div ref={wrapRef} className="relative">
+        <input
+          id={id}
+          name={name}
+          required={required}
+          autoFocus={autoFocus}
+          value={text}
+          placeholder={effectivePlaceholder}
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={invalid || undefined}
+          onChange={(e) => setText(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
             commit();
-            (e.target as HTMLInputElement).blur();
-          } else if (e.key === "ArrowDown" && !open) {
-            e.preventDefault();
-            syncView(value || nowIso);
-            picker.onOpenChange(true);
-          }
-        }}
-        className={fieldClass(inline, invalid)}
-      />
-      <button
-        type="button"
-        popoverTarget={picker.id}
-        aria-label={t("dateField.pickFromTheCalendar")}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title={t("dateField.calendar")}
-        onClick={() => {
-          if (!open) syncView(value || nowIso);
-        }}
-        className={triggerClass(inline, open)}
-      >
-        <Icon name="calendar" size="sm" />
-      </button>
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              commit();
+              (e.target as HTMLInputElement).blur();
+            } else if (e.key === "ArrowDown" && !open) {
+              e.preventDefault();
+              syncView(value || nowIso);
+              picker.onOpenChange(true);
+            }
+          }}
+          className={cn(fieldClass(inline, invalid), "tabular-nums")}
+        />
+        <button
+          type="button"
+          popoverTarget={picker.id}
+          aria-label={t("dateField.pickFromTheCalendar")}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          title={t("dateField.calendar")}
+          onClick={() => {
+            if (!open) syncView(value || nowIso);
+          }}
+          className={triggerClass(inline, open)}
+        >
+          <Icon name="calendar" size="sm" />
+        </button>
+
+        {showHint && (
+          <div
+            className={cn(
+              "absolute top-full left-0 z-20 mt-1 max-w-full rounded-md px-2 py-0.5 text-sm shadow-sm",
+              parsed.ok ? "bg-ink text-bg" : "bg-red text-accent-ink",
+            )}
+          >
+            {parsed.ok
+              ? parsed.value
+                ? describe(parsed.value)
+                : t("dateField.noDate")
+              : t("dateField.try1211YesterdayOr", { error: parsed.error })}
+          </div>
+        )}
+      </div>
 
       <Picker
         state={picker}
@@ -302,7 +323,7 @@ export function DateField({
               aria-label={t("dateField.month")}
               value={viewMonth}
               onChange={(e) => setViewMonth(Number(e.target.value))}
-              className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm font-semibold text-ink hover:bg-hover focus:border-accent focus:outline-none"
+              className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm font-semibold text-ink hover:bg-hover focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
             >
               {months().map((m, i) => (
                 <option key={m} value={i}>
@@ -314,7 +335,7 @@ export function DateField({
               aria-label={t("dateField.year")}
               value={viewYear}
               onChange={(e) => setViewYear(Number(e.target.value))}
-              className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-1 text-sm font-semibold text-ink tabular-nums hover:bg-hover focus:border-accent focus:outline-none"
+              className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-1 text-sm font-semibold text-ink tabular-nums hover:bg-hover focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
             >
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -392,19 +413,10 @@ export function DateField({
         </div>
       </Picker>
 
-      {(showHint || invalid) && (
-        <div
-          className={cn(
-            "absolute top-full left-0 z-20 mt-1 max-w-[calc(100vw-2rem)] rounded-md px-2 py-0.5 text-sm shadow-sm sm:whitespace-nowrap",
-            parsed.ok ? "bg-ink text-bg" : "bg-red text-accent-ink",
-          )}
-        >
-          {parsed.ok
-            ? parsed.value
-              ? describe(parsed.value)
-              : t("dateField.noDate")
-            : t("dateField.try1211YesterdayOr", { error: parsed.error })}
-        </div>
+      {invalid && !parsed.ok && (
+        <p role="alert" className="mt-1 text-xs text-red">
+          {t("dateField.try1211YesterdayOr", { error: parsed.error })}
+        </p>
       )}
     </div>
   );
@@ -476,9 +488,9 @@ export function MonthPicker({
           aria-expanded={open}
           onClick={syncYear}
           className={cn(
-            "flex h-8 w-full min-w-0 items-center justify-between gap-1.5 rounded-md border bg-surface px-2.5 text-left text-base shadow-sm transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent-soft focus:outline-none disabled:bg-sunken disabled:text-ink-3",
+            "flex h-8 w-full min-w-0 items-center justify-between gap-1.5 rounded-md border bg-surface px-2.5 text-left text-base shadow-sm transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none disabled:bg-sunken disabled:text-ink-3",
             open
-              ? "border-accent ring-2 ring-accent-soft"
+              ? "border-accent ring-2 ring-accent/25"
               : "border-line hover:border-line-strong",
             value && !present && !disabled && "pr-13",
           )}
@@ -541,7 +553,7 @@ export function MonthPicker({
             aria-label={t("dateField.year")}
             value={viewYear}
             onChange={(e) => setViewYear(Number(e.target.value))}
-            className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-2 text-sm font-semibold text-ink tabular-nums hover:bg-hover focus:border-accent focus:outline-none"
+            className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-2 text-sm font-semibold text-ink tabular-nums hover:bg-hover focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
           >
             {years.map((y) => (
               <option key={y} value={y}>
@@ -645,43 +657,48 @@ export function TimeField({
 
   return (
     <div
-      ref={wrapRef}
-      className={cn("group/field relative", inline && "-mx-2.25", className)}
+      className={cn(
+        "group/field",
+        inline && "pointer-fine:-mx-2.25",
+        className,
+      )}
     >
-      <input
-        id={id}
-        value={text}
-        placeholder={inline && !focused ? t("common.add") : "hh:mm"}
-        autoComplete="off"
-        aria-invalid={invalid || undefined}
-        onFocus={() => setFocused(true)}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => {
-          setFocused(false);
-          if (parsed !== null) {
-            setText(parsed);
-            if (parsed !== value) onChange(parsed);
-          }
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && !open) {
-            e.preventDefault();
-            picker.onOpenChange(true);
-          }
-        }}
-        className={cn(fieldClass(inline, invalid), "tabular-nums")}
-      />
-      <button
-        type="button"
-        aria-label={t("dateField.pickATime")}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title={t("dateField.time")}
-        popoverTarget={picker.id}
-        className={triggerClass(inline, open)}
-      >
-        <Icon name="clock" size="sm" />
-      </button>
+      <div ref={wrapRef} className="relative">
+        <input
+          id={id}
+          value={text}
+          placeholder={inline && !focused ? t("common.add") : "hh:mm"}
+          autoComplete="off"
+          aria-invalid={invalid || undefined}
+          onFocus={() => setFocused(true)}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => {
+            setFocused(false);
+            if (parsed !== null) {
+              setText(parsed);
+              if (parsed !== value) onChange(parsed);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" && !open) {
+              e.preventDefault();
+              picker.onOpenChange(true);
+            }
+          }}
+          className={cn(fieldClass(inline, invalid), "tabular-nums")}
+        />
+        <button
+          type="button"
+          aria-label={t("dateField.pickATime")}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          title={t("dateField.time")}
+          popoverTarget={picker.id}
+          className={triggerClass(inline, open)}
+        >
+          <Icon name="clock" size="sm" />
+        </button>
+      </div>
 
       <Picker
         state={picker}
@@ -732,9 +749,9 @@ export function TimeField({
       </Picker>
 
       {invalid && !focused && (
-        <div className="absolute top-full left-0 z-20 mt-1 rounded-md bg-red px-2 py-0.5 text-xs whitespace-nowrap text-accent-ink shadow-sm">
+        <p role="alert" className="mt-1 text-xs text-red">
           {t("dateField.format1430")}
-        </div>
+        </p>
       )}
     </div>
   );

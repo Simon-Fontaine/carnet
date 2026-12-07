@@ -344,7 +344,7 @@ export default function DocumentsPage() {
                     </Link>
                   ))}
                 </div>
-                <div className="shrink-0 text-sm text-ink-3 sm:w-32 sm:text-right">
+                <div className="shrink-0 text-sm text-ink-3 tabular-nums sm:w-32 sm:text-right">
                   {application.appliedOn
                     ? t("documents.sentOn", {
                         appliedOn: compact(application.appliedOn),

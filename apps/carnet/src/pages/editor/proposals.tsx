@@ -89,8 +89,8 @@ export function ReviewBar({
   onRejectAll: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-proposal/30 bg-proposal/8 px-4 py-2 text-ink">
-      <Icon name="sparkles" size="sm" className="text-proposal" />
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-blue/30 bg-blue-soft px-4 py-2 text-ink">
+      <Icon name="sparkles" size="sm" className="text-blue" />
       {tPlural("ai.proposedOnPage", count)}
       <Button size="sm" variant="primary" icon="check" onClick={onAcceptAll}>
         {t("editor.acceptAll")}
@@ -156,7 +156,7 @@ export function ProposalControls({
       {places.map((p) => (
         <div
           key={p.id}
-          className="absolute z-20 flex animate-pop flex-col gap-0.5 rounded-md border border-proposal/40 bg-surface p-0.5 shadow-md"
+          className="absolute z-20 flex animate-pop flex-col gap-0.5 rounded-md border border-blue/35 bg-surface p-0.5 shadow-md"
           style={{ top: p.top, left: Math.max(4, p.left) }}
         >
           <button

@@ -98,7 +98,13 @@ function DayBadge({ date, time }: { date: string; time: string }) {
         : compact(date);
   return (
     <div className="w-24 shrink-0">
-      <div className={days <= 1 ? "font-semibold text-accent" : "font-medium"}>
+      <div
+        className={
+          days <= 1
+            ? "font-semibold text-accent tabular-nums"
+            : "font-medium tabular-nums"
+        }
+      >
         {label}
       </div>
       <div className="text-sm text-ink-3 tabular-nums">
@@ -308,7 +314,7 @@ export default function TodayPage() {
             </h2>
             <ol className="mt-4 grid gap-3 sm:grid-cols-3">
               <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-accent uppercase">
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-accent uppercase">
                   {profileDone && (
                     <Icon name="check" size="xs" className="text-green" />
                   )}
@@ -324,7 +330,7 @@ export default function TodayPage() {
                 </ButtonLink>
               </li>
               <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-accent uppercase">
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-accent uppercase">
                   {cvDone && (
                     <Icon name="check" size="xs" className="text-green" />
                   )}
@@ -338,7 +344,7 @@ export default function TodayPage() {
                 </ButtonLink>
               </li>
               <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
-                <span className="text-xs font-semibold text-accent uppercase">
+                <span className="text-xs font-semibold tracking-wide text-accent uppercase">
                   3 · {t("nav.applications")}
                 </span>
                 <p className="flex-1 text-sm text-ink-2">

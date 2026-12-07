@@ -41,7 +41,7 @@ export default function OpenRouterCallback() {
       {error ? (
         <>
           <Icon name="warning" className="text-red" />
-          <h1 className="font-display text-xl font-semibold">
+          <h1 className="font-display text-xl font-semibold tracking-tight">
             {t("app.theConnectionDidntGoThrough")}
           </h1>
           <p className="text-ink-2">{error}</p>

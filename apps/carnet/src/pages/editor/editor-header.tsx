@@ -141,7 +141,7 @@ export function EditorHeader({
           onKeyDown={(e) =>
             e.key === "Enter" && (e.target as HTMLInputElement).blur()
           }
-          className="h-8 min-w-0 max-w-lg flex-1 rounded-md bg-transparent px-2 font-semibold hover:bg-hover focus:bg-surface focus:ring-2 focus:ring-accent-soft focus:outline-none disabled:hover:bg-transparent"
+          className="h-8 min-w-0 max-w-lg flex-1 rounded-md border border-transparent bg-transparent px-2 font-semibold hover:bg-hover focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/25 focus:outline-none disabled:hover:bg-transparent"
         />
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">

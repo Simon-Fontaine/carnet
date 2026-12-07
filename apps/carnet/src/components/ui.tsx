@@ -17,7 +17,7 @@ import { channelLabel, channels } from "~/lib/vocab";
 import { Link } from "~/router";
 import { Icon, type IconName } from "./icons";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "dangerSolid";
 type Size = "sm" | "md";
 
 const variants: Record<Variant, string> = {
@@ -27,6 +27,8 @@ const variants: Record<Variant, string> = {
     "bg-surface text-ink border border-line hover:bg-hover hover:border-line-strong shadow-sm disabled:opacity-50",
   ghost: "text-ink-2 hover:text-ink hover:bg-hover disabled:opacity-40",
   danger: "text-red hover:bg-red-soft disabled:opacity-40",
+  dangerSolid:
+    "bg-red text-accent-ink hover:bg-red/90 shadow-sm disabled:opacity-50",
 };
 
 const sizes: Record<Size, string> = {
@@ -185,7 +187,7 @@ export function Spinner({ size = 15 }: { size?: number }) {
 }
 
 const control =
-  "min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink shadow-sm transition-colors duration-150 hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft disabled:bg-sunken disabled:text-ink-2";
+  "min-w-0 rounded-md border border-line bg-surface px-2.5 text-base text-ink shadow-sm transition-colors duration-150 hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:bg-sunken disabled:text-ink-2";
 
 export function Input({
   className,
@@ -211,16 +213,18 @@ export function Textarea({
 }
 
 export function Select({
+  size = "md",
   className,
   children,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement>) {
+}: Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> & { size?: Size }) {
   return (
     <span className={cn("relative block", className)}>
       <select
         className={cn(
           control,
-          "h-8 w-full cursor-pointer appearance-none pr-8",
+          size === "sm" ? "h-7 text-sm" : "h-8",
+          "w-full cursor-pointer appearance-none pr-8",
         )}
         {...props}
       >
@@ -327,10 +331,10 @@ export function Checkbox({
       <span className="flex h-[1lh] shrink-0 items-center">
         <span
           className={cn(
-            "relative flex size-4 items-center justify-center rounded-xs border transition-colors duration-150 has-[:focus-visible]:border-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-soft",
+            "relative flex size-4 items-center justify-center rounded-xs border transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
             checked
               ? "border-accent bg-accent text-accent-ink"
-              : "border-line-strong bg-surface",
+              : "border-ink-3/60 bg-surface hover:border-ink-2",
           )}
         >
           <input
@@ -539,7 +543,7 @@ export function FilterChip({
       aria-pressed={pressed}
       onClick={onClick}
       className={cn(
-        "flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-sm transition-colors",
+        "flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-sm transition-colors",
         pressed
           ? "border-accent bg-accent-soft font-medium text-ink"
           : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink",
@@ -553,7 +557,14 @@ export function FilterChip({
       )}
       {children}
       {count !== undefined && (
-        <span className="text-xs text-ink-3 tabular-nums">{count}</span>
+        <span
+          className={cn(
+            "text-xs tabular-nums",
+            pressed ? "text-ink-2" : "text-ink-3",
+          )}
+        >
+          {count}
+        </span>
       )}
     </button>
   );
@@ -615,6 +626,7 @@ export function Card({
   className?: string;
   bodyClassName?: string;
 }) {
+  const hasHeader = Boolean(title || actions);
   return (
     <section
       id={id}
@@ -623,7 +635,7 @@ export function Card({
         className,
       )}
     >
-      {(title || actions) && (
+      {hasHeader && (
         <header className="flex items-start justify-between gap-4 px-5 pt-4">
           <div className="min-w-0">
             {title && <h2 className="text-md font-semibold">{title}</h2>}
@@ -638,7 +650,11 @@ export function Card({
           )}
         </header>
       )}
-      <div className={cn("px-5 pt-3 pb-5", bodyClassName)}>{children}</div>
+      <div
+        className={cn("px-5", hasHeader ? "pt-3 pb-5" : "py-5", bodyClassName)}
+      >
+        {children}
+      </div>
     </section>
   );
 }

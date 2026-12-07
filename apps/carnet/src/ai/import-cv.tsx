@@ -502,7 +502,7 @@ export function ImportCv({
                   spellCheck={false}
                   aria-label={t("ai.theAisAnswer")}
                   placeholder='{ "format": "carnet-profile", … }'
-                  className="w-full resize-y rounded-md border border-line bg-surface px-2.5 py-2 font-mono text-sm shadow-sm focus:border-accent focus:ring-2 focus:ring-accent-soft focus:outline-none"
+                  className="w-full resize-y rounded-md border border-line bg-surface px-2.5 py-2 font-mono text-sm shadow-sm focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
                 />
               </li>
               {!active && (

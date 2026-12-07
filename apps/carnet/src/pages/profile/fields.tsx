@@ -42,7 +42,7 @@ export const WritingContext = createContext<Writing>({
 });
 
 const box =
-  "w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft disabled:bg-sunken disabled:text-ink-3";
+  "w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:bg-sunken disabled:text-ink-3";
 const lineBox = cn(box, "h-8");
 const areaBox = cn(
   box,
@@ -143,12 +143,21 @@ export function FieldLabel({
   );
 }
 
-function LangTag({ lang, missing }: { lang: Lang; missing: boolean }) {
+function LangTag({
+  lang,
+  missing,
+  multiline,
+}: {
+  lang: Lang;
+  missing: boolean;
+  multiline?: boolean;
+}) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute top-2 right-2 text-2xs font-semibold",
+        "pointer-events-none absolute right-2 text-2xs font-semibold",
+        multiline ? "top-2" : "top-1/2 -translate-y-1/2",
         missing ? "text-amber" : "text-ink-3",
       )}
     >
@@ -270,7 +279,9 @@ export function TextField({
               ) : (
                 <input {...props} className={cn(lineBox, className)} />
               )}
-              {multi && <LangTag lang={lang} missing={missing} />}
+              {multi && (
+                <LangTag lang={lang} missing={missing} multiline={multiline} />
+              )}
             </div>
           );
         })}
@@ -647,7 +658,7 @@ export function ItemsField({
                   error && "border-red",
                 )}
               />
-              {multi && <LangTag lang={lang} missing={missing} />}
+              {multi && <LangTag lang={lang} missing={missing} multiline />}
             </div>
           );
         })}
@@ -685,7 +696,7 @@ export function BulletsField({
               <span
                 {...handle}
                 title={t("profile.dragToReorder")}
-                className="mt-2 cursor-grab touch-none rounded-xs text-ink-3 opacity-50 group-hover/row:opacity-100 focus-visible:opacity-100"
+                className="mt-1 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-50 group-hover/row:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 active:cursor-grabbing"
               >
                 <Icon name="grip" size="sm" />
               </span>

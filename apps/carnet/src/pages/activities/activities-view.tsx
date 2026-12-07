@@ -29,6 +29,7 @@ import {
 } from "~/lib/actions";
 import { compact, monthTitle, startOf, today } from "~/lib/dates";
 import { needsOutcome } from "~/lib/insights";
+import { scrollBehavior } from "~/lib/media";
 import {
   type Activity,
   type ActivityKind,
@@ -41,11 +42,14 @@ import { useHash } from "~/router";
 
 function NewActivity({
   organisations,
+  empty,
   onCreated,
 }: {
   organisations: string[];
+  empty: boolean;
   onCreated: (id: string) => void;
 }) {
+  const [expanded, setExpanded] = useState(empty);
   const [kind, setKind] = useState<ActivityKind>("appointment");
   const [date, setDate] = useState(today());
   const [organisation, setOrganisation] = useState("");
@@ -55,60 +59,94 @@ function NewActivity({
       const id = createActivity({ kind, date, organisation, title });
       setTitle("");
       setOrganisation("");
+      setExpanded(false);
       toast(t("activities.activityAdded"));
       onCreated(id);
     });
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (title.trim()) submit();
-      }}
-      className="mb-8 rounded-lg border border-line bg-surface p-4 shadow-sm"
-    >
-      <Choices
-        label={t("activities.typeOfActivity")}
-        value={kind}
-        onChange={setKind}
-        className="mb-3"
-        options={activityKinds.map((k) => ({
-          value: k,
-          label: activityInfo[k].label,
-          tone: activityInfo[k].tone,
-        }))}
-      />
-      <div className="flex flex-wrap items-start gap-2">
-        <DateField value={date} onChange={setDate} className="w-full sm:w-36" />
-        <Input
-          value={organisation}
-          list="known-organisations"
-          placeholder={t("activities.organisationAgencySchool")}
-          aria-label={t("report.doc.col.organisation")}
-          onChange={(e) => setOrganisation(e.target.value)}
-          className="w-full sm:w-56"
-        />
-        <datalist id="known-organisations">
-          {organisations.map((o) => (
-            <option key={o} value={o} />
-          ))}
-        </datalist>
-        <Input
-          value={title}
-          placeholder={t("activities.whatIDidInA")}
-          aria-label={t("report.doc.col.activity")}
-          onChange={(e) => setTitle(e.target.value)}
-          className="w-full flex-1 sm:min-w-56"
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          icon="plus"
-          disabled={!title.trim()}
-        >
-          {t("common.add")}
-        </Button>
-      </div>
-    </form>
+    <>
+      {!expanded && (
+        <div className="mb-5 md:hidden">
+          <Button
+            variant="primary"
+            icon="plus"
+            aria-expanded={false}
+            onClick={() => setExpanded(true)}
+            className="w-full justify-center"
+          >
+            {t("activities.newActivity")}
+          </Button>
+        </div>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (title.trim()) submit();
+        }}
+        className={cn(
+          "mb-8 rounded-lg border border-line bg-surface p-4 shadow-sm",
+          !expanded && "hidden md:block",
+        )}
+      >
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <Choices
+            label={t("activities.typeOfActivity")}
+            value={kind}
+            onChange={setKind}
+            options={activityKinds.map((k) => ({
+              value: k,
+              label: activityInfo[k].label,
+              tone: activityInfo[k].tone,
+            }))}
+          />
+          {!empty && (
+            <button
+              type="button"
+              aria-label={t("common.close")}
+              onClick={() => setExpanded(false)}
+              className="flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-3 transition-colors hover:bg-hover hover:text-ink md:hidden"
+            >
+              <Icon name="x" size="sm" />
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-start gap-2">
+          <DateField
+            value={date}
+            onChange={setDate}
+            className="w-full sm:w-36"
+          />
+          <Input
+            value={organisation}
+            list="known-organisations"
+            placeholder={t("activities.organisationAgencySchool")}
+            aria-label={t("report.doc.col.organisation")}
+            onChange={(e) => setOrganisation(e.target.value)}
+            className="w-full sm:w-56"
+          />
+          <datalist id="known-organisations">
+            {organisations.map((o) => (
+              <option key={o} value={o} />
+            ))}
+          </datalist>
+          <Input
+            value={title}
+            placeholder={t("activities.whatIDidInA")}
+            aria-label={t("report.doc.col.activity")}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full flex-1 sm:min-w-56"
+          />
+          <Button
+            type="submit"
+            variant="primary"
+            icon="plus"
+            disabled={!title.trim()}
+          >
+            {t("common.add")}
+          </Button>
+        </div>
+      </form>
+    </>
   );
 }
 
@@ -134,7 +172,7 @@ function ActivityRow({
   return (
     <li
       id={activity.id}
-      className={cn("scroll-mt-24 transition-colors", open && "bg-bg")}
+      className={cn("scroll-mt-24 transition-colors", open && "bg-sunken/50")}
     >
       <button
         type="button"
@@ -177,7 +215,7 @@ function ActivityRow({
         </div>
         {files.length > 0 && (
           <span
-            className="flex items-center gap-0.5 text-sm text-ink-3"
+            className="flex items-center gap-0.5 text-sm text-ink-3 tabular-nums"
             title={t("activities.files")}
           >
             <Icon name="link" size="sm" />
@@ -369,20 +407,22 @@ export function ActivitiesView({
     <>
       <NewActivity
         organisations={organisations}
+        empty={activities.length === 0}
         onCreated={(id) => {
           setFilter("all");
           setOpen(id);
           setTimeout(
             () =>
-              document
-                .getElementById(id)
-                ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+              document.getElementById(id)?.scrollIntoView({
+                block: "center",
+                behavior: scrollBehavior(),
+              }),
             60,
           );
         }}
       />
       {activities.length > 0 && (
-        <div className="mb-5 flex flex-wrap gap-1.5">
+        <div className="mb-5 flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           <FilterChip
             pressed={filter === "all"}
             onClick={() => setFilter("all")}

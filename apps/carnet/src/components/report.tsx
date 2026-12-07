@@ -58,8 +58,10 @@ export function ReportDocument({ report }: { report: Report }) {
                 key={row.n}
                 className="break-inside-avoid border-b-[0.5pt] border-doc-rule align-top"
               >
-                <td className="py-1.5 pr-2">{row.n}</td>
-                <td className="py-1.5 pr-2 whitespace-nowrap">{row.date}</td>
+                <td className="py-1.5 pr-2 tabular-nums">{row.n}</td>
+                <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">
+                  {row.date}
+                </td>
                 <td className="py-1.5 pr-2">
                   <div className="font-semibold">{row.company}</div>
                   {row.location && <div>{row.location}</div>}
@@ -87,7 +89,9 @@ export function ReportDocument({ report }: { report: Report }) {
                   ) : (
                     row.events.map((e) => (
                       <div key={`${e.date}-${e.text}`}>
-                        <span className="whitespace-nowrap">{e.date}</span>
+                        <span className="whitespace-nowrap tabular-nums">
+                          {e.date}
+                        </span>
                         {text.colon}
                         {e.text}
                       </div>
@@ -124,7 +128,9 @@ export function ReportDocument({ report }: { report: Report }) {
                 key={`${a.date}-${a.title}`}
                 className="break-inside-avoid border-b-[0.5pt] border-doc-rule align-top"
               >
-                <td className="py-1.5 pr-2 whitespace-nowrap">{a.date}</td>
+                <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">
+                  {a.date}
+                </td>
                 <td className="py-1.5 pr-2">{a.organisation}</td>
                 <td className="py-1.5 pr-2">
                   <div>{a.title}</div>

@@ -21,7 +21,11 @@ const dark = () =>
   current === "dark" || (current === "system" && Boolean(system?.matches));
 
 function paint() {
-  document.documentElement.classList.toggle("dark", dark());
+  const isDark = dark();
+  document.documentElement.classList.toggle("dark", isDark);
+  const colour = isDark ? "#161311" : "#fbf9f5";
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]'))
+    meta.setAttribute("content", colour);
 }
 
 function changed() {

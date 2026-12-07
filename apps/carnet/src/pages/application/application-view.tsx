@@ -361,10 +361,10 @@ function DocumentsCard({
           {docs.map((doc) => (
             <li
               key={doc.id}
-              className="group relative flex items-center gap-4 rounded-lg border border-line p-2 pr-3 transition-colors hover:border-line-strong hover:bg-bg"
+              className="group relative flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line p-2 pr-3 transition-colors hover:border-line-strong hover:bg-bg"
             >
               <span className="hidden sm:block">{doc.thumb}</span>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-48">
                 <Link
                   href={`/editor/${doc.id}`}
                   className="block truncate font-medium after:absolute after:inset-0 after:content-['']"
@@ -387,17 +387,17 @@ function DocumentsCard({
               </div>
               <div className="relative z-10 flex items-center gap-1.5">
                 {doc.pdf ? (
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon="external"
                     title={doc.pdf.name}
                     onClick={() =>
                       doc.pdf && void openFile(doc.pdf).catch(toastError)
                     }
-                    className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
                   >
-                    <Icon name="external" size="sm" />
                     {t("application.sentPdf")}
-                  </button>
+                  </Button>
                 ) : doc.waitingPdf ? (
                   <AttachSentPdfButton fileId={doc.waitingPdf.id} />
                 ) : null}

@@ -144,7 +144,7 @@ export function EntryDetailsPopover({
           <div className="scrollbar-thin flex flex-col gap-4 overflow-y-auto p-4">
             {lines.length > 0 && (
               <div>
-                <div className="mb-1.5 text-xs font-medium text-ink-3 uppercase">
+                <div className="mb-1.5 text-xs font-medium tracking-wide text-ink-3 uppercase">
                   {t("editor.shownOnThisCv")}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -191,7 +191,7 @@ export function EntryDetailsPopover({
 
             {hiddenBullets.length > 0 && (
               <div>
-                <div className="mb-1.5 text-xs font-medium text-ink-3 uppercase">
+                <div className="mb-1.5 text-xs font-medium tracking-wide text-ink-3 uppercase">
                   {t("editor.hiddenProfileBullets")}
                 </div>
                 <div className="flex flex-col gap-1">
@@ -227,7 +227,7 @@ export function EntryDetailsPopover({
 
             <div className="flex flex-col gap-3 border-t border-line pt-3">
               <div>
-                <div className="text-xs font-medium text-ink-3 uppercase">
+                <div className="text-xs font-medium tracking-wide text-ink-3 uppercase">
                   {t("editor.editInProfile")}
                 </div>
                 <p className="mt-0.5 text-xs text-ink-3">

@@ -16,9 +16,9 @@ import { OptionalMark } from "./ui";
 
 /** Same size and text position, shown or edited: border and padding included. */
 const box =
-  "-mx-2.25 block w-[calc(100%+1.125rem)] rounded-md border px-2 text-left";
+  "pointer-fine:-mx-2.25 pointer-fine:w-[calc(100%+1.125rem)] block w-full rounded-md border px-2 text-left";
 const editingBox =
-  "border-accent bg-surface ring-2 ring-accent-soft focus:outline-none";
+  "border-accent bg-surface ring-2 ring-accent/25 focus:outline-none";
 
 export function InlineField({
   label,
@@ -162,12 +162,12 @@ export function InlineSelect<T extends string>({
     <div>
       <div className="mb-0.5 text-sm text-ink-3">{label}</div>
       {/* Looks like the other values until hovered, in the same box. */}
-      <span className="group/select relative -mx-2.25 block">
+      <span className="group/select relative block pointer-fine:-mx-2.25">
         <select
           aria-label={label}
           value={value}
           onChange={(e) => attempt(() => onSave(e.target.value as T))}
-          className="h-8 w-full cursor-pointer appearance-none rounded-md border border-transparent bg-transparent pr-7 pl-2 text-ink transition-colors hover:bg-hover focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent-soft focus:outline-none pointer-coarse:border-line/70 pointer-coarse:bg-sunken/40"
+          className="h-8 w-full cursor-pointer appearance-none rounded-md border border-transparent bg-transparent pr-7 pl-2 text-ink transition-colors hover:bg-hover focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/25 focus:outline-none pointer-coarse:border-line/70 pointer-coarse:bg-sunken/40"
         >
           {options.map((o) => (
             <option key={o.value} value={o.value}>

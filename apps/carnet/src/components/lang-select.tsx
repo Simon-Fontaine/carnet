@@ -74,7 +74,7 @@ export function LangPicker({
           aria-label={label}
           title={`${label}: ${displayLang(value, ui)}`}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-md border border-line bg-surface font-medium text-ink shadow-xs transition-colors hover:border-line-strong disabled:pointer-events-none disabled:opacity-60",
+            "inline-flex items-center gap-1.5 rounded-md border border-line bg-surface font-medium text-ink shadow-sm transition-colors hover:border-line-strong disabled:pointer-events-none disabled:opacity-60",
             compact ? "h-7 px-2 text-xs" : "h-8 px-2.5 text-sm",
             className,
           )}

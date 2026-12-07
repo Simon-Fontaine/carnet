@@ -32,6 +32,7 @@ import {
 } from "react";
 import { t } from "~/i18n";
 import { Icon, type IconName } from "./icons";
+import { Button } from "./ui";
 
 interface ToastItem {
   id: number;
@@ -159,7 +160,12 @@ export function Toaster() {
             {item.action && (
               <button
                 type="button"
-                className="rounded-xs px-2.5 py-1 font-semibold text-accent-line transition-colors"
+                className={cn(
+                  "rounded-xs px-2.5 py-1 font-semibold transition-colors focus-visible:outline-current",
+                  item.tone === "error"
+                    ? "text-accent-ink underline underline-offset-2"
+                    : "text-accent-line",
+                )}
                 onClick={() => {
                   item.action?.run();
                   dismiss(item.id);
@@ -171,7 +177,7 @@ export function Toaster() {
             <button
               type="button"
               aria-label={t("common.close")}
-              className="rounded-xs p-1 opacity-60 transition-opacity hover:opacity-100"
+              className="flex size-6 shrink-0 items-center justify-center rounded-xs opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-current"
               onClick={() => dismiss(item.id)}
             >
               <Icon name="x" size="sm" />
@@ -209,28 +215,18 @@ export function ConfirmDialog({
       width="sm"
       footer={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-8 items-center justify-center rounded-md px-3 text-base font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
-          >
+          <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={danger ? "dangerSolid" : "primary"}
             onClick={() => {
               onConfirm();
               onClose();
             }}
-            className={cn(
-              "inline-flex h-8 items-center justify-center rounded-md px-3.5 text-base font-medium text-accent-ink shadow-sm transition-colors",
-              danger
-                ? "bg-red hover:bg-red/90"
-                : "bg-accent hover:bg-accent-hover",
-            )}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </>
       }
     >
@@ -565,7 +561,7 @@ export function MenuItem({
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        "flex w-full items-start gap-2.5 rounded-md px-2.5 py-1.5 text-left text-base transition-colors disabled:opacity-40 pointer-coarse:py-2",
+        "flex w-full items-start gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-base transition-colors disabled:opacity-40 pointer-coarse:py-2",
         danger ? "text-red hover:bg-red-soft" : "hover:bg-hover",
       )}
     >

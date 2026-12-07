@@ -26,6 +26,7 @@ import { Icon } from "~/components/icons";
 import { type HandleProps, SortableList } from "~/components/sortable";
 import { Checkbox } from "~/components/ui";
 import { t } from "~/i18n";
+import { scrollBehavior } from "~/lib/media";
 import { newId } from "~/lib/store";
 import type { CvDoc, Lang } from "~/lib/types";
 
@@ -190,7 +191,7 @@ function Handle({
       {...handle}
       title={t("editor.dragToMove")}
       className={cn(
-        "absolute right-full mr-0.5 flex h-[1lh] w-3.5 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-ink focus-visible:opacity-100 active:cursor-grabbing pointer-coarse:opacity-60",
+        "absolute right-full flex h-[1lh] min-h-6 w-6 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-ink focus-visible:opacity-100 active:cursor-grabbing pointer-coarse:opacity-60",
         className,
       )}
     >
@@ -200,12 +201,12 @@ function Handle({
 }
 
 const chevron =
-  "flex h-[1lh] w-6 shrink-0 items-center justify-center rounded-xs text-ink-3 hover:text-ink";
+  "flex h-[1lh] min-h-6 w-6 shrink-0 items-center justify-center rounded-xs text-ink-3 hover:text-ink";
 
 function scrollToBlock(block: string) {
   document
     .querySelector(`.paper [data-block="${CSS.escape(block)}"]`)
-    ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    ?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
 }
 
 export function CvOutline({
@@ -241,11 +242,11 @@ export function CvOutline({
     if (!selected?.includes(":") || selected.startsWith("section:")) return;
     setOpen((s) => (s.has(selected) ? s : new Set(s).add(selected)));
     const row = document.querySelector(`[data-row="${CSS.escape(selected)}"]`);
-    row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    row?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   }, [selected]);
 
   return (
-    <div className="flex flex-col gap-1 py-3 pr-3 pl-4">
+    <div className="flex flex-col gap-1 py-3 pr-3 pl-6">
       <SortableList
         items={sections}
         getId={(s) => s.id}

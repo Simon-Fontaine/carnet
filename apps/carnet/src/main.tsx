@@ -1,4 +1,5 @@
 import "@fontsource-variable/figtree/wght.css";
+import "@fontsource-variable/figtree/wght-italic.css";
 import "@fontsource-variable/bricolage-grotesque/wght.css";
 // The documents' typeface (CVs, letters, report): the weights they use.
 import "@fontsource/source-sans-3/latin-400.css";
@@ -23,7 +24,7 @@ const root = createRoot(document.getElementById("root") as HTMLElement);
 function Unavailable() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-3 px-6">
-      <h1 className="font-display text-2xl font-semibold">
+      <h1 className="font-display text-2xl font-semibold tracking-tight">
         {t("main.storageTitle")}
       </h1>
       <p className="text-ink-2">{t("main.storageBody")}</p>

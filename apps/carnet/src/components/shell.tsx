@@ -198,30 +198,37 @@ function AssistantPanel() {
     };
   }, []);
   return (
-    <aside
-      ref={panel}
-      tabIndex={-1}
-      aria-label={t("nav.assistant")}
-      onKeyDown={(e) => {
-        // Escape closes a menu inside first.
-        if (
-          e.key === "Escape" &&
-          !e.currentTarget.querySelector(":popover-open")
-        )
-          closeAssistant();
-      }}
-      className="fixed inset-0 z-50 flex shrink-0 flex-col bg-surface outline-none md:left-auto md:w-96 md:border-l md:border-line md:shadow-xl 2xl:sticky 2xl:z-auto 2xl:h-dvh 2xl:shadow-none print:hidden"
-    >
-      <Suspense
-        fallback={
-          <div className="flex flex-1 items-center justify-center text-ink-3">
-            <Spinner />
-          </div>
-        }
+    <>
+      <div
+        aria-hidden="true"
+        onMouseDown={closeAssistant}
+        className="fixed inset-0 z-40 hidden bg-ink/20 backdrop-blur-[1px] md:block xl:hidden print:hidden"
+      />
+      <aside
+        ref={panel}
+        tabIndex={-1}
+        aria-label={t("nav.assistant")}
+        onKeyDown={(e) => {
+          // Escape closes a menu inside first.
+          if (
+            e.key === "Escape" &&
+            !e.currentTarget.querySelector(":popover-open")
+          )
+            closeAssistant();
+        }}
+        className="fixed inset-0 z-50 flex shrink-0 flex-col bg-surface outline-none md:left-auto md:w-96 md:border-l md:border-line md:shadow-lg xl:sticky xl:z-auto xl:h-dvh xl:shadow-none print:hidden"
       >
-        <Assistant onClose={closeAssistant} />
-      </Suspense>
-    </aside>
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center text-ink-3">
+              <Spinner />
+            </div>
+          }
+        >
+          <Assistant onClose={closeAssistant} />
+        </Suspense>
+      </aside>
+    </>
   );
 }
 
@@ -319,7 +326,7 @@ function DisplayItems({ close }: { close: () => void }) {
       <Link
         href="/privacy"
         onClick={close}
-        className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base hover:bg-hover"
+        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base hover:bg-hover"
       >
         <Icon name="lock" size="sm" className="text-ink-3" />
         {t("nav.privacy")}
@@ -329,7 +336,7 @@ function DisplayItems({ close }: { close: () => void }) {
         target="_blank"
         rel="noreferrer"
         onClick={close}
-        className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base hover:bg-hover"
+        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base hover:bg-hover"
       >
         <Icon name="external" size="sm" className="text-ink-3" />
         {t("shell.sourceCodeAgpl30")}
@@ -457,7 +464,7 @@ function MoreMenu({ items, close }: { items: NavItem[]; close: () => void }) {
             aria-current={active ? "page" : undefined}
             onClick={close}
             className={cn(
-              "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base transition-colors",
+              "flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base transition-colors",
               active
                 ? "bg-accent-soft font-medium text-accent"
                 : "hover:bg-hover",

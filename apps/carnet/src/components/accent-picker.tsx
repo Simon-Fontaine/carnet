@@ -9,7 +9,7 @@
  */
 import { cn } from "@carnet/core/cn";
 import { DEFAULT_ACCENT } from "@carnet/core/cv";
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { type StringKey, t } from "~/i18n";
 import { Icon } from "./icons";
 
@@ -98,17 +98,41 @@ export function AccentPicker({
     return () => el.removeEventListener("change", done);
   }, []);
 
+  const swatchKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const n = favourites.length;
+    if (n <= 1) return;
+    let to = -1;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown")
+      to = (index + 1) % n;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
+      to = (index - 1 + n) % n;
+    else if (event.key === "Home") to = 0;
+    else if (event.key === "End") to = n - 1;
+    if (to < 0) return;
+    event.preventDefault();
+    const target = favourites[to];
+    if (!target) return;
+    onPick(target, true);
+    const radios = event.currentTarget
+      .closest('[role="radiogroup"]')
+      ?.querySelectorAll<HTMLElement>('[role="radio"]');
+    radios?.[to]?.focus();
+  };
+
   return (
     <div className="flex flex-col gap-2">
       <div
         role="radiogroup"
         aria-label={label}
         className={cn(
-          "flex flex-wrap items-center",
-          compact ? "gap-2.5 p-1" : "gap-3.5 p-1",
+          "flex flex-wrap items-center p-1",
+          compact ? "gap-2.5" : "gap-3.5",
         )}
       >
-        {favourites.map((hex) => (
+        {favourites.map((hex, index) => (
           <span key={hex} className="group/swatch relative">
             {/* biome-ignore lint/a11y/useSemanticElements: round colour swatches */}
             <button
@@ -117,8 +141,10 @@ export function AccentPicker({
               aria-checked={hex === chosen}
               aria-label={colourName(hex)}
               title={colourName(hex)}
+              tabIndex={hex === chosen || (custom && index === 0) ? 0 : -1}
               disabled={disabled}
               onClick={() => onPick(hex, true)}
+              onKeyDown={(event) => swatchKeyDown(event, index)}
               className={cn(
                 swatchClass(compact, hex === chosen),
                 "focus-visible:outline-offset-4 disabled:opacity-50",
@@ -152,7 +178,7 @@ export function AccentPicker({
           style={{ background: custom ? chosen : rainbow }}
         >
           {!custom && (
-            <span className="absolute inset-[3px] flex items-center justify-center rounded-full bg-surface text-ink-2">
+            <span className="absolute inset-0.75 flex items-center justify-center rounded-full bg-surface text-ink-2">
               <Icon name="plus" size="xs" />
             </span>
           )}

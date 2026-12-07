@@ -8,6 +8,7 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
+import { scrollBehavior } from "./lib/media";
 
 const listeners = new Set<() => void>();
 const emit = () => {
@@ -26,7 +27,7 @@ export function navigate(
   const hashIndex = to.indexOf("#");
   const hashId = hashIndex >= 0 ? to.slice(hashIndex + 1) : "";
   if (to === current) {
-    if (hashId) scrollToId(hashId, "smooth");
+    if (hashId) scrollToId(hashId, scrollBehavior());
     return;
   }
   const samePath =
@@ -37,7 +38,7 @@ export function navigate(
   emit();
   if (hashId) {
     if (!samePath) window.scrollTo(0, 0);
-    scrollToId(hashId, samePath ? "smooth" : "instant");
+    scrollToId(hashId, samePath ? scrollBehavior() : "instant");
   } else if (options.scroll !== false) {
     window.scrollTo(0, 0);
   }

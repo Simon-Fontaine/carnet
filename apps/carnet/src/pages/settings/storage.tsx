@@ -383,8 +383,7 @@ export function EraseCard() {
               {t("common.cancel")}
             </Button>
             <Button
-              variant="primary"
-              className="bg-red hover:bg-red"
+              variant="dangerSolid"
               disabled={!sure}
               busy={pending}
               onClick={() =>

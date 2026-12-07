@@ -61,7 +61,7 @@ export function Consent() {
                 type="button"
                 aria-label={t("common.close")}
                 onClick={close}
-                className="-mt-1 -mr-1 rounded-md p-1 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+                className="-mt-1 -mr-1 flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-3 transition-colors hover:bg-hover hover:text-ink"
               >
                 <Icon name="x" size="sm" />
               </button>

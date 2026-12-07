@@ -512,7 +512,7 @@ function LiveStatusPill({
       )}
     >
       <Spinner size={12} />
-      <span>{label}</span>
+      <span className="tabular-nums">{label}</span>
     </div>
   );
 }
@@ -901,7 +901,7 @@ export function Composer({
           "rounded-lg border transition-colors duration-150",
           disabled
             ? "border-line bg-sunken/70"
-            : "border-line bg-surface shadow-sm hover:border-line-strong focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft",
+            : "border-line bg-surface shadow-sm hover:border-line-strong focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25",
         )}
       >
         <textarea

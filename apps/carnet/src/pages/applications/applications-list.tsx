@@ -137,13 +137,13 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("applications.search")}
-            className="h-9 w-full rounded-md border border-line bg-surface pr-2.5 pl-8 shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent-soft focus:outline-none sm:h-8"
+            className="h-8 w-full rounded-md border border-line bg-surface pr-2.5 pl-8 text-base shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
           />
         </label>
       </div>
 
       {availableStatuses.length > 1 && (
-        <div className="mb-4 flex flex-wrap gap-1.5">
+        <div className="mb-4 flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {availableStatuses.map((status) => {
             const selected = activeStatus === status;
             return (
@@ -215,7 +215,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
             <span>{t("applications.companyAndPosition")}</span>
             <span>{t("report.doc.col.status")}</span>
             <span>{t("applications.latestNews")}</span>
-            <span>{t("applications.nextStep")}</span>
+            <span>{t("application.nextStep")}</span>
           </div>
           <ul className="divide-y divide-line">
             {visible.map((row) => (

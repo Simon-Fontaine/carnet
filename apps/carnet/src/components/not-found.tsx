@@ -4,7 +4,7 @@ import { Link } from "~/router";
 export function NotFound({ message }: { message?: string }) {
   return (
     <div className="mx-auto flex min-h-[60dvh] max-w-md flex-col items-center justify-center gap-3 px-6 text-center">
-      <h1 className="font-display text-2xl font-semibold">
+      <h1 className="font-display text-2xl font-semibold tracking-tight">
         {t("notFound.pageNotFound")}
       </h1>
       <p className="text-ink-2">

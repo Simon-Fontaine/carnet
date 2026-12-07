@@ -37,6 +37,7 @@ import {
 import { t, tPlural, uiLang, useUiLang } from "~/i18n";
 import { createCv, editProfile, saveProfile } from "~/lib/actions";
 import { downloadBlob, getBlob } from "~/lib/files";
+import { scrollBehavior } from "~/lib/media";
 import { blobToDataUrl } from "~/lib/photos";
 import { readPref, writePref } from "~/lib/prefs";
 import { getStore, useStore } from "~/lib/store";
@@ -298,7 +299,7 @@ function labelFor(url: string) {
 }
 
 const box =
-  "h-8 w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft";
+  "h-8 w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25";
 
 function LinkRow({ link, index }: { link: Link; index: number }) {
   const [label, setLabel] = useState(link.label);
@@ -444,7 +445,7 @@ function LinksField({ links }: { links: Link[] }) {
 
 function jump(id: string) {
   const target = document.getElementById(id);
-  target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  target?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   if (target?.tabIndex === -1) target.focus({ preventScroll: true });
 }
 
@@ -527,7 +528,10 @@ export default function ProfilePage() {
     requestAnimationFrame(() => {
       const root = document.querySelector<HTMLElement>(place.selector);
       const field = root?.querySelector<HTMLElement>("[data-missing]");
-      (field ?? root)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      (field ?? root)?.scrollIntoView({
+        behavior: scrollBehavior(),
+        block: "center",
+      });
       field?.focus({ preventScroll: true });
     });
   };
@@ -676,7 +680,7 @@ export default function ProfilePage() {
                     return (
                       <span
                         key={code}
-                        className="inline-flex items-center rounded-md border border-line bg-bg"
+                        className="inline-flex items-center overflow-hidden rounded-md border border-line bg-bg"
                       >
                         <button
                           type="button"
@@ -684,8 +688,8 @@ export default function ProfilePage() {
                           onClick={() => setShown([code])}
                           className={
                             active
-                              ? "h-7 rounded-l-md bg-accent-soft px-2.5 text-sm font-medium text-accent"
-                              : "h-7 rounded-l-md px-2.5 text-sm text-ink-2 hover:bg-hover hover:text-ink"
+                              ? "h-7 bg-accent-soft px-2.5 text-sm font-medium text-accent"
+                              : "h-7 px-2.5 text-sm text-ink-2 hover:bg-hover hover:text-ink"
                           }
                         >
                           {displayLang(code, ui)}
@@ -697,7 +701,7 @@ export default function ProfilePage() {
                               code: displayLang(code, ui),
                             })}
                             onClick={() => removeLanguage(code)}
-                            className="flex h-7 w-6 items-center justify-center rounded-r-md text-ink-3 hover:bg-hover hover:text-ink"
+                            className="flex h-7 w-6 items-center justify-center text-ink-3 hover:bg-hover hover:text-ink"
                           >
                             <Icon name="x" size="xs" />
                           </button>
@@ -726,6 +730,7 @@ export default function ProfilePage() {
                   )}
                   {writing.languages.length > 2 && (
                     <Select
+                      size="sm"
                       aria-label={t("profile.compareSideBySideWith")}
                       value={writing.shown[1] ?? ""}
                       onChange={(e) => {
@@ -736,7 +741,7 @@ export default function ProfilePage() {
                             : [writing.shown[0]],
                         );
                       }}
-                      className="h-7 w-auto text-sm"
+                      className="w-auto"
                     >
                       <option value="">{t("profile.compareWith")}</option>
                       {writing.languages
