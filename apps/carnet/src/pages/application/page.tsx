@@ -5,6 +5,12 @@ import { t } from "~/i18n";
 import { daysWithoutAnswer, shownStatus } from "~/lib/insights";
 import { useStore } from "~/lib/store";
 import {
+  fileApplicationId,
+  fileDocumentId,
+  isLibraryFile,
+  isSentFile,
+} from "~/lib/types";
+import {
   ApplicationView,
   type Attachment,
   type DocCard,
@@ -42,24 +48,28 @@ export default function ApplicationPage({ id }: { id: string }) {
       thumb: <DocThumb doc={d} store={store} width={72} />,
       pdf:
         store.files.find(
-          (f) => f.documentId === d.id && f.applicationId === id && f.sha,
+          (f) =>
+            fileDocumentId(f) === d.id &&
+            fileApplicationId(f) === id &&
+            Boolean(f.sha),
         ) ?? null,
       waitingPdf:
         store.files.find(
-          (f) => f.documentId === d.id && f.applicationId === id && !f.sha,
+          (f) =>
+            fileDocumentId(f) === d.id && fileApplicationId(f) === id && !f.sha,
         ) ?? null,
     }));
 
-  const files = store.files.filter((f) => f.applicationId === id);
+  const files = store.files.filter((f) => fileApplicationId(f) === id);
   const waitingByLabel: Record<string, number> = {};
   for (const f of store.files)
-    if (!f.sha && f.role !== "library")
+    if (!f.sha && !isLibraryFile(f))
       waitingByLabel[f.label] = (waitingByLabel[f.label] ?? 0) + 1;
 
   // Attachments already used elsewhere (a diploma, a reference letter…), once each.
   const library = new Map<string, Attachment>();
   for (const f of store.files)
-    if (f.sha && !f.documentId && (f.role === "library" || f.role === "sent"))
+    if (f.sha && !fileDocumentId(f) && (isLibraryFile(f) || isSentFile(f)))
       library.set(f.sha, {
         label: f.label,
         sha: f.sha,

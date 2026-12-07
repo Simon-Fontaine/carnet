@@ -10,7 +10,7 @@ import { useRef, useState, useTransition } from "react";
 import { locale, t, tPlural } from "~/i18n";
 import { deleteFile, renameFile, restoreFile, uploadFile } from "~/lib/actions";
 import { downloadFile, openFile } from "~/lib/files";
-import type { FileRecord } from "~/lib/types";
+import { type FileRecord, fileDocumentId } from "~/lib/types";
 import { Icon } from "./icons";
 import {
   attempt,
@@ -125,7 +125,7 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
           {toAdd
             ? waiting > 1
               ? tPlural("fileList.pdfToAddForApps", waiting)
-              : file.documentId
+              : fileDocumentId(file)
                 ? t("fileList.thePdfYouSentTo")
                 : t("fileList.pdfToAdd")
             : [file.name, formatSize(file.size)].filter(Boolean).join(" · ")}
@@ -189,7 +189,7 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
                 {t("fileList.download")}
               </MenuItem>
             )}
-            {!file.documentId && (
+            {!fileDocumentId(file) && (
               <MenuItem
                 icon="pen"
                 onSelect={() => {

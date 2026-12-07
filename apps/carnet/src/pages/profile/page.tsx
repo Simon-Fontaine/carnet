@@ -36,7 +36,8 @@ import {
 } from "~/components/ui";
 import { t, tPlural, uiLang, useUiLang } from "~/i18n";
 import { createCv, editProfile, saveProfile } from "~/lib/actions";
-import { downloadBlob } from "~/lib/files";
+import { downloadBlob, getBlob } from "~/lib/files";
+import { blobToDataUrl } from "~/lib/photos";
 import { readPref, writePref } from "~/lib/prefs";
 import { getStore, useStore } from "~/lib/store";
 import { navigate } from "~/router";
@@ -199,9 +200,20 @@ function AddLanguageMenu({
   );
 }
 
-function exportProfile(profile: Profile, forWebsite: boolean) {
+async function exportProfile(
+  profile: Profile,
+  photoSha: string,
+  forWebsite: boolean,
+) {
+  let withPhoto = profile;
+  if (photoSha) {
+    const blob = await getBlob(photoSha).catch(() => undefined);
+    if (blob) {
+      withPhoto = { ...profile, photo: await blobToDataUrl(blob) };
+    }
+  }
   const result = parseProfile(
-    forWebsite ? publicProfile(profile) : profile,
+    forWebsite ? publicProfile(withPhoto) : withPhoto,
     uiLang(),
   );
   if (!result.ok) {
@@ -228,7 +240,13 @@ function exportProfile(profile: Profile, forWebsite: boolean) {
   );
 }
 
-function ExportMenu({ profile }: { profile: Profile }) {
+function ExportMenu({
+  profile,
+  photoSha,
+}: {
+  profile: Profile;
+  photoSha: string;
+}) {
   return (
     <Popover
       align="end"
@@ -245,7 +263,7 @@ function ExportMenu({ profile }: { profile: Profile }) {
             hint={t("profile.profileJsonWithoutYourPhone")}
             onSelect={() => {
               close();
-              exportProfile(profile, true);
+              void exportProfile(profile, photoSha, true);
             }}
           >
             {t("profile.forAWebsite")}
@@ -255,7 +273,7 @@ function ExportMenu({ profile }: { profile: Profile }) {
             hint={t("profile.withYourPhoneForYou")}
             onSelect={() => {
               close();
-              exportProfile(profile, false);
+              void exportProfile(profile, photoSha, false);
             }}
           >
             {t("profile.fullProfile")}
@@ -487,7 +505,7 @@ export default function ProfilePage() {
 
   const imported = (next: Profile) => {
     const before = getStore().profile;
-    saveProfile({ ...next, photo: before.photo });
+    saveProfile(next);
     setImporting(false);
     undoToast(t("profile.profileReplacedByYourCvs"), () => saveProfile(before));
   };
@@ -591,7 +609,9 @@ export default function ProfilePage() {
                   </Popover>
                 )}
               />
-              {hasContent && <ExportMenu profile={profile} />}
+              {hasContent && (
+                <ExportMenu profile={profile} photoSha={store.photoSha} />
+              )}
             </>
           }
         />
@@ -772,10 +792,7 @@ export default function ProfilePage() {
               description={t("profile.atTheTopOfEvery")}
             >
               <div className="flex flex-col gap-4">
-                <PhotoField
-                  value={profile.photo}
-                  onChange={(photo) => update((p) => assign(p, "photo", photo))}
-                />
+                <PhotoField photoSha={store.photoSha} />
                 <PlainField
                   label={t("profile.fullName")}
                   maxLength={100}

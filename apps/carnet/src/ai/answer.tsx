@@ -8,6 +8,7 @@ import { Fragment, type ReactNode } from "react";
 import { Icon } from "~/components/icons";
 import { Button, ButtonLink } from "~/components/ui";
 import { t, tPlural } from "~/i18n";
+import { docProfile } from "~/lib/docs";
 import { getStore } from "~/lib/store";
 import type { Application, Doc } from "~/lib/types";
 import type { BatchRecord, Decision } from "./chat";
@@ -355,7 +356,7 @@ export function BatchCard({
 function corpusFor(doc: Doc, application: Application | null) {
   const store = getStore();
   return corpusOf(
-    doc.frozen?.profile ?? store.profile,
+    docProfile(doc, store).profile,
     doc,
     application?.company,
     application?.position,
@@ -394,7 +395,12 @@ export function proposeBatch(
   source: string,
 ) {
   const store = getStore();
-  const context = { profile: store.profile, settings: store.settings };
+  const context = {
+    profile: store.profile,
+    photoSha: store.photoSha,
+    snapshots: store.snapshots,
+    settings: store.settings,
+  };
   const cleaned = restoreEditPlaceholders(edits.slice(0, 15), doc, application);
   const { proposals, errors } = propose(
     preview(doc, pending, context),

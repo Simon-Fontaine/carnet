@@ -34,6 +34,7 @@ import {
   type ActivityKind,
   activityKinds,
   type FileRecord,
+  fileActivityId,
 } from "~/lib/types";
 import { activityInfo } from "~/lib/vocab";
 import { useHash } from "~/router";
@@ -452,7 +453,7 @@ export function ActivitiesView({
                 <ActivityRow
                   key={activity.id}
                   activity={activity}
-                  files={files.filter((f) => f.activityId === activity.id)}
+                  files={files.filter((f) => fileActivityId(f) === activity.id)}
                   waitingByLabel={waitingByLabel}
                   open={open === activity.id}
                   onToggle={() =>

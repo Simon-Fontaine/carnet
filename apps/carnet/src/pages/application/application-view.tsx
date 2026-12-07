@@ -53,14 +53,18 @@ import {
 import { addDays, compact, onDate, relative, today } from "~/lib/dates";
 import { openFile } from "~/lib/files";
 import { useStore } from "~/lib/store";
-import type {
-  Application,
-  FileRecord,
-  Lang,
-  NextStep,
-  ShownStatus,
+import {
+  type Application,
+  type FileRecord,
+  fileDocumentId,
+  isEvidenceFile,
+  isSentFile,
+  type Lang,
+  type NextStep,
+  openStatuses,
+  type ShownStatus,
+  statuses,
 } from "~/lib/types";
-import { openStatuses, statuses } from "~/lib/types";
 import { channelLabel, channels, kindInfo, statusInfo } from "~/lib/vocab";
 import { Link, navigate } from "~/router";
 import { SendDialog } from "./send-dialog";
@@ -336,9 +340,9 @@ function DocumentsCard({
   const hasLetter = docs.some((d) => d.kind === "letter");
   // PDFs of the documents above are shown on their card, not twice.
   const sentFiles = files.filter(
-    (f) => f.role === "sent" && !docs.some((d) => d.id === f.documentId),
+    (f) => isSentFile(f) && !docs.some((d) => d.id === fileDocumentId(f)),
   );
-  const proofs = files.filter((f) => f.role === "evidence");
+  const proofs = files.filter(isEvidenceFile);
   const open = (create: () => string) =>
     attempt(() => navigate(`/editor/${create()}`));
 

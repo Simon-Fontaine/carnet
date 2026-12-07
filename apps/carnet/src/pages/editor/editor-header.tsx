@@ -26,7 +26,7 @@ import {
 import { describe } from "~/lib/dates";
 import { openFile } from "~/lib/files";
 import { useStore } from "~/lib/store";
-import type { Doc, Lang } from "~/lib/types";
+import { type Doc, fileDocumentId, isSentFile, type Lang } from "~/lib/types";
 import { navigate, useSearchParams } from "~/router";
 
 /** The editor's top bar: back, panels, name, language, history, actions, print. */
@@ -282,7 +282,7 @@ export function EditorHeader({
 export function SentBanner({ doc }: { doc: Doc }) {
   const store = useStore();
   const sentPdf = store.files.find(
-    (f) => f.documentId === doc.id && f.role === "sent" && f.sha,
+    (f) => fileDocumentId(f) === doc.id && isSentFile(f) && Boolean(f.sha),
   );
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-line bg-sunken px-4 py-2 text-ink-2">

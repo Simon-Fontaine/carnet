@@ -241,10 +241,7 @@ function UnifiedChat({
       return;
     }
     const before = structuredClone(doc);
-    const nextDoc = acceptDocEdit(doc, proposal, {
-      profile: currentStore.profile,
-      settings: currentStore.settings,
-    });
+    const nextDoc = acceptDocEdit(doc, proposal, currentStore);
     if (!nextDoc) {
       mutateConversation((c) => ({
         ...c,

@@ -18,9 +18,9 @@ import type { Profile } from "@carnet/core/profile";
 import { LANG_CODE_RE, langName, tr } from "@carnet/core/text";
 import { z } from "zod";
 import { t, uiLang } from "~/i18n";
-import { cvView, letterView } from "~/lib/docs";
+import { cvView, docProfile, letterView } from "~/lib/docs";
 import { newId } from "~/lib/store";
-import type { CvDoc, Doc, Lang, LetterDoc, Settings } from "~/lib/types";
+import type { CvDoc, Doc, Lang, LetterDoc, Store } from "~/lib/types";
 
 export const editOps = [
   "set_text",
@@ -134,7 +134,10 @@ export interface Proposal {
   source: string;
 }
 
-export type Source = { profile: Profile; settings: Settings };
+export type Source = Pick<
+  Store,
+  "profile" | "photoSha" | "snapshots" | "settings"
+>;
 
 /** "experience:abc:b:x-1" → { section, entry, bullet }. */
 function splitKey(value: string) {
@@ -154,7 +157,7 @@ export function blockOf(value: string): string {
 }
 
 function profileOf(doc: Doc, source: Source) {
-  return doc.frozen?.profile ?? source.profile;
+  return docProfile(doc, source).profile;
 }
 
 function letterText(

@@ -11,6 +11,8 @@ import { emptyProfile, newId } from "@carnet/core/profile";
 import { useSyncExternalStore } from "react";
 import { t, uiLang } from "~/i18n";
 import { broadcast, idb, onBroadcast } from "./db";
+import { putBlobWithSha } from "./files";
+import { hydratePhotos } from "./photos";
 import { readData } from "./read-data";
 import {
   DATA_FORMAT,
@@ -32,6 +34,8 @@ export function emptyStore(lang: Lang = uiLang()): Store {
     format: DATA_FORMAT,
     version: DATA_VERSION,
     profile: emptyProfile(lang),
+    photoSha: "",
+    snapshots: {},
     settings,
     applications: [],
     activities: [],
@@ -80,7 +84,7 @@ export const afterSave = new Set<(store: Store) => void>();
 
 export async function loadStore() {
   const saved = await idb.get<unknown>("data", "store");
-  const read = saved ? readData(saved) : null;
+  const read = saved ? await readData(saved) : null;
   if (read && !read.ok) {
     // Never replace or mutate unreadable IndexedDB data: lock writes and keep
     // the raw payload available for export on the recovery screen.
@@ -90,10 +94,28 @@ export async function loadStore() {
     );
     state = emptyStore();
     status = { loadIssues: read.issues, rawOnError: saved, saveError: false };
-  } else {
-    state = read?.ok ? read.store : emptyStore();
-    status = okStatus;
+    emit();
+    return;
   }
+  if (read?.ok) {
+    for (const [sha, blob] of read.extractedBlobs)
+      await putBlobWithSha(sha, blob).catch(() => {});
+    if (read.migratedFrom !== undefined) {
+      // Keep the untouched pre-migration copy in meta before persisting v2.
+      await idb
+        .put("meta", `pre-migration-v${read.migratedFrom}`, saved)
+        .catch(() => {});
+      const upgraded = { ...read.store, updatedAt: now() };
+      await idb.put("data", "store", upgraded).catch(() => {});
+      state = upgraded;
+    } else {
+      state = read.store;
+    }
+  } else {
+    state = emptyStore();
+  }
+  status = okStatus;
+  await hydratePhotos(state);
   emit();
 }
 
@@ -175,6 +197,7 @@ export async function replaceStore(
   const done = writing.then(async () => {
     if (gen !== writeGen) return;
     await idb.put("data", "store", snapshot);
+    await hydratePhotos(snapshot);
     state = snapshot;
     status = okStatus;
     emit();

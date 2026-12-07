@@ -88,7 +88,8 @@ export interface HeaderView {
 export interface HeaderOptions {
   /** Printed only when given (private CVs and letters). */
   phone?: string;
-  photo?: boolean;
+  /** True to use `profile.photo`, or an already-resolved `blob:`/`data:` URL. */
+  photo?: boolean | string;
 }
 
 export function headerOf(
@@ -123,7 +124,12 @@ export function headerOf(
     name: profile.name,
     headline,
     lines: [first, second].filter((line) => line.length > 0),
-    photo: options.photo && profile.photo ? profile.photo : undefined,
+    photo:
+      typeof options.photo === "string"
+        ? options.photo || undefined
+        : options.photo && profile.photo
+          ? profile.photo
+          : undefined,
   };
 }
 

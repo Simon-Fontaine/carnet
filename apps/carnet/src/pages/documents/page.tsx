@@ -31,6 +31,7 @@ import {
 import { compact, relative, sortKey } from "~/lib/dates";
 import { useStore } from "~/lib/store";
 import type { Doc } from "~/lib/types";
+import { isLibraryFile } from "~/lib/types";
 import { Link, navigate } from "~/router";
 import { DocumentsActions, LibrarySection } from "./documents-actions";
 
@@ -227,7 +228,7 @@ export default function DocumentsPage() {
         sortKey(a.application.appliedOn),
       );
     });
-  const library = store.files.filter((f) => f.role === "library");
+  const library = store.files.filter(isLibraryFile);
   const kindName = (kind: "cv" | "letter") =>
     kind === "cv" ? "CV" : t("documents.letter");
 

@@ -57,7 +57,7 @@ const ATTN_LINE =
  * through this scrubber.
  */
 export function buildScrubber(
-  store: Store,
+  store: Pick<Store, "profile" | "applications">,
   focused?: Application | null,
 ): Scrubber {
   const rules: [RegExp, string][] = [];

@@ -34,16 +34,16 @@ describe("router.match", () => {
 });
 
 describe("readData", () => {
-  it("validates a well-formed store and rejects bad format or newer versions", () => {
+  it("validates a well-formed store and rejects bad format or newer versions", async () => {
     const store = emptyStore("en");
     store.profile.name = "John Doe";
-    const ok = readData(store);
+    const ok = await readData(store);
     assert.equal(ok.ok, true);
 
-    const wrongFormat = readData({ format: "other", version: 1 });
+    const wrongFormat = await readData({ format: "other", version: 1 });
     assert.equal(wrongFormat.ok, false);
 
-    const newer = readData({
+    const newer = await readData({
       ...store,
       format: DATA_FORMAT,
       version: DATA_VERSION + 1,
@@ -51,11 +51,11 @@ describe("readData", () => {
     assert.equal(newer.ok, false);
   });
 
-  it("deduplicates favourite accents and keeps defaultAccent included", () => {
+  it("deduplicates favourite accents and keeps defaultAccent included", async () => {
     const store = emptyStore("en");
     store.settings.accents = ["#1f4e8c", "#1f4e8c"];
     store.settings.defaultAccent = "#2f6b4f";
-    const res = readData(store);
+    const res = await readData(store);
     assert.equal(res.ok, true);
     if (res.ok) {
       assert.deepEqual(res.store.settings.accents, ["#2f6b4f", "#1f4e8c"]);

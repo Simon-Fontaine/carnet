@@ -40,6 +40,7 @@ import {
   updateApplication,
   updateEvent,
 } from "~/lib/actions";
+import { docProfile } from "~/lib/docs";
 import { getStore, newId, now } from "~/lib/store";
 import {
   activityKinds,
@@ -174,7 +175,7 @@ export function runReadTool(call: ToolCall, store: Store): ToolResult {
         isError: true,
         content: `No document with id "${id}".`,
       };
-    const profile = doc.frozen?.profile ?? store.profile;
+    const profile = docProfile(doc, store).profile;
     const app = doc.applicationId
       ? (store.applications.find((a) => a.id === doc.applicationId) ?? null)
       : null;

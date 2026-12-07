@@ -195,4 +195,38 @@ describe("store & meta persistence races", () => {
     assert.equal(getMeta().syncState, "on");
     assert.equal(getMeta().syncStamp, "fresh");
   });
+
+  it("auto-migrates a v1 IndexedDB store to v2 and preserves a pre-migration-v1 snapshot in meta", async () => {
+    const v1 = {
+      format: "carnet-data",
+      version: 1,
+      profile: {
+        format: "carnet-profile",
+        version: 1,
+        name: "John Doe",
+        headline: "Dev",
+        contact: {},
+        sections: [],
+      },
+      settings: {},
+      applications: [],
+      activities: [],
+      documents: [],
+      files: [],
+      demo: false,
+      startedAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-01T00:00:00.000Z",
+    };
+    tables.get("data")?.set("store", v1);
+    await loadStore();
+
+    assert.equal(getStoreStatus().loadIssues, null);
+    assert.equal(getStore().version, 2);
+    assert.equal(getStore().profile.name, "John Doe");
+    assert.deepEqual(tables.get("meta")?.get("pre-migration-v1"), v1);
+    const saved = tables.get("data")?.get("store") as
+      | { version: number }
+      | undefined;
+    assert.equal(saved?.version, 2);
+  });
 });

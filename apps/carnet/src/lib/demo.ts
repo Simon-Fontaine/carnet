@@ -4,7 +4,6 @@
  * Dates are relative to today, so the demo always looks current. One click
  * ("Effacer la démo") removes it all.
  */
-import { TEMPLATE } from "@carnet/core/cv";
 import {
   PROFILE_FORMAT,
   PROFILE_VERSION,
@@ -14,6 +13,7 @@ import { uiLang } from "~/i18n";
 import { addDays, today } from "./dates";
 import { idb } from "./db";
 import { writePref } from "./prefs";
+import { freezeDocument } from "./snapshots";
 import { emptyStore, newId, now, replaceStore } from "./store";
 import { stopSync } from "./sync";
 import type {
@@ -689,13 +689,10 @@ export function demoStore(lang: Lang = uiLang()): Store {
   const museum = application("Musée de la Pierre bleue");
   const jardins = application("Coopérative Les Jardins de Hesbaye");
 
-  const frozen = {
-    profile: structuredClone(store.profile),
-    template: { ...TEMPLATE },
-  };
+  const cvFrozen = freezeDocument(store, "cv");
+  const letterFrozen = freezeDocument(store, "letter");
   const base = {
     showPhone: true,
-    showPhoto: false,
     accent: store.settings.defaultAccent,
     createdAt: stamp,
     updatedAt: stamp,
@@ -715,11 +712,12 @@ export function demoStore(lang: Lang = uiLang()): Store {
     ...base,
     id: newId(),
     kind: "cv",
+    showPhoto: false,
     title: of ? `CV – ${of.company}` : pick(["CV général", "General CV"]),
     lang,
     applicationId: of?.id ?? null,
-    sentAt: sent && of ? `${of.appliedOn}T09:00:00.000Z` : "",
-    frozen: sent ? frozen : null,
+    sentAt: sent && of ? of.appliedOn : "",
+    frozen: sent ? cvFrozen : null,
     sections,
     text,
   });
@@ -761,8 +759,8 @@ export function demoStore(lang: Lang = uiLang()): Store {
     title: `${pick(["Lettre", "Letter"])} – ${of.company}`,
     lang,
     applicationId: of.id,
-    sentAt: sent ? `${of.appliedOn}T09:00:00.000Z` : "",
-    frozen: sent ? frozen : null,
+    sentAt: sent ? of.appliedOn : "",
+    frozen: sent ? letterFrozen : null,
     headline: {},
     recipient: `${of.company}\n${pick(["Service des ressources humaines", "Human Resources"])}\n${of.location}`,
     place: "Namur",

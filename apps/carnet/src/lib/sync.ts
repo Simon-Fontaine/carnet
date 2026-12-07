@@ -27,6 +27,7 @@ import { today } from "./dates";
 import { idb } from "./db";
 import { getBlob } from "./files";
 import { getMeta, loadMeta, setMeta } from "./meta";
+import { photoExtForMime, referencedPhotoShas } from "./photos";
 import { afterSave, getStore, getStoreStatus, now } from "./store";
 import type { Store } from "./types";
 
@@ -92,15 +93,35 @@ function stampOf(text: string): string {
   }
 }
 
-/** Extract referenced 64-hex SHA-256 hashes from raw carnet.json (best-effort filter for append-only `fichiers/`). */
+/** The `version` a carnet.json declares; 0 when it can't be read. */
+function versionOf(text: string): number {
+  try {
+    const raw = JSON.parse(text);
+    return typeof raw?.version === "number" ? raw.version : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Extract referenced 64-hex SHA-256 hashes from raw carnet.json (files + photos). */
 function referencedShas(json: string): Set<string> | null {
   try {
-    const raw = JSON.parse(json) as { files?: unknown };
-    if (!Array.isArray(raw?.files)) return null;
+    const raw = JSON.parse(json) as {
+      files?: unknown;
+      photoSha?: unknown;
+      snapshots?: Record<string, { photoSha?: unknown }>;
+    };
     const shas = new Set<string>();
-    for (const entry of raw.files) {
-      const sha = (entry as { sha?: unknown })?.sha;
-      if (typeof sha === "string" && /^[0-9a-f]{64}$/.test(sha)) shas.add(sha);
+    const add = (value: unknown) => {
+      if (typeof value === "string" && /^[0-9a-f]{64}$/.test(value))
+        shas.add(value);
+    };
+    if (Array.isArray(raw?.files)) {
+      for (const entry of raw.files) add((entry as { sha?: unknown })?.sha);
+    }
+    add(raw?.photoSha);
+    if (raw?.snapshots && typeof raw.snapshots === "object") {
+      for (const snap of Object.values(raw.snapshots)) add(snap?.photoSha);
     }
     return shas;
   } catch {
@@ -218,9 +239,24 @@ async function writeAll(store: Store) {
       await writeFile(files, name, blob);
       present.add(name);
     }
+    for (const sha of referencedPhotoShas(store)) {
+      if ([...present].some((n) => n.startsWith(sha))) continue;
+      const blob = await getBlob(sha);
+      if (!blob) continue;
+      const name = `${sha}${photoExtForMime(blob.type)}`;
+      await writeFile(files, name, blob);
+      present.add(name);
+    }
     const json = JSON.stringify(store, null, 2);
     // The day's first state: a mistake made today can be undone from it.
     const copies = await dir.getDirectoryHandle("copies", { create: true });
+    // Before overwriting an older schema version, keep a dedicated non-pruned snapshot.
+    const diskVersion = current !== null ? versionOf(current) : 0;
+    if (current !== null && diskVersion > 0 && diskVersion < store.version) {
+      const preMigration = `carnet-v${diskVersion}-before-v${store.version}-${today()}.json`;
+      if ((await readText(copies, preMigration)) === null)
+        await writeFile(copies, preMigration, current);
+    }
     const copy = `carnet-${today()}.json`;
     if (current !== null && (await readText(copies, copy)) === null) {
       await writeFile(copies, copy, current);

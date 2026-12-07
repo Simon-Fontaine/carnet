@@ -11,6 +11,9 @@ import { needsOutcome, shownStatus } from "./insights";
 import {
   type ApplicationKind,
   answerKinds,
+  fileApplicationId,
+  fileDocumentId,
+  isSentFile,
   type ShownStatus,
   type Store,
   shownStatuses,
@@ -210,9 +213,12 @@ export function buildReport(store: Store, from: string, to: string): Report {
 
   const rows: ReportRow[] = applications.map((a, index) => {
     const sent = store.files
-      .filter((f) => f.applicationId === a.id && f.role === "sent")
+      .filter((f) => fileApplicationId(f) === a.id && isSentFile(f))
       .map((f) => {
-        const doc = store.documents.find((d) => d.id === f.documentId);
+        const docId = fileDocumentId(f);
+        const doc = docId
+          ? store.documents.find((d) => d.id === docId)
+          : undefined;
         if (doc?.kind === "cv" || /^CV\b/.test(f.label))
           return text.sentFiles.cv;
         if (

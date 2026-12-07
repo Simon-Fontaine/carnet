@@ -15,6 +15,7 @@ import { PhoneOption } from "./phone-option";
 export function ContentDrawer({
   doc,
   profile,
+  hasPhoto,
   lang,
   favourites,
   updateCv,
@@ -26,6 +27,7 @@ export function ContentDrawer({
 }: {
   doc: CvDoc;
   profile: Profile;
+  hasPhoto: boolean;
   lang: Lang;
   /** The favourite colours (Réglages). */
   favourites: string[];
@@ -71,7 +73,7 @@ export function ContentDrawer({
               onChange={(showPhone) => updateCv((d) => ({ ...d, showPhone }))}
               label={t("common.phone")}
             />
-            {profile.photo && (
+            {hasPhoto && (
               <Checkbox
                 checked={doc.showPhoto}
                 disabled={readOnly}

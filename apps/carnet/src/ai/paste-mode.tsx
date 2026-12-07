@@ -10,6 +10,7 @@ import { Button, Textarea } from "~/components/ui";
 import { t, uiLang } from "~/i18n";
 import { saveOffer } from "~/lib/actions";
 import { takeAsk } from "~/lib/assistant";
+import { docProfile } from "~/lib/docs";
 import { getStore, now, useStore } from "~/lib/store";
 import type { OfferSummary } from "~/lib/types";
 import { usePathname } from "~/router";
@@ -60,7 +61,7 @@ export function PasteMode({
       ? contextBlock(
           contextParts(
             editor.doc,
-            editor.doc.frozen?.profile ?? currentStore.profile,
+            docProfile(editor.doc, currentStore).profile,
             editor.application,
             editor.pagination,
             currentStore,

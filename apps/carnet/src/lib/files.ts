@@ -5,6 +5,7 @@
  */
 import { t } from "~/i18n";
 import { idb, OVERVIEW } from "./db";
+import { referencedPhotoShas } from "./photos";
 import type { FileRecord, Store } from "./types";
 
 const missingFile = () => new Error(t("files.thisFileIsNoLonger"));
@@ -77,7 +78,10 @@ export async function openFile(record: FileRecord) {
  * session, still finds them).
  */
 export async function collectGarbage(store: Store) {
-  const used = new Set(store.files.map((f) => f.sha).filter(Boolean));
+  const used = new Set([
+    ...store.files.map((f) => f.sha).filter(Boolean),
+    ...referencedPhotoShas(store),
+  ]);
   for (const sha of await idb.keys("files"))
     if (!used.has(sha)) await idb.delete("files", sha);
   const kept = new Set([OVERVIEW, ...store.documents.map((d) => d.id)]);

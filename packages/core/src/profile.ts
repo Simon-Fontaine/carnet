@@ -3,6 +3,7 @@
  * The format itself is in schema.ts.
  */
 import type { z } from "zod";
+import { migrateProfile } from "./migrate.ts";
 import {
   type Entry,
   PROFILE_FORMAT,
@@ -21,6 +22,7 @@ import {
   type UiLang,
 } from "./text.ts";
 
+export { migrateProfile } from "./migrate.ts";
 export * from "./schema.ts";
 
 export type ParseResult =
@@ -174,7 +176,8 @@ export function parseProfile(value: unknown, lang: UiLang = "en"): ParseResult {
       ],
       newerVersion: newer,
     };
-  const result = profileSchema.safeParse(value, {
+  const { data } = migrateProfile(value);
+  const result = profileSchema.safeParse(data, {
     error: issueMessages(lang),
   });
   if (!result.success)
@@ -292,11 +295,27 @@ export function groupsOf(profile: Profile, id: string): SkillGroup[] {
   return section?.kind === "skills" ? section.groups : [];
 }
 
-/** A new id that none of `taken` uses: "x7k2p9". */
+const ID_HEAD = "abcdefghijklmnopqrstuvwxyz";
+const ID_BODY = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+function randomBytes(length: number): Uint8Array {
+  const bytes = new Uint8Array(length);
+  if (typeof globalThis.crypto?.getRandomValues === "function") {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return bytes;
+}
+
+/** A new collision-safe id that none of `taken` uses: "k7m2p9q4". */
 export function newId(taken: Iterable<string> = []): string {
   const used = new Set(taken);
   for (;;) {
-    const id = Math.random().toString(36).slice(2, 8);
-    if (/^[a-z]/.test(id) && !used.has(id)) return id;
+    const bytes = randomBytes(8);
+    let id = ID_HEAD[bytes[0] % ID_HEAD.length];
+    for (let i = 1; i < bytes.length; i++)
+      id += ID_BODY[bytes[i] % ID_BODY.length];
+    if (!used.has(id)) return id;
   }
 }

@@ -1,8 +1,9 @@
 /** A document's first page, scaled down: the real page, not an icon. */
 import { CvPaper, LetterPaper } from "@carnet/core/paper";
 import { useEffect, useRef, useState } from "react";
-import { cvView, letterView } from "~/lib/docs";
+import { cvView, docProfile, letterView } from "~/lib/docs";
 import { A4_W, usePagination } from "~/lib/paginate";
+import { usePhotoUrl } from "~/lib/photos";
 import type { Doc, Store } from "~/lib/types";
 
 export function DocThumb({
@@ -12,7 +13,7 @@ export function DocThumb({
   fluid = false,
 }: {
   doc: Doc;
-  store: Pick<Store, "profile" | "settings">;
+  store: Pick<Store, "profile" | "photoSha" | "snapshots" | "settings">;
   width?: number;
   /** Fit the parent's width (e.g. responsive document cards). */
   fluid?: boolean;
@@ -31,6 +32,7 @@ export function DocThumb({
     return () => observer.disconnect();
   }, [fluid]);
 
+  usePhotoUrl(docProfile(doc, store).photoSha);
   const activeWidth = fluid ? measured : width;
   const scale = activeWidth / A4_W;
   const cv = doc.kind === "cv" ? cvView(doc, store) : null;

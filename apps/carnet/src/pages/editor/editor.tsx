@@ -29,10 +29,11 @@ import { Icon } from "~/components/icons";
 import { toast } from "~/components/overlays";
 import { Button, Spinner } from "~/components/ui";
 import { t, tPlural } from "~/i18n";
-import { cvView, letterView } from "~/lib/docs";
+import { cvView, docProfile, letterView } from "~/lib/docs";
 import { subjectFor } from "~/lib/letter";
 import { usePhone } from "~/lib/media";
 import { onePage, type Pagination, same } from "~/lib/paginate";
+import { usePhotoUrl } from "~/lib/photos";
 import { readPref, writePref } from "~/lib/prefs";
 import { newId, useStore } from "~/lib/store";
 import type { CvDoc, Doc, Lang, LetterDoc } from "~/lib/types";
@@ -79,8 +80,14 @@ export function Editor({ initial }: { initial: Doc }) {
     readOnly,
     reviewingRef,
   );
-  const source = { profile: store.profile, settings: store.settings };
-  const profile = doc.frozen?.profile ?? store.profile;
+  const source = {
+    profile: store.profile,
+    photoSha: store.photoSha,
+    snapshots: store.snapshots,
+    settings: store.settings,
+  };
+  const { profile, photoSha } = docProfile(doc, store);
+  usePhotoUrl(photoSha);
   const application =
     store.applications.find((a) => a.id === doc.applicationId) ?? null;
   const lang = doc.lang;
@@ -465,6 +472,7 @@ export function Editor({ initial }: { initial: Doc }) {
               <ContentDrawer
                 doc={doc}
                 profile={profile}
+                hasPhoto={Boolean(photoSha)}
                 lang={lang}
                 favourites={store.settings.accents}
                 updateCv={updateCv}

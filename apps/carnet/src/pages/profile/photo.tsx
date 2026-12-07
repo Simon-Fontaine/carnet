@@ -1,17 +1,23 @@
 /**
  * The optional photo: cropped to a square in the middle, made small (a CV
- * prints it about 2 cm wide) and kept inside the profile as a data: URL.
- * Nothing leaves the browser.
+ * prints it about 2 cm wide) and kept as a content-addressed JPEG blob in
+ * IndexedDB ("files"), referenced by SHA-256 on the store.
  */
 import { useRef, useState } from "react";
 import { toast, undoToast } from "~/components/overlays";
 import { Button } from "~/components/ui";
 import { t } from "~/i18n";
+import {
+  removeProfilePhoto,
+  restoreProfilePhoto,
+  setProfilePhoto,
+} from "~/lib/actions";
+import { usePhotoUrl } from "~/lib/photos";
 
 const SIDE = 360;
-const LIMIT = 600_000;
+const LIMIT = 450_000;
 
-async function squarePhoto(file: File): Promise<string> {
+async function squarePhotoBlob(file: File): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -38,8 +44,10 @@ async function squarePhoto(file: File): Promise<string> {
       canvas.height,
     );
     for (const quality of [0.88, 0.8, 0.7, 0.6]) {
-      const data = canvas.toDataURL("image/jpeg", quality);
-      if (data.length <= LIMIT) return data;
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", quality),
+      );
+      if (blob && blob.size <= LIMIT) return blob;
     }
     throw new Error("size");
   } finally {
@@ -47,20 +55,15 @@ async function squarePhoto(file: File): Promise<string> {
   }
 }
 
-export function PhotoField({
-  value,
-  onChange,
-}: {
-  value: string | undefined;
-  onChange: (value: string | undefined) => void;
-}) {
+export function PhotoField({ photoSha }: { photoSha: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const url = usePhotoUrl(photoSha);
 
   const pick = async (file: File) => {
     setBusy(true);
     try {
-      onChange(await squarePhoto(file));
+      await setProfilePhoto(await squarePhotoBlob(file));
     } catch {
       toast(t("profile.thisPictureCantBeRead"), { tone: "error" });
     } finally {
@@ -71,9 +74,9 @@ export function PhotoField({
   return (
     <div className="flex items-center gap-4">
       <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-sunken text-center text-xs text-ink-3">
-        {value ? (
+        {url ? (
           <img
-            src={value}
+            src={url}
             alt={t("profile.yourPhoto")}
             className="size-full object-cover"
           />
@@ -100,17 +103,18 @@ export function PhotoField({
             busy={busy}
             onClick={() => input.current?.click()}
           >
-            {value ? t("profile.changePhoto") : t("profile.addAPhoto")}
+            {photoSha ? t("profile.changePhoto") : t("profile.addAPhoto")}
           </Button>
-          {value && (
+          {photoSha && (
             <Button
               size="sm"
               variant="ghost"
               icon="trash"
               onClick={() => {
-                const before = value;
-                onChange(undefined);
-                undoToast(t("profile.photoRemoved"), () => onChange(before));
+                const before = removeProfilePhoto();
+                undoToast(t("profile.photoRemoved"), () =>
+                  restoreProfilePhoto(before),
+                );
               }}
             >
               {t("common.remove")}
