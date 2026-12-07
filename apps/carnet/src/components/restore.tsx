@@ -1,7 +1,8 @@
 /**
  * Restoring: choose a backup (.zip) or a carnet.json or a profile, see what
  * it holds, confirm, and undo within a few seconds if it was the wrong one.
- * Used by Réglages and by the welcome page.
+ * Also the sync folder's choice when it already holds data. Used by Réglages
+ * and by the welcome page.
  */
 import { type ReactNode, useRef, useState, useTransition } from "react";
 import { t, tPlural } from "~/i18n";
@@ -16,6 +17,7 @@ import {
 import { compact } from "~/lib/dates";
 import { askPersistence } from "~/lib/meta";
 import { useStore, useStoreStatus } from "~/lib/store";
+import { type Picked, pickFolder } from "~/lib/sync";
 import { navigate } from "~/router";
 import { Icon } from "./icons";
 import { Dialog, toast, toastError, undoToast } from "./overlays";
@@ -226,5 +228,78 @@ export function RestoreButton({
         )}
       </Dialog>
     </>
+  );
+}
+
+export type PickedFolder = Extract<Picked, { ok: true }>;
+
+/**
+ * Ask for a sync folder (Chrome and Edge). Returns null when the visitor
+ * cancels, or when the folder can't be read: they have been told why.
+ */
+export async function chooseFolder(): Promise<PickedFolder | null> {
+  const result = await pickFolder();
+  if (!result) return null;
+  if (!result.ok) {
+    toast(result.reason, { tone: "error", duration: 12_000 });
+    return null;
+  }
+  return result;
+}
+
+/**
+ * A folder that already holds Carnet's data: take it, or (when this browser
+ * has data of its own) overwrite it with this browser's.
+ */
+export function FolderDataDialog({
+  picked,
+  busy,
+  onClose,
+  onKeep,
+  canOverwrite = false,
+}: {
+  picked: PickedFolder | null;
+  busy: string;
+  onClose: () => void;
+  onKeep: (which: "folder" | "browser") => void;
+  canOverwrite?: boolean;
+}) {
+  return (
+    <Dialog
+      open={Boolean(picked)}
+      onClose={onClose}
+      title={t("settings.thisFolderAlreadyHoldsData")}
+      width={canOverwrite ? "md" : "sm"}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          {canOverwrite && (
+            <Button busy={busy === "browser"} onClick={() => onKeep("browser")}>
+              {t("settings.overwriteWithThisBrowser")}
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            busy={busy === "folder"}
+            onClick={() => onKeep("folder")}
+          >
+            {t("settings.useTheFolder")}
+          </Button>
+        </>
+      }
+    >
+      {picked?.existing && (
+        <div className={styles.dialogBody}>
+          <IncomingDetails incoming={picked.existing} />
+          {canOverwrite && (
+            <p className={styles.note}>
+              {t("settings.useTheFolderReplacesThis")}
+            </p>
+          )}
+        </div>
+      )}
+    </Dialog>
   );
 }

@@ -1,18 +1,19 @@
 @layer reset, tokens, base, core, primitives, features;
 
-/* First-start onboarding page: profile creation, CV import, demo, restore. */
+/* First start: two main ways in as cards, quieter options as single lines. */
 @layer features {
   .wrap {
     margin-inline: auto;
-    max-width: 42rem;
-    padding: 1.5rem 1rem 4rem;
+    max-width: 48rem;
+    padding: 1.5rem 1rem 3rem;
 
     @media (min-width: 40rem) {
       padding-inline: 1.5rem;
     }
 
     @media (min-width: 48rem) {
-      padding-top: 3rem;
+      padding-top: 3.5rem;
+      padding-bottom: 4rem;
     }
   }
 
@@ -22,105 +23,162 @@
     line-height: var(--leading-3xl);
     font-weight: 600;
     letter-spacing: -0.025em;
+
+    @media (min-width: 48rem) {
+      font-size: var(--text-4xl);
+      line-height: var(--leading-4xl);
+    }
   }
 
-  .privacyNote {
-    margin-top: 0.75rem;
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
+  /* The info button follows the sentence's last word, even when it wraps. */
+  .lead {
+    margin-top: 0.5rem;
     font-size: var(--text-md);
     line-height: var(--leading-md);
     color: var(--ink-2);
 
-    & strong {
-      color: var(--ink);
+    & > p {
+      display: inline;
+      margin-right: 0.25rem;
+    }
+
+    & > span {
+      vertical-align: middle;
     }
   }
 
-  .privacyIcon {
-    margin-top: 0.125rem;
-    flex-shrink: 0;
-    color: var(--green);
+  .paths {
+    margin-top: 1.75rem;
+    display: grid;
+    gap: 0.75rem;
+
+    @media (min-width: 40rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    @media (min-width: 48rem) {
+      margin-top: 2.25rem;
+    }
   }
 
-  .subheading {
-    margin-top: 2.5rem;
-    font-weight: 600;
-  }
-
-  .choices {
-    margin-top: 0.75rem;
+  .path {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .choice {
-    display: flex;
-    width: 100%;
-    align-items: flex-start;
-    gap: 1rem;
+    align-items: stretch;
+    gap: 0.25rem;
     border-radius: var(--radius-lg);
     border: 1px solid var(--line);
     background-color: var(--surface);
-    padding: 1rem;
+    padding: 1rem 1.125rem 1.125rem;
     text-align: left;
     box-shadow: var(--shadow-sm);
     transition:
-      color var(--duration-color),
       background-color var(--duration-color),
-      border-color var(--duration-color);
+      border-color var(--duration-color),
+      box-shadow var(--duration-color),
+      scale 100ms var(--ease-out);
+
+    @media (min-width: 40rem) {
+      padding: 1.25rem;
+    }
 
     @media (hover: hover) {
       &:hover {
         border-color: var(--line-strong);
-        background-color: var(--hover);
+        box-shadow: var(--shadow-md);
+
+        & .pathArrow {
+          translate: 2px 0;
+          color: var(--ink);
+        }
       }
     }
 
-    &:disabled {
-      opacity: 0.6;
+    &:active {
+      background-color: var(--hover);
+      scale: 0.99;
     }
 
     &[aria-expanded="true"] {
       border-color: var(--accent);
-      background-color: var(--surface);
     }
   }
 
-  .choiceIcon {
+  .pathPrimary {
+    border-color: var(--accent-line);
+    background-color: color-mix(
+      in oklch,
+      var(--accent-soft) 55%,
+      var(--surface)
+    );
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--accent);
+      }
+    }
+
+    &:active {
+      background-color: var(--accent-soft);
+    }
+
+    & .pathIcon {
+      background-color: var(--accent);
+      color: var(--accent-ink);
+    }
+  }
+
+  .pathTop {
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+
+    @media (min-width: 40rem) {
+      margin-bottom: 0.75rem;
+    }
+  }
+
+  .pathIcon {
     display: flex;
     width: 2.5rem;
     height: 2.5rem;
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-md);
     background-color: var(--accent-soft);
     color: var(--accent);
   }
 
-  .choiceBody {
-    min-width: 0;
-    flex: 1;
-  }
-
-  .choiceTitle {
-    display: block;
-    font-weight: 600;
-  }
-
-  .choiceDesc {
+  .pathBadge {
     margin-top: 0.125rem;
-    display: block;
-    color: var(--ink-2);
   }
 
-  .choiceChevron {
-    margin-top: 0.625rem;
+  .pathTitle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: var(--text-lg);
+    line-height: var(--leading-lg);
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .pathArrow {
     flex-shrink: 0;
     color: var(--ink-3);
+    transition:
+      translate var(--duration-color) var(--ease-out),
+      color var(--duration-color);
+  }
+
+  .pathDesc {
+    color: var(--ink-2);
+    text-wrap: pretty;
   }
 
   .form {
@@ -131,6 +189,8 @@
     border: 1px solid var(--line);
     background-color: var(--surface);
     padding: 1.25rem;
+    box-shadow: var(--shadow-sm);
+    animation: var(--animate-pop);
 
     @media (min-width: 40rem) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -143,14 +203,100 @@
     justify-content: flex-end;
   }
 
-  .restoreRow {
+  .other {
     margin-top: 2rem;
+
+    @media (min-width: 48rem) {
+      margin-top: 2.5rem;
+    }
+  }
+
+  .otherHeading {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
-    border-top: 1px solid var(--line);
-    padding-top: 1.5rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    font-weight: 500;
+    color: var(--ink-3);
+
+    &::after {
+      content: "";
+      flex: 1;
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  .options {
+    margin-top: 0.5rem;
+    display: grid;
+    gap: 0.125rem;
+    margin-inline: -0.625rem;
+  }
+
+  .option {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: var(--radius-md);
+    padding: 0.625rem;
+    text-align: left;
+    transition: background-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--hover);
+
+        & .optionChevron {
+          color: var(--ink-2);
+        }
+      }
+    }
+
+    &:active:not(:disabled) {
+      background-color: var(--hover);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+    }
+  }
+
+  .optionIcon {
+    display: flex;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    background-color: var(--sunken);
     color: var(--ink-2);
+  }
+
+  .optionBody {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .optionTitle {
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .optionHint {
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+
+  .optionChevron {
+    flex-shrink: 0;
+    color: var(--ink-3);
+    transition: color var(--duration-color);
   }
 }

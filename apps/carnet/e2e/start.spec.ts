@@ -52,6 +52,18 @@ test("landing: consent, language, privacy page", async ({ page }) => {
     await page.getByRole("radio", { name: "FR", exact: true }).click();
   });
 
+  await test.step("no horizontal scroll on a phone", async () => {
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    if (size) await page.setViewportSize(size);
+  });
+
   await test.step("the privacy page names the AI providers", async () => {
     await page.getByRole("link", { name: "Confidentialité" }).first().click();
     await expect(
@@ -73,7 +85,18 @@ test("welcome: a profile in a few fields", async ({ page }) => {
   await dismissConsent(page);
   await page.screenshot({ path: test.info().outputPath("welcome-fr.png") });
 
-  await page.getByRole("button", { name: /Créer mon profil/ }).click();
+  const others = page.getByRole("region", { name: "Autres options" });
+  await expect(
+    others.getByRole("button", { name: /Explorer la démo/ }),
+  ).toBeVisible();
+  await expect(
+    others.getByRole("button", { name: /Restaurer une sauvegarde/ }),
+  ).toBeVisible();
+
+  const create = page.getByRole("button", { name: /Créer mon profil/ });
+  await create.click();
+  await expect(create).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByLabel("Prénom et nom")).toBeFocused();
   await page.getByLabel("Prénom et nom").fill("Alex Exemple");
   await page.getByLabel("Titre").fill("Comptable");
   await page.getByLabel("E-mail").fill("alex@example.org");

@@ -8,7 +8,12 @@ import { formatSize } from "~/components/file-list";
 import { Icon } from "~/components/icons";
 import { InfoPopover } from "~/components/info-popover";
 import { Dialog, toast, toastError, undoToast } from "~/components/overlays";
-import { IncomingDetails, RestoreButton } from "~/components/restore";
+import {
+  chooseFolder,
+  FolderDataDialog,
+  type PickedFolder,
+  RestoreButton,
+} from "~/components/restore";
 import { Badge, Button, Card, Checkbox } from "~/components/ui";
 import { t, tPlural } from "~/i18n";
 import { downloadBackup } from "~/lib/backup";
@@ -20,8 +25,6 @@ import { useStore } from "~/lib/store";
 import {
   connectFolder,
   keepBrowserVersion,
-  type Picked,
-  pickFolder,
   reconnect,
   stopSync,
   syncNow,
@@ -115,9 +118,7 @@ function Protection() {
 
 function SyncFolderRow() {
   const meta = useMeta();
-  const [picked, setPicked] = useState<Extract<Picked, { ok: true }> | null>(
-    null,
-  );
+  const [picked, setPicked] = useState<PickedFolder | null>(null);
   const [busy, setBusy] = useState("");
   const run = (name: string, action: () => Promise<unknown>) => async () => {
     setBusy(name);
@@ -130,12 +131,8 @@ function SyncFolderRow() {
   };
 
   const choose = run("choose", async () => {
-    const result = await pickFolder();
+    const result = await chooseFolder();
     if (!result) return;
-    if (!result.ok) {
-      toast(result.reason, { tone: "error", duration: 12_000 });
-      return;
-    }
     if (result.existing) setPicked(result);
     else {
       await connectFolder(result, "browser");
@@ -272,38 +269,13 @@ function SyncFolderRow() {
         )}
       </div>
 
-      <Dialog
-        open={Boolean(picked)}
+      <FolderDataDialog
+        picked={picked}
+        busy={busy}
         onClose={() => setPicked(null)}
-        title={t("settings.thisFolderAlreadyHoldsData")}
-        width="md"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setPicked(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button busy={busy === "browser"} onClick={keep("browser")}>
-              {t("settings.overwriteWithThisBrowser")}
-            </Button>
-            <Button
-              variant="primary"
-              busy={busy === "folder"}
-              onClick={keep("folder")}
-            >
-              {t("settings.useTheFolder")}
-            </Button>
-          </>
-        }
-      >
-        {picked?.existing && (
-          <div className={styles.subStack}>
-            <IncomingDetails incoming={picked.existing} />
-            <p className={styles.metaText}>
-              {t("settings.useTheFolderReplacesThis")}
-            </p>
-          </div>
-        )}
-      </Dialog>
+        onKeep={(which) => void keep(which)()}
+        canOverwrite
+      />
     </div>
   );
 }

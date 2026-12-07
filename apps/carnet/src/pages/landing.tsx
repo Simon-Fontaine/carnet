@@ -1,6 +1,7 @@
 /**
- * The landing page ("/" before starting, and /about): what Carnet does,
- * screenshots of the demo, the privacy promise, and the way in.
+ * The landing page ("/" before starting, and /about): a hero with the way
+ * in, three chapters with screenshots of the demo, what happens to your
+ * data, and the way in again.
  */
 import { cn } from "@carnet/core/cn";
 import { type ReactNode, useState } from "react";
@@ -15,20 +16,28 @@ import { useDark } from "~/lib/theme";
 import { Link, navigate } from "~/router";
 import styles from "./landing.module.css";
 
+type ShotName = "today" | "today-phone" | "editor" | "report";
+
+/** Phone shots are 390 × 720 at 2×, the others 1440 × 900 at 1.5×. */
+const size = (name: ShotName) =>
+  name.endsWith("-phone")
+    ? { width: 780, height: 1440 }
+    : { width: 1440, height: 900 };
+
 /**
- * A screenshot of the demo in the interface's language and theme; `phone`
- * has a narrower one for small screens.
+ * A screenshot of the demo in the interface's language and theme; `small`
+ * takes its place on screens under 640 px.
  */
 function Shot({
   name,
+  small,
   alt,
-  phone = false,
   eager = false,
   className,
 }: {
-  name: "today" | "editor" | "report";
+  name: ShotName;
+  small?: ShotName;
   alt: string;
-  phone?: boolean;
   eager?: boolean;
   className?: string;
 }) {
@@ -41,34 +50,78 @@ function Shot({
   const [failed, setFailed] = useState("");
   const variant = failed === wanted && wanted !== fallback ? fallback : wanted;
   if (failed === variant) return null;
-  const src = (shot: string) => `/screens/${shot}-${variant}.webp`;
+  const src = (shot: ShotName) => `/screens/${shot}-${variant}.webp`;
   return (
-    <figure className={cn(styles.shot, className)}>
-      <picture>
-        {phone && (
-          <source
-            media="(max-width: 639px)"
-            srcSet={src(`${name}-phone`)}
-            width={780}
-            height={1440}
-          />
-        )}
-        <img
-          src={src(name)}
-          alt={alt}
-          width={1440}
-          height={900}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-          onError={() => setFailed(variant)}
-          className={styles.shotImg}
+    <picture className={className}>
+      {small && (
+        <source
+          media="(max-width: 639px)"
+          srcSet={src(small)}
+          {...size(small)}
         />
-      </picture>
-    </figure>
+      )}
+      <img
+        src={src(name)}
+        alt={alt}
+        {...size(name)}
+        loading={eager ? "eager" : "lazy"}
+        decoding="async"
+        onError={() => setFailed(variant)}
+        className={styles.shotImg}
+      />
+    </picture>
   );
 }
 
-function Feature({
+/** A chapter of the story: what it does, then what it looks like. */
+function Chapter({
+  id,
+  index,
+  kicker,
+  title,
+  text,
+  points,
+  flip = false,
+  children,
+}: {
+  id: string;
+  index: string;
+  kicker: string;
+  title: string;
+  text: string;
+  points: string[];
+  flip?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <article
+      className={cn(styles.chapter, flip && styles.chapterFlip)}
+      aria-labelledby={id}
+    >
+      <div className={styles.chapterCopy}>
+        <p className={styles.kicker}>
+          <span className={styles.kickerIndex}>{index}</span>
+          {kicker}
+        </p>
+        <h2 id={id} className={styles.chapterTitle}>
+          {title}
+        </h2>
+        <p className={styles.chapterText}>{text}</p>
+        <ul className={styles.points}>
+          {points.map((point) => (
+            <li key={point} className={styles.point}>
+              <Icon name="check" size="sm" className={styles.pointIcon} />
+              {point}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={styles.stage}>{children}</div>
+    </article>
+  );
+}
+
+function Pledge({
   icon,
   title,
   children,
@@ -78,38 +131,13 @@ function Feature({
   children: string;
 }) {
   return (
-    <li className={styles.feature}>
-      <span className={styles.featureIcon}>
+    <li className={styles.promise}>
+      <span className={styles.promiseIcon}>
         <Icon name={icon} />
       </span>
-      <div>
-        <h3 className={styles.featureTitle}>{title}</h3>
-        <p className={styles.featureBody}>{children}</p>
-      </div>
+      <h3 className={styles.promiseTitle}>{title}</h3>
+      <p className={styles.promiseText}>{children}</p>
     </li>
-  );
-}
-
-/** A screenshot and what it shows, side by side from lg up. */
-function Closer({
-  title,
-  text,
-  shot,
-  flip = false,
-}: {
-  title: string;
-  text: string;
-  shot: ReactNode;
-  flip?: boolean;
-}) {
-  return (
-    <div className={styles.closer}>
-      <div className={cn(styles.closerCopy, flip && styles.closerCopyFlip)}>
-        <h3 className={styles.closerTitle}>{title}</h3>
-        <p className={styles.closerText}>{text}</p>
-      </div>
-      <div className={styles.closerShot}>{shot}</div>
-    </div>
   );
 }
 
@@ -131,6 +159,18 @@ export default function Landing() {
 
   const way = started ? "/" : "/welcome";
   const wayIn = started ? t("common.openCarnet") : t("common.getStarted");
+  const actions = (
+    <div className={styles.actions}>
+      <ButtonLink href={way} variant="primary" className={styles.big}>
+        {wayIn}
+      </ButtonLink>
+      {!started && (
+        <Button className={styles.big} busy={busy} onClick={demo}>
+          {t("landing.tryTheDemo")}
+        </Button>
+      )}
+    </div>
+  );
 
   return (
     <PublicFrame
@@ -140,143 +180,142 @@ export default function Landing() {
         </ButtonLink>
       }
     >
-      <section className={cn(styles.container, styles.hero)}>
-        <div className={styles.heroInner}>
-          <h1 className={styles.heroTitle}>
-            {t("landing.yourJobSearchInGood")}
-          </h1>
-          <p className={styles.heroLead}>
-            {t("landing.applicationsActivitiesCvsAndLetters")}
-          </p>
-          <div className={styles.heroActions}>
-            <ButtonLink href={way} variant="primary" className={styles.big}>
-              {wayIn}
-            </ButtonLink>
-            {!started && (
-              <Button className={styles.big} busy={busy} onClick={demo}>
-                {t("landing.tryTheDemo")}
-              </Button>
-            )}
+      <section className={styles.hero}>
+        <div className={cn(styles.container, styles.heroGrid)}>
+          <div className={styles.heroCopy}>
+            <h1 className={styles.heroTitle}>
+              {t("landing.yourJobSearchInGood")}
+            </h1>
+            <p className={styles.heroLead}>
+              {t("landing.followEveryApplicationTailor")}
+            </p>
+            {actions}
+            <ul className={styles.facts}>
+              <li className={styles.fact}>
+                <Icon name="check" size="xs" />
+                {t("landing.freeNoAccount")}
+              </li>
+              <li className={styles.fact}>
+                <Icon name="check" size="xs" />
+                {t("landing.worksOffline")}
+              </li>
+              <li className={styles.fact}>
+                <Icon name="check" size="xs" />
+                {t("landing.openSource")}
+              </li>
+            </ul>
           </div>
-          <ul className={styles.heroTrust}>
-            <li className={styles.heroTrustItem}>
-              <Icon name="check" size="xs" />
-              {t("landing.freeNoAccount")}
-            </li>
-            <li className={styles.heroTrustItem}>
-              <Icon name="lock" size="xs" />
-              {t("landing.yourDataStaysOnYour")}
-            </li>
-          </ul>
-        </div>
-        <Shot
-          name="today"
-          phone
-          eager
-          alt={t("landing.carnetsTodayPageFollowUps")}
-          className={styles.heroShot}
-        />
-      </section>
-
-      <section
-        className={cn(styles.container, styles.section)}
-        aria-labelledby="features"
-      >
-        <h2 id="features" className={styles.sectionHeading}>
-          {t("landing.everythingYouNeedNothingMore")}
-        </h2>
-        <ul className={styles.featuresGrid}>
-          <Feature
-            icon="applications"
-            title={t("landing.everyApplicationFollowed")}
-          >
-            {t("landing.whereYouStandWhatsWaiting")}
-          </Feature>
-          <Feature icon="documents" title={t("landing.aCvForEachOffer")}>
-            {t("landing.oneProfileForAllYour")}
-          </Feature>
-          <Feature icon="report" title={t("landing.theRecordReadyToHand")}>
-            {t("landing.yourApplicationsAndActivitiesOver")}
-          </Feature>
-          <Feature icon="sparkles" title={t("landing.anAssistantIfYouLike")}>
-            {t("landing.itTailorsYourCvsAnd")}
-          </Feature>
-          <Feature icon="archive" title={t("landing.proofInTheRightPlace")}>
-            {t("landing.sentPdfsAndAcknowledgementsAttached")}
-          </Feature>
-          <Feature icon="globe" title={t("landing.anywhereEvenOffline")}>
-            {t("landing.installsOnAComputerOr")}
-          </Feature>
-        </ul>
-      </section>
-
-      <section
-        className={cn(styles.container, styles.section)}
-        aria-labelledby="closer"
-      >
-        <h2 id="closer" className={styles.sectionHeading}>
-          {t("landing.aCloserLook")}
-        </h2>
-        <div className={styles.closerList}>
-          <Closer
-            title={t("landing.youWriteOnThePage")}
-            text={t("landing.theCvIsEditedExactly")}
-            shot={<Shot name="editor" alt={t("landing.theCvEditorTheA4")} />}
-          />
-          <Closer
-            flip
-            title={t("landing.theRecordInOneClick")}
-            text={t("landing.pickThePeriodApplicationsAnswers")}
-            shot={
-              <Shot name="report" alt={t("landing.theJobSearchRecordWith")} />
-            }
+          <Shot
+            name="today"
+            small="today-phone"
+            eager
+            alt={t("landing.carnetsTodayPageFollowUps")}
+            className={styles.heroShot}
           />
         </div>
       </section>
 
-      <section className={styles.privacyBand} aria-labelledby="privacy">
-        <div className={cn(styles.container, styles.privacyGrid)}>
-          <div>
-            <span className={styles.privacyIcon}>
-              <Icon name="lock" />
-            </span>
-            <h2 id="privacy" className={styles.privacyHeading}>
-              {t("landing.yourDataStaysOnYour2")}
-            </h2>
-            <Link href="/privacy" className={styles.privacyLink}>
-              {t("landing.readThePrivacyPolicy")}
-            </Link>
-          </div>
-          <ul className={styles.privacyList}>
-            <li>
-              <strong>{t("landing.noAccountNoServer")}</strong>{" "}
-              {t("landing.whatYouEnterStaysIn")}
-            </li>
-            <li>
-              <strong>{t("landing.simpleBackups")}</strong>{" "}
-              {t("landing.aZipFileToDownload")}
-            </li>
-            <li>
-              <strong>{t("landing.aiOnlyIfYouWant")}</strong>{" "}
-              {t("landing.yourRequestsThenGoStraight")}
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <section className={cn(styles.container, styles.ctaSection)}>
-        <h2 className={styles.ctaHeading}>
-          {started
-            ? t("landing.yourNotebookIsWaiting")
-            : t("landing.readyToStart")}
-        </h2>
-        <ButtonLink
-          href={way}
-          variant="primary"
-          className={cn(styles.big, styles.ctaBtn)}
+      <div className={cn(styles.container, styles.story)}>
+        <Chapter
+          id="daily"
+          index="01"
+          kicker={t("landing.everyDay")}
+          title={t("landing.knowWhatToDoNext")}
+          text={t("landing.todayGathersYourFollowUps")}
+          points={[
+            t("landing.aReminderWhenAnApplication"),
+            t("landing.activitiesLoggedInAFew"),
+            t("landing.onYourPhoneAsOn"),
+          ]}
         >
-          {wayIn}
-        </ButtonLink>
+          <Shot
+            name="today-phone"
+            small="today"
+            alt={t("landing.carnetsTodayPageFollowUps")}
+            className={cn(styles.stageShot, styles.stagePhone)}
+          />
+        </Chapter>
+        <Chapter
+          id="editor"
+          index="02"
+          flip
+          kicker={t("landing.theEditor")}
+          title={t("landing.writeOnThePageYoull")}
+          text={t("landing.cvsAndLettersAreEdited")}
+          points={[
+            t("landing.oneProfileForEveryCv"),
+            t("landing.cleanPdfsWithClickableLinks"),
+            t("landing.theAssistantSuggestsInBlue"),
+          ]}
+        >
+          <Shot
+            name="editor"
+            alt={t("landing.theCvEditorTheA4")}
+            className={styles.stageShot}
+          />
+        </Chapter>
+        <Chapter
+          id="record"
+          index="03"
+          kicker={t("landing.theRecord")}
+          title={t("landing.proveYourSearchInOne")}
+          text={t("landing.pickAPeriodApplicationsReplies")}
+          points={[
+            t("landing.sentDocumentsKeptUnchangedWith"),
+            t("landing.acknowledgementsAndRepliesFiled"),
+          ]}
+        >
+          <Shot
+            name="report"
+            alt={t("landing.theJobSearchRecordWith")}
+            className={styles.stageShot}
+          />
+        </Chapter>
+      </div>
+
+      <section className={styles.trust} aria-labelledby="trust">
+        <div className={styles.container}>
+          <h2 id="trust" className={styles.trustHeading}>
+            {t("landing.yourDataStaysOnYour")}
+          </h2>
+          <ul className={styles.promises}>
+            <Pledge icon="lock" title={t("landing.storedInYourBrowser")}>
+              {t("landing.noAccountNoServerNo")}
+            </Pledge>
+            <Pledge icon="sparkles" title={t("landing.aiOnYourTerms")}>
+              {t("landing.offUntilYouConnectOpenrouter")}
+            </Pledge>
+            <Pledge icon="globe" title={t("landing.openSource")}>
+              {t("landing.underTheAgpl30Licence")}
+            </Pledge>
+          </ul>
+          <div className={styles.trustLinks}>
+            <Link href="/privacy" className={styles.trustLink}>
+              {t("landing.readThePrivacyPolicy")}
+              <Icon name="arrowRight" size="sm" />
+            </Link>
+            <a
+              href="https://github.com/Simon-Fontaine/carnet"
+              target="_blank"
+              rel="noreferrer"
+              className={styles.trustLink}
+            >
+              {t("landing.sourceCodeOnGithub")}
+              <Icon name="arrowRightUp" size="sm" />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section className={cn(styles.container, styles.closing)}>
+        <div className={styles.closingPanel}>
+          <h2 className={styles.closingHeading}>
+            {started
+              ? t("landing.yourNotebookIsWaiting")
+              : t("landing.readyToStart")}
+          </h2>
+          {actions}
+        </div>
       </section>
     </PublicFrame>
   );

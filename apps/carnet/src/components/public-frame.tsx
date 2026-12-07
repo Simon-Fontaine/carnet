@@ -19,34 +19,56 @@ export function PublicFrame({
         {t("shell.skipToContent")}
       </a>
       <header className={styles.header}>
-        <Logo withName />
-        <div className={styles.controls}>
-          <ThemeSwitch />
-          <LanguageSwitch />
-          {/* Small screens: no room. The landing has its own buttons. */}
-          {action && <div className={styles.actionWrap}>{action}</div>}
+        <div className={styles.headerInner}>
+          <Logo withName />
+          <div className={styles.controls}>
+            <ThemeSwitch />
+            <LanguageSwitch />
+            {/* Small screens: no room. The landing has its own buttons. */}
+            {action && <div className={styles.actionWrap}>{action}</div>}
+          </div>
         </div>
       </header>
       <main id="content" className={styles.main}>
         {children}
       </main>
       <footer className={styles.footer}>
-        <Link href="/about" className={styles.footerLink}>
-          {t("publicFrame.about")}
-        </Link>
-        <Link href="/privacy" className={styles.footerLink}>
-          {t("nav.privacy")}
-        </Link>
-        <ConsentLink className={styles.footerLink} />
-        <a
-          href="https://github.com/Simon-Fontaine/carnet"
-          target="_blank"
-          rel="noreferrer"
-          className={styles.footerLink}
-        >
-          {t("shell.sourceCodeAgpl30")}
-        </a>
-        <Credit className={styles.credit} />
+        <div className={styles.footerInner}>
+          <div className={styles.brand}>
+            <Logo withName />
+            <p className={styles.tagline}>
+              {t("publicFrame.theJobSearchNotebookThat")}
+            </p>
+          </div>
+          <ul className={styles.links}>
+            <li>
+              <Link href="/about" className={styles.footerLink}>
+                {t("publicFrame.about")}
+              </Link>
+            </li>
+            <li>
+              <Link href="/privacy" className={styles.footerLink}>
+                {t("nav.privacy")}
+              </Link>
+            </li>
+            <li>
+              <ConsentLink className={styles.footerLink} />
+            </li>
+            <li>
+              <a
+                href="https://github.com/Simon-Fontaine/carnet"
+                target="_blank"
+                rel="noreferrer"
+                className={styles.footerLink}
+              >
+                {t("shell.sourceCodeAgpl30")}
+              </a>
+            </li>
+          </ul>
+        </div>
+        <div className={styles.footerBottom}>
+          <Credit />
+        </div>
       </footer>
     </div>
   );

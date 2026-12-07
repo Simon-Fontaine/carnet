@@ -1,8 +1,9 @@
 /**
- * /welcome — the first start: the interface's language, then a profile
- * (written in a few fields, or imported from an existing CV), a backup to
- * restore, or the demo.
+ * /welcome — the first start. Two main ways in (import an existing CV, or
+ * a profile in a few fields), then quieter ones: the demo, a backup to
+ * restore, a sync folder to pick up from.
  */
+import { cn } from "@carnet/core/cn";
 import { emptyProfile, type Profile } from "@carnet/core/profile";
 import {
   type FormEvent,
@@ -11,17 +12,25 @@ import {
   Suspense,
   useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
 import { Icon, type IconName } from "~/components/icons";
+import { InfoPopover } from "~/components/info-popover";
 import { toast, toastError } from "~/components/overlays";
 import { PhoneField } from "~/components/phone-field";
 import { PublicFrame } from "~/components/public-frame";
-import { RestoreButton } from "~/components/restore";
-import { Button, Field, Input, Spinner } from "~/components/ui";
+import {
+  chooseFolder,
+  FolderDataDialog,
+  type PickedFolder,
+  RestoreButton,
+} from "~/components/restore";
+import { Badge, Button, Field, Input, Spinner } from "~/components/ui";
 import { type Lang, t, uiLang, useUiLang } from "~/i18n";
 import { startWith } from "~/lib/actions";
 import { startDemo } from "~/lib/demo";
+import { connectFolder, syncSupported } from "~/lib/sync";
 import { navigate, useSearchParams } from "~/router";
 import styles from "./welcome.module.css";
 
@@ -29,19 +38,75 @@ const ImportCv = lazy(() =>
   import("~/ai/import-cv").then((m) => ({ default: m.ImportCv })),
 );
 
-function Choice({
+/** One of the two main ways in: a large card. */
+function Path({
   icon,
   title,
+  badge,
   children,
   onClick,
-  open,
-  busy,
+  primary = false,
+  expanded,
+  controls,
 }: {
   icon: IconName;
   title: string;
+  badge?: string;
   children: ReactNode;
   onClick: () => void;
-  open?: boolean;
+  primary?: boolean;
+  expanded?: boolean;
+  controls?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={expanded}
+      aria-controls={expanded ? controls : undefined}
+      className={cn(styles.path, primary && styles.pathPrimary)}
+    >
+      <span className={styles.pathTop}>
+        <span className={styles.pathIcon}>
+          <Icon name={icon} />
+        </span>
+        {badge && (
+          <Badge tone="accent" className={styles.pathBadge}>
+            {badge}
+          </Badge>
+        )}
+      </span>
+      <span className={styles.pathTitle}>
+        {title}
+        <Icon
+          name={
+            expanded === undefined
+              ? "arrowRight"
+              : expanded
+                ? "chevronDown"
+                : "chevronRight"
+          }
+          size="sm"
+          className={styles.pathArrow}
+        />
+      </span>
+      <span className={styles.pathDesc}>{children}</span>
+    </button>
+  );
+}
+
+/** One of the quieter ways in: a single line. */
+function Option({
+  icon,
+  title,
+  hint,
+  onClick,
+  busy = false,
+}: {
+  icon: IconName;
+  title: string;
+  hint: string;
+  onClick: () => void;
   busy?: boolean;
 }) {
   return (
@@ -49,26 +114,22 @@ function Choice({
       type="button"
       disabled={busy}
       onClick={onClick}
-      aria-expanded={open}
-      className={styles.choice}
+      className={styles.option}
     >
-      <span className={styles.choiceIcon}>
-        {busy ? <Spinner /> : <Icon name={icon} />}
+      <span className={styles.optionIcon}>
+        {busy ? <Spinner /> : <Icon name={icon} size="sm" />}
       </span>
-      <span className={styles.choiceBody}>
-        <span className={styles.choiceTitle}>{title}</span>
-        <span className={styles.choiceDesc}>{children}</span>
+      <span className={styles.optionBody}>
+        <span className={styles.optionTitle}>{title}</span>
+        <span className={styles.optionHint}>{hint}</span>
       </span>
-      <Icon
-        name={open ? "chevronDown" : "chevronRight"}
-        className={styles.choiceChevron}
-      />
+      <Icon name="chevronRight" size="sm" className={styles.optionChevron} />
     </button>
   );
 }
 
 /** The few fields that start a profile; the rest is written in Profil. */
-function ProfileForm({ lang }: { lang: Lang }) {
+function ProfileForm({ id, lang }: { id: string; lang: Lang }) {
   const [name, setName] = useState("");
   const [headline, setHeadline] = useState("");
   const [email, setEmail] = useState("");
@@ -76,6 +137,12 @@ function ProfileForm({ lang }: { lang: Lang }) {
   const phoneId = useId();
   const [city, setCity] = useState("");
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  // Opened on purpose: straight to the first field.
+  useEffect(() => {
+    form.current?.querySelector("input")?.focus();
+  }, []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -103,7 +170,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
   };
 
   return (
-    <form onSubmit={submit} className={styles.form}>
+    <form ref={form} id={id} onSubmit={submit} className={styles.form}>
       <Field label={t("welcome.fullName")}>
         <Input
           value={name}
@@ -159,6 +226,57 @@ function ProfileForm({ lang }: { lang: Lang }) {
   );
 }
 
+/** Pick up from a sync folder another browser or computer fills. */
+function FolderOption() {
+  const [picked, setPicked] = useState<PickedFolder | null>(null);
+  const [busy, setBusy] = useState("");
+
+  const choose = async () => {
+    setBusy("choose");
+    try {
+      const result = await chooseFolder();
+      if (result?.existing) setPicked(result);
+      else if (result)
+        toast(t("welcome.thisFolderHoldsNoCarnet"), { duration: 10_000 });
+    } catch (error) {
+      toastError(error);
+    }
+    setBusy("");
+  };
+
+  const take = async () => {
+    if (!picked) return;
+    setBusy("folder");
+    try {
+      await connectFolder(picked, "folder");
+      setPicked(null);
+      navigate("/");
+      toast(t("settings.theFoldersDataWasRestored"));
+    } catch (error) {
+      toastError(error);
+    }
+    setBusy("");
+  };
+
+  return (
+    <>
+      <Option
+        icon="folder"
+        title={t("welcome.openASyncFolder")}
+        hint={t("welcome.pickUpWhereAnotherBrowser")}
+        busy={busy === "choose"}
+        onClick={() => void choose()}
+      />
+      <FolderDataDialog
+        picked={picked}
+        busy={busy}
+        onClose={() => setPicked(null)}
+        onKeep={() => void take()}
+      />
+    </>
+  );
+}
+
 export default function Welcome() {
   const lang = useUiLang();
   const params = useSearchParams();
@@ -170,6 +288,8 @@ export default function Welcome() {
   }, [returnImport]);
   const [writing, setWriting] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
+  const formId = useId();
+  const otherId = useId();
 
   const imported = (profile: Profile) =>
     startWith(profile, uiLang())
@@ -180,61 +300,89 @@ export default function Welcome() {
       })
       .catch(toastError);
 
+  const demo = () => {
+    if (demoBusy) return;
+    setDemoBusy(true);
+    startDemo(lang)
+      .then(() => navigate("/"))
+      .catch((error) => {
+        setDemoBusy(false);
+        toastError(error);
+      });
+  };
+
   return (
     <PublicFrame>
       <div className={styles.wrap}>
         <h1 className={styles.title}>{t("welcome.welcomeToCarnet")}</h1>
-        <p className={styles.privacyNote}>
-          <Icon name="lock" className={styles.privacyIcon} />
-          <span>
-            <strong>{t("welcome.yourDataStaysOnYour")}</strong>{" "}
-            {t("welcome.carnetStoresItInThis")}
-          </span>
-        </p>
+        <div className={styles.lead}>
+          <p>{t("welcome.chooseHowToBegin")}</p>
+          <InfoPopover
+            inline
+            align="start"
+            label={t("welcome.aboutYourData")}
+            title={t("welcome.yourDataStaysOnYour")}
+          >
+            <p>{t("welcome.carnetStoresItInThis")}</p>
+          </InfoPopover>
+        </div>
 
-        <h2 className={styles.subheading}>{t("welcome.howWouldYouLikeTo")}</h2>
-        <div className={styles.choices}>
-          <div>
-            <Choice
-              icon="profile"
-              title={t("welcome.createMyProfile")}
-              onClick={() => setWriting(!writing)}
-              open={writing}
-            >
-              {t("welcome.aFewDetailsToBegin")}
-            </Choice>
-            {writing && <ProfileForm lang={lang} />}
-          </div>
-          <Choice
+        <div className={styles.paths}>
+          <Path
+            primary
             icon="upload"
             title={t("welcome.importMyExistingCv")}
+            badge={t("welcome.fastest")}
             onClick={() => setImporting(true)}
           >
-            {t("welcome.pasteTheTextOfYour")}
-          </Choice>
-          <Choice
-            icon="sparkles"
-            busy={demoBusy}
-            title={t("welcome.tryTheDemo")}
-            onClick={() => {
-              if (demoBusy) return;
-              setDemoBusy(true);
-              startDemo(lang)
-                .then(() => navigate("/"))
-                .catch((error) => {
-                  setDemoBusy(false);
-                  toastError(error);
-                });
-            }}
+            {t("welcome.pasteItsTextAnAi")}
+          </Path>
+          <Path
+            icon="profile"
+            title={t("welcome.createMyProfile")}
+            expanded={writing}
+            controls={formId}
+            onClick={() => setWriting(!writing)}
           >
-            {t("welcome.anImaginaryJobSearchTo")}
-          </Choice>
+            {t("welcome.nameHeadlineContactDetailsThe")}
+          </Path>
         </div>
+        {writing && <ProfileForm id={formId} lang={lang} />}
 
-        <div className={styles.restoreRow}>
-          <span>{t("welcome.alreadyHaveACarnetBackup")}</span>
-          <RestoreButton />
-        </div>
+        <section className={styles.other} aria-labelledby={otherId}>
+          <h2 id={otherId} className={styles.otherHeading}>
+            {t("welcome.otherOptions")}
+          </h2>
+          <ul className={styles.options}>
+            <li>
+              <Option
+                icon="sparkles"
+                title={t("welcome.exploreTheDemo")}
+                hint={t("welcome.aFictionalJobSearchCleared")}
+                busy={demoBusy}
+                onClick={demo}
+              />
+            </li>
+            <li>
+              <RestoreButton
+                trigger={(choose, busy) => (
+                  <Option
+                    icon="restore"
+                    title={t("restore.restoreABackup")}
+                    hint={t("welcome.aZipOrJsonFile")}
+                    busy={busy}
+                    onClick={choose}
+                  />
+                )}
+              />
+            </li>
+            {syncSupported() && (
+              <li>
+                <FolderOption />
+              </li>
+            )}
+          </ul>
+        </section>
       </div>
       {importing && (
         <Suspense fallback={null}>

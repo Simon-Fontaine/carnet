@@ -356,12 +356,6 @@
     color: var(--ink);
   }
 
-  .subStack {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
   .eraseBody {
     display: flex;
     flex-direction: column;

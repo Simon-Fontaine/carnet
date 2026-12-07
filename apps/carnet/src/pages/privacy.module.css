@@ -59,7 +59,8 @@
 
   .h2 {
     margin-top: 2.5rem;
-    scroll-margin-top: 1.5rem;
+    /* Clear of the sticky header (3.75rem). */
+    scroll-margin-top: 5.25rem;
     font-family: var(--font-display);
     font-size: var(--text-xl);
     line-height: var(--leading-xl);
@@ -70,7 +71,8 @@
 
   .h3 {
     margin-top: 1.5rem;
-    scroll-margin-top: 1.5rem;
+    /* Clear of the sticky header (3.75rem). */
+    scroll-margin-top: 5.25rem;
     font-weight: 600;
     color: var(--ink);
   }

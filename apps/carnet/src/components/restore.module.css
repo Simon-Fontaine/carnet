@@ -29,6 +29,12 @@
     gap: 1rem;
   }
 
+  .note {
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-2);
+  }
+
   .warn {
     display: flex;
     flex-direction: column;
