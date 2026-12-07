@@ -50,6 +50,18 @@ function withOffer(demo: Store, id: string): Store {
 }
 
 /**
+ * How far the page scrolls sideways, against the layout viewport: on a phone,
+ * window.innerWidth widens to whatever overflows, so it would always say 0.
+ */
+function sideways(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+}
+
+/**
  * The panel opens against its anchor: under it, or over it when there is no
  * room below; and inside the window.
  */
@@ -326,9 +338,7 @@ test.describe("phone", () => {
       for (const [name, path] of paths) {
         await page.goto(path);
         await settled(page);
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
-        );
+        const overflow = await sideways(page);
         expect
           .soft(overflow, `no sideways scrolling on ${path} (${theme})`)
           .toBeLessThanOrEqual(1);
@@ -414,9 +424,7 @@ test.describe("phone", () => {
     await expect(
       page.getByRole("button", { name: /Ajouter une section/ }),
     ).toBeVisible();
-    const editorOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
+    const editorOverflow = await sideways(page);
     expect
       .soft(editorOverflow, "no sideways scrolling in mobile editor")
       .toBeLessThanOrEqual(1);
@@ -1431,6 +1439,36 @@ test.describe("tablet", () => {
     expect(tipBox?.x ?? 0).toBeGreaterThanOrEqual(
       (tabletBox?.x ?? 0) + (tabletBox?.width ?? 0) - 1,
     );
+  });
+
+  test("the editor's header: whole at every width, one switcher", async ({
+    page,
+  }) => {
+    const demo = await startDemo(page);
+    // A draft with an application: the header's fullest.
+    const cv = demo.documents.find(
+      (d) => d.kind === "cv" && !d.sentAt && d.applicationId,
+    );
+    if (!cv) throw new Error("No CV in preparation for an application.");
+    await page.goto(`/editor/${cv.id}`);
+    await settled(page);
+    const header = page.locator("header").first();
+    for (const width of [1440, 1280, 1100, 1024, 900, 820, 768, 640, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect
+        .soft(await sideways(page), `no sideways scrolling at ${width}px`)
+        .toBe(0);
+      await expectContained(header, `editor header at ${width}px`);
+      await expect(
+        page.getByRole("button", { name: /Imprimer \/ PDF|^PDF$/ }),
+        `print at ${width}px`,
+      ).toBeInViewport({ ratio: 1 });
+      // In the header or in the strip under it, never both.
+      await expect(
+        page.getByRole("group", { name: "Changer de document" }),
+        `one CV | Letter switcher at ${width}px`,
+      ).toHaveCount(1);
+    }
   });
 });
 

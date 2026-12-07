@@ -25,6 +25,7 @@ import {
 } from "~/lib/actions";
 import { describe } from "~/lib/dates";
 import { openFile } from "~/lib/files";
+import { useMedia } from "~/lib/media";
 import type { Pagination } from "~/lib/paginate";
 import { useStore } from "~/lib/store";
 import { type Doc, fileDocumentId, isSentFile, type Lang } from "~/lib/types";
@@ -217,6 +218,10 @@ export function EditorHeader({
   const showMobileStrip = Boolean(
     application || pagination.pages > 1 || pagination.over,
   );
+  // The panel switches show their names from 80rem (.toggleLabel); below,
+  // they are icons whose name shows on hover, like the icon buttons beside them.
+  const named = useMedia("(min-width: 80rem)");
+  const hint = (label: string) => (named ? undefined : label);
 
   return (
     <>
@@ -235,12 +240,13 @@ export function EditorHeader({
             variant="secondary"
             aria-pressed={contentOpen && leftTab === "content"}
             onClick={() => toggleLeft("content")}
+            title={hint(t("editor.content"))}
             className={cn(
               styles.panelBtnCompact,
               contentOpen && leftTab === "content" && styles.panelBtnActive,
             )}
           >
-            <span className={styles.srOnlySm}>{t("editor.content")}</span>
+            <span className={styles.toggleLabel}>{t("editor.content")}</span>
           </Button>
         )}
         {application && (
@@ -249,12 +255,14 @@ export function EditorHeader({
             variant="secondary"
             aria-pressed={contentOpen && leftTab === "offer"}
             onClick={() => toggleLeft("offer")}
+            title={hint(t("editor.offer"))}
             className={cn(
-              styles.hideMd,
+              styles.panelBtnCompact,
+              styles.hideLg,
               contentOpen && leftTab === "offer" && styles.panelBtnActive,
             )}
           >
-            {t("editor.offer")}
+            <span className={styles.toggleLabel}>{t("editor.offer")}</span>
           </Button>
         )}
         {application && (
@@ -264,7 +272,7 @@ export function EditorHeader({
             siblings={siblings}
             onSwitch={onSwitchDoc}
             onCreate={onCreateCounterpart}
-            className={styles.hideMd}
+            className={styles.hideLg}
           />
         )}
         <span className={styles.divider} />
@@ -417,12 +425,13 @@ export function EditorHeader({
               variant="secondary"
               aria-pressed={assistantOpen}
               onClick={() => onAssistant(!assistantOpen)}
+              title={hint(t("nav.assistant"))}
               className={cn(
                 styles.panelBtnCompact,
                 assistantOpen && styles.panelBtnActive,
               )}
             >
-              <span className={styles.srOnlySm}>{t("nav.assistant")}</span>
+              <span className={styles.toggleLabel}>{t("nav.assistant")}</span>
             </Button>
           )}
           <Button variant="primary" icon="print" onClick={() => print(false)}>
