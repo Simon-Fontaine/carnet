@@ -217,6 +217,11 @@
         background-color: var(--bg);
       }
     }
+
+    &:active {
+      border-color: var(--line-strong);
+      background-color: var(--hover);
+    }
   }
 
   .faint {

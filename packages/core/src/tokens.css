@@ -35,10 +35,13 @@
     --green-soft: oklch(0.955 0.035 155);
     --red: oklch(0.53 0.18 27);
     --red-soft: oklch(0.955 0.025 25);
+    --red-press: oklch(0.47 0.17 27);
     --desk: oklch(0.93 0.008 80);
     --shadow-rgb: 40 28 12;
     /* One motion curve for both apps: a quick start and a soft landing. */
     --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* How much a button gives under a press or a tap. */
+    --press-scale: 0.97;
     color-scheme: light;
   }
 
@@ -67,6 +70,7 @@
     --green-soft: oklch(0.29 0.04 155);
     --red: oklch(0.74 0.14 25);
     --red-soft: oklch(0.3 0.06 25);
+    --red-press: oklch(0.68 0.14 25);
     --desk: oklch(0.15 0.005 60);
     --shadow-rgb: 0 0 0;
     color-scheme: dark;

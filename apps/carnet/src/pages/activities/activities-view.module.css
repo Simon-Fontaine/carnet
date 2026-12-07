@@ -224,6 +224,10 @@
         background-color: var(--bg);
       }
     }
+
+    &:active {
+      background-color: var(--hover);
+    }
   }
 
   .rowDate {

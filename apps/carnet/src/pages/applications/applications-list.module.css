@@ -126,6 +126,10 @@
       }
     }
 
+    &:active {
+      background-color: var(--hover);
+    }
+
     @container (width >= 40rem) {
       display: grid;
       grid-template-columns: minmax(0, 2.2fr) 8.5rem minmax(0, 1.5fr) minmax(

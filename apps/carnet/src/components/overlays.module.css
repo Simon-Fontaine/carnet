@@ -257,6 +257,10 @@
       }
     }
 
+    &:active:not(:disabled) {
+      background-color: var(--hover);
+    }
+
     &:disabled {
       opacity: 0.4;
     }
@@ -268,6 +272,10 @@
         &:hover {
           background-color: var(--red-soft);
         }
+      }
+
+      &:active:not(:disabled) {
+        background-color: var(--red-soft);
       }
     }
   }

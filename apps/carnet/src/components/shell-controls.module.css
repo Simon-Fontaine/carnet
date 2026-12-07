@@ -15,12 +15,19 @@
     line-height: var(--leading-xs);
     font-weight: 500;
     color: var(--ink);
-    transition: border-color var(--duration-color);
+    transition:
+      border-color var(--duration-color),
+      background-color var(--duration-color);
 
     @media (hover: hover) {
       &:hover {
         border-color: var(--line-strong);
       }
+    }
+
+    &:active {
+      border-color: var(--line-strong);
+      background-color: var(--hover);
     }
   }
 

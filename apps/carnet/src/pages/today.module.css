@@ -85,6 +85,11 @@
         background-color: var(--bg);
       }
     }
+
+    /* Only the row's link, not its action buttons. */
+    &:has(.rowLink:active) {
+      background-color: var(--hover);
+    }
   }
 
   .rowMain {
@@ -155,6 +160,10 @@
       &:hover {
         background-color: var(--bg);
       }
+    }
+
+    &:has(.rowLink:active) {
+      background-color: var(--hover);
     }
   }
 

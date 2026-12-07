@@ -9,6 +9,9 @@
   html {
     line-height: 1.5;
     -webkit-text-size-adjust: 100%;
+    /* No blue flash on tap in mobile browsers: controls give their own
+       :active feedback. Inherited by everything. */
+    -webkit-tap-highlight-color: transparent;
     tab-size: 4;
   }
 

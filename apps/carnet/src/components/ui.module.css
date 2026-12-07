@@ -15,7 +15,12 @@
     transition:
       color var(--duration-color),
       background-color var(--duration-color),
-      border-color var(--duration-color);
+      border-color var(--duration-color),
+      scale 100ms var(--ease-out);
+
+    &:active:not(:disabled) {
+      scale: var(--press-scale);
+    }
   }
 
   .buttonSm {
@@ -45,6 +50,10 @@
       }
     }
 
+    &:active:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
+
     &:disabled {
       opacity: 0.5;
     }
@@ -63,6 +72,11 @@
       }
     }
 
+    &:active:not(:disabled) {
+      background-color: var(--hover);
+      border-color: var(--line-strong);
+    }
+
     &:disabled {
       opacity: 0.5;
     }
@@ -76,6 +90,11 @@
         color: var(--ink);
         background-color: var(--hover);
       }
+    }
+
+    &:active:not(:disabled) {
+      color: var(--ink);
+      background-color: var(--hover);
     }
 
     &:disabled {
@@ -92,6 +111,10 @@
       }
     }
 
+    &:active:not(:disabled) {
+      background-color: var(--red-soft);
+    }
+
     &:disabled {
       opacity: 0.4;
     }
@@ -106,6 +129,10 @@
       &:hover {
         background-color: color-mix(in oklch, var(--red) 90%, transparent);
       }
+    }
+
+    &:active:not(:disabled) {
+      background-color: var(--red-press);
     }
 
     &:disabled {
@@ -130,6 +157,11 @@
         background-color: var(--hover);
         color: var(--ink);
       }
+    }
+
+    &:active:not(:disabled) {
+      background-color: var(--hover);
+      color: var(--ink);
     }
 
     &:disabled {
@@ -294,12 +326,18 @@
     transition:
       color var(--duration-color),
       background-color var(--duration-color),
-      border-color var(--duration-color);
+      border-color var(--duration-color),
+      scale 100ms var(--ease-out);
 
     @media (hover: hover) {
       &:hover {
         border-color: var(--ink-2);
       }
+    }
+
+    .checkbox:active:not([data-disabled]) & {
+      border-color: var(--ink-2);
+      scale: var(--press-scale);
     }
 
     &:has(:focus-visible) {
@@ -358,6 +396,11 @@
       }
     }
 
+    &:active:not([aria-checked="true"]) {
+      background-color: var(--hover);
+      color: var(--ink);
+    }
+
     &[data-size="sm"] {
       height: 1.5rem;
       padding-inline: 0.4375rem;
@@ -409,6 +452,7 @@
     color: var(--ink-2);
     transition:
       color var(--duration-color),
+      background-color var(--duration-color),
       border-color var(--duration-color);
 
     @media (hover: hover) {
@@ -416,6 +460,12 @@
         border-color: var(--line-strong);
         color: var(--ink);
       }
+    }
+
+    &:active {
+      background-color: var(--hover);
+      border-color: var(--line-strong);
+      color: var(--ink);
     }
 
     &[aria-checked="true"] {
@@ -468,6 +518,12 @@
         border-color: var(--line-strong);
         color: var(--ink);
       }
+    }
+
+    &:active {
+      background-color: var(--hover);
+      border-color: var(--line-strong);
+      color: var(--ink);
     }
 
     &[aria-pressed="true"] {

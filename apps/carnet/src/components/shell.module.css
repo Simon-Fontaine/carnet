@@ -256,6 +256,11 @@
       }
     }
 
+    &:active {
+      background-color: var(--hover);
+      color: var(--ink);
+    }
+
     & .navIcon {
       color: var(--ink-3);
     }
@@ -471,6 +476,11 @@
         background-color: var(--hover);
         color: var(--ink);
       }
+    }
+
+    &:active {
+      background-color: var(--hover);
+      color: var(--ink);
     }
   }
 
@@ -693,6 +703,10 @@
       &:hover {
         background-color: var(--hover);
       }
+    }
+
+    &:active {
+      background-color: var(--hover);
     }
   }
 

@@ -45,7 +45,7 @@
       scale 120ms ease;
 
     &:active {
-      scale: 0.97;
+      scale: var(--press-scale);
     }
   }
 
