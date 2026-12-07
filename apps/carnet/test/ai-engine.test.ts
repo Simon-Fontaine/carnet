@@ -14,6 +14,7 @@ import {
 } from "~/ai/privacy";
 import { readPasted } from "~/ai/prompt";
 import {
+  handleToolCall,
   pendingEditorProposals,
   setDraftLogged,
   stripTrailingFailedTurn,
@@ -584,6 +585,43 @@ describe("ai/chat & ai/proposals unified persistence and undo state machine", ()
         : true,
       false,
     );
+  });
+
+  it("names the document of every propose_edits batch, open in the editor or not", () => {
+    const store = emptyStore("fr");
+    const open = makeLetter();
+    const other = makeLetter({
+      id: "letter2",
+      title: "Lettre – Atelier Nord",
+      applicationId: null,
+    });
+    store.applications.push(makeApplication());
+    store.documents.push(open, other);
+    resetStore(store);
+    const propose = (id: string, input: object) =>
+      handleToolCall({
+        call: { id, name: "propose_edits", input },
+        store: getStore(),
+        conversation: null,
+        editorDoc: open,
+        pendingEditor: [],
+      });
+    const subject = { op: "set_text", key: "subject", text: "Candidature" };
+
+    // The open document, asked for from either thread: on the page, and named,
+    // so the workspace thread can still apply it from another page.
+    const live = propose("c-live", { edits: [subject] });
+    assert.equal(live.liveProposals?.length, 1);
+    assert.equal(live.handled.proposal?.kind, "doc_edits");
+    if (live.handled.proposal?.kind === "doc_edits")
+      assert.equal(live.handled.proposal.documentId, "letter1");
+
+    // Another draft: a review card for that one, never the open page.
+    const card = propose("c-card", { documentId: "letter2", edits: [subject] });
+    assert.equal(card.liveProposals, undefined);
+    if (card.handled.proposal?.kind === "doc_edits")
+      assert.equal(card.handled.proposal.documentId, "letter2");
+    else assert.fail("expected a doc_edits batch");
   });
 
   it("strips only the trailing failed turn and resets sent fingerprints for clean Retry", () => {

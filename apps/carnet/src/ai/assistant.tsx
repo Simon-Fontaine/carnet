@@ -342,7 +342,7 @@ function UnifiedChat({
           editor.onProposals(liveProposals);
         }
         const entry = handled.proposal;
-        if (entry?.kind === "doc_edits" && !entry.documentId)
+        if (entry?.kind === "doc_edits" && liveProposals)
           proposedDoc += entry.proposals.length;
         else if (entry?.kind === "draft_message") drafted++;
         else if (entry) proposedCards++;
@@ -432,10 +432,12 @@ function UnifiedChat({
           const entry = conversation.proposals[call.id];
 
           if (call.name === "propose_edits" && entry?.kind === "doc_edits") {
-            const isLive =
-              Boolean(editor) &&
-              (!entry.documentId || entry.documentId === editor?.doc.id);
-            if (isLive && editor) {
+            // Older batches may name no document: in a document's own thread
+            // they are its; in the workspace thread, nobody knows whose.
+            const targetId =
+              entry.documentId ??
+              (conversation.id === OVERVIEW ? undefined : conversation.id);
+            if (editor && targetId === editor.doc.id) {
               return (
                 <BatchCard
                   batch={entry}
@@ -447,10 +449,13 @@ function UnifiedChat({
                 />
               );
             }
+            // Without a document to apply them to, they can only be read.
             const extPending = new Set(
-              entry.proposals
-                .filter((p) => !entry.decisions[p.id])
-                .map((p) => p.id),
+              entry.documentId
+                ? entry.proposals
+                    .filter((p) => !entry.decisions[p.id])
+                    .map((p) => p.id)
+                : [],
             );
             const targetDoc = entry.documentId
               ? store.documents.find((d) => d.id === entry.documentId)

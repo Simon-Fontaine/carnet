@@ -46,7 +46,10 @@ export type Decision = "accepted" | "refused" | "stale";
 
 /** The proposals of one `propose_edits` call, for the conversation's history. */
 export interface BatchRecord {
-  /** Target document id (set when targeting a draft outside the open editor). */
+  /**
+   * The document the edits are for. Older batches lack it when they were for
+   * the open document: in a document's own thread, they are that document's.
+   */
   documentId?: string;
   proposals: Proposal[];
   errors: string[];

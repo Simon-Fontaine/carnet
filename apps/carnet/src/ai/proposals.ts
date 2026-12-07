@@ -428,7 +428,9 @@ export function handleToolCall(options: {
         },
         proposal: {
           kind: "doc_edits",
-          documentId: targetsOpenEditor ? undefined : targetDoc.id,
+          // Always named: the workspace thread is read on other pages and in
+          // other documents too.
+          documentId: targetDoc.id,
           proposals,
           errors,
           decisions: {},
