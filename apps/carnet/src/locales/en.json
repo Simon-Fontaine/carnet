@@ -228,6 +228,7 @@
   "ai.removeParagraph": "Remove paragraph {value}",
   "ai.requestCopied": "Request copied: paste it into your AI",
   "ai.requestRefused": "Request refused{said}.",
+  "ai.retry": "Retry",
   "ai.retrying": "Rate limited, retrying…",
   "ai.retryingIn": "Rate limited, retrying in {seconds}s…",
   "ai.saveTheSummary": "Save the summary",

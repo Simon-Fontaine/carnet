@@ -19,8 +19,16 @@ import { LANG_CODE_RE, langName, tr } from "@carnet/core/text";
 import { z } from "zod";
 import { t, uiLang } from "~/i18n";
 import { cvView, docProfile, letterView } from "~/lib/docs";
-import { newId } from "~/lib/store";
-import type { CvDoc, Doc, Lang, LetterDoc, Store } from "~/lib/types";
+import { getStore, newId } from "~/lib/store";
+import type {
+  Application,
+  CvDoc,
+  Doc,
+  Lang,
+  LetterDoc,
+  Store,
+} from "~/lib/types";
+import { restorePlaceholders } from "./privacy";
 
 export const editOps = [
   "set_text",
@@ -678,6 +686,73 @@ export function accept(
     if (error instanceof EditError) return null;
     throw error;
   }
+}
+
+function corpusFor(
+  doc: Doc,
+  application: Application | null,
+  store: Pick<Store, "profile" | "photoSha" | "snapshots" | "settings">,
+) {
+  return corpusOf(
+    docProfile(doc, store).profile,
+    doc,
+    application?.company,
+    application?.position,
+    application?.location,
+  );
+}
+
+/** Restore local-only placeholders inside proposed letter edits before diffing/applying. */
+function restoreEditPlaceholders(
+  rawEdits: unknown[],
+  doc: Doc,
+  application: Application | null,
+  store: Pick<Store, "profile">,
+) {
+  if (doc.kind !== "letter") return rawEdits;
+  return rawEdits.map((item) => {
+    if (!item || typeof item !== "object") return item;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.text !== "string" || !obj.text.includes("{{")) return item;
+    return {
+      ...obj,
+      text: restorePlaceholders(obj.text, store, application, doc.lang),
+    };
+  });
+}
+
+/**
+ * The assistant's changes (15 at most), checked against the document with
+ * the pending proposals applied.
+ */
+export function proposeBatch(
+  doc: Doc,
+  pending: Proposal[],
+  edits: unknown[],
+  application: Application | null,
+  source: string,
+  store: Pick<
+    Store,
+    "profile" | "photoSha" | "snapshots" | "settings"
+  > = getStore(),
+) {
+  const context: Source = {
+    profile: store.profile,
+    photoSha: store.photoSha,
+    snapshots: store.snapshots,
+    settings: store.settings,
+  };
+  const cleaned = restoreEditPlaceholders(
+    edits.slice(0, 15),
+    doc,
+    application,
+    store,
+  );
+  return propose(preview(doc, pending, context), cleaned, {
+    ...context,
+    corpus: corpusFor(doc, application, store),
+    source,
+  });
 }
 
 /** The keys of a bullet, for the outline. */

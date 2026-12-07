@@ -2,10 +2,10 @@
  * Conversations and the unified agent loop.
  *
  * Stored locally in IndexedDB ("chats"; never in backups) and synchronized
- * across open tabs via BroadcastChannel. Both multi-turn chats (`runTurn`)
- * and one-off tasks (`summarizeOffer`, `complete`) share the same retry and
- * backoff transport (`callWithRetry`) covering HTTP 429, 5xx, truncated
- * streams, and provider `pause` turns (server-side URL fetching).
+ * across open tabs via BroadcastChannel. All proposal review cards share a
+ * single discriminated `proposals` map (v2, migrating legacy v1 threads on
+ * read). Both multi-turn chats (`runTurn`) and one-off tasks (`summarizeOffer`,
+ * `complete`) share the same retry and backoff transport (`callWithRetry`).
  */
 import { t, type UiLang, uiLang } from "~/i18n";
 import { broadcast, idb } from "~/lib/db";
@@ -25,6 +25,7 @@ import {
   turn,
 } from "./llm";
 import {
+  type MessageDraft,
   offerFromText,
   offerFromUrl,
   offerSystem,
@@ -43,43 +44,61 @@ import {
 
 export type Decision = "accepted" | "refused" | "stale";
 
-/** The proposals of one propose_edits call, for the conversation's history. */
+/** The proposals of one `propose_edits` call, for the conversation's history. */
 export interface BatchRecord {
   /** Target document id (set when targeting a draft outside the open editor). */
   documentId?: string;
   proposals: Proposal[];
   errors: string[];
   decisions: Record<string, Decision>;
-  /** The decisions were told to the assistant. */
-  reported?: boolean;
+  /** Decisions already told to the assistant, keyed by proposal id. */
+  reported?: Record<string, Decision>;
 }
 
-/** The proposals of one propose_actions call. */
+/** The proposals of one `propose_actions` call. */
 export interface ActionBatchRecord {
   proposals: ActionProposal[];
   errors: string[];
   decisions: Record<string, Decision>;
-  reported?: boolean;
+  /** Target route persisted per accepted action so "Open" survives reload. */
+  links?: Record<string, string>;
+  reported?: Record<string, Decision>;
 }
 
-/** The proposals of one propose_profile_edits call. */
+/** The proposals of one `propose_profile_edits` call. */
 export interface ProfileBatchRecord {
   proposals: ProfileProposal[];
   errors: string[];
   decisions: Record<string, Decision>;
-  reported?: boolean;
+  reported?: Record<string, Decision>;
 }
 
-/** The proposal of one create_document call. */
+/** The proposal of one `create_document` call. */
 export interface CreateDocRecord {
   proposal: CreateDocProposal;
   decision?: Decision;
   createdDocId?: string;
-  reported?: boolean;
+  reportedDecision?: Decision;
 }
 
+/** State of one `draft_message` card (persists "Follow-up logged" across reload). */
+export interface DraftMessageRecord {
+  draft: MessageDraft;
+  logged?: boolean;
+}
+
+/** Unified discriminated record for every Tier B card, keyed by tool call id. */
+export type ProposalEntry =
+  | ({ kind: "doc_edits" } & BatchRecord)
+  | ({ kind: "actions" } & ActionBatchRecord)
+  | ({ kind: "profile" } & ProfileBatchRecord)
+  | ({ kind: "create_doc" } & CreateDocRecord)
+  | ({ kind: "draft_message" } & DraftMessageRecord);
+
+export const CONVERSATION_VERSION = 2;
+
 export interface Conversation {
-  version: 1;
+  version: 2;
   /** The document's id, or OVERVIEW (lib/db.ts). */
   id: string;
   /** Bumped when agent instructions/tools evolve so existing threads upgrade cleanly. */
@@ -90,14 +109,8 @@ export interface Conversation {
   items: Item[];
   /** Fingerprints of the state last sent (context.ts). */
   sent: Record<string, string>;
-  /** Document edit batches, by tool call id. */
-  batches: Record<string, BatchRecord>;
-  /** App action batches, by tool call id. */
-  actionBatches?: Record<string, ActionBatchRecord>;
-  /** Profile edit batches, by tool call id. */
-  profileBatches?: Record<string, ProfileBatchRecord>;
-  /** Document creation proposals, by tool call id. */
-  docProposals?: Record<string, CreateDocRecord>;
+  /** Unified proposal and card state, by tool call id. */
+  proposals: Record<string, ProposalEntry>;
   createdAt: string;
   updatedAt: string;
 }
@@ -109,20 +122,141 @@ export function newConversation(
 ): Conversation {
   const stamp = now();
   return {
-    version: 1,
+    version: CONVERSATION_VERSION,
     id,
     promptVersion: PROMPT_VERSION,
     lang,
     system,
     items: [],
     sent: {},
-    batches: {},
-    actionBatches: {},
-    profileBatches: {},
-    docProposals: {},
+    proposals: {},
     createdAt: stamp,
     updatedAt: stamp,
   };
+}
+
+/** Convert a v1 conversation (4 separate proposal maps) or v2 record to current v2 shape. */
+export function migrateConversation(
+  raw: unknown,
+  expectedId?: string,
+): Conversation | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== "string" || (expectedId && obj.id !== expectedId))
+    return null;
+  if (typeof obj.system !== "string" || !Array.isArray(obj.items)) return null;
+
+  const sent =
+    obj.sent && typeof obj.sent === "object"
+      ? (obj.sent as Record<string, string>)
+      : {};
+  const createdAt = typeof obj.createdAt === "string" ? obj.createdAt : now();
+  const updatedAt =
+    typeof obj.updatedAt === "string" ? obj.updatedAt : createdAt;
+  const base = {
+    version: CONVERSATION_VERSION as 2,
+    id: obj.id,
+    promptVersion:
+      typeof obj.promptVersion === "number" ? obj.promptVersion : undefined,
+    lang: typeof obj.lang === "string" ? (obj.lang as UiLang) : undefined,
+    system: obj.system,
+    items: obj.items as Item[],
+    sent,
+    createdAt,
+    updatedAt,
+  };
+
+  if (obj.version === CONVERSATION_VERSION) {
+    const proposals =
+      obj.proposals && typeof obj.proposals === "object"
+        ? (obj.proposals as Record<string, ProposalEntry>)
+        : {};
+    return { ...base, proposals };
+  }
+
+  if (obj.version === 1) {
+    const proposals: Record<string, ProposalEntry> = {};
+    const toReported = (
+      decisions: Record<string, Decision>,
+      flag: unknown,
+    ): Record<string, Decision> | undefined =>
+      flag === true && Object.keys(decisions).length > 0
+        ? { ...decisions }
+        : undefined;
+
+    if (obj.batches && typeof obj.batches === "object") {
+      for (const [callId, rec] of Object.entries(
+        obj.batches as Record<string, BatchRecord & { reported?: unknown }>,
+      )) {
+        if (!rec || !Array.isArray(rec.proposals)) continue;
+        const decisions = rec.decisions ?? {};
+        proposals[callId] = {
+          kind: "doc_edits",
+          documentId: rec.documentId,
+          proposals: rec.proposals,
+          errors: rec.errors ?? [],
+          decisions,
+          reported: toReported(decisions, rec.reported),
+        };
+      }
+    }
+    if (obj.actionBatches && typeof obj.actionBatches === "object") {
+      for (const [callId, rec] of Object.entries(
+        obj.actionBatches as Record<
+          string,
+          ActionBatchRecord & { reported?: unknown }
+        >,
+      )) {
+        if (!rec || !Array.isArray(rec.proposals)) continue;
+        const decisions = rec.decisions ?? {};
+        proposals[callId] = {
+          kind: "actions",
+          proposals: rec.proposals,
+          errors: rec.errors ?? [],
+          decisions,
+          reported: toReported(decisions, rec.reported),
+        };
+      }
+    }
+    if (obj.profileBatches && typeof obj.profileBatches === "object") {
+      for (const [callId, rec] of Object.entries(
+        obj.profileBatches as Record<
+          string,
+          ProfileBatchRecord & { reported?: unknown }
+        >,
+      )) {
+        if (!rec || !Array.isArray(rec.proposals)) continue;
+        const decisions = rec.decisions ?? {};
+        proposals[callId] = {
+          kind: "profile",
+          proposals: rec.proposals,
+          errors: rec.errors ?? [],
+          decisions,
+          reported: toReported(decisions, rec.reported),
+        };
+      }
+    }
+    if (obj.docProposals && typeof obj.docProposals === "object") {
+      for (const [callId, rec] of Object.entries(
+        obj.docProposals as Record<
+          string,
+          CreateDocRecord & { reported?: unknown }
+        >,
+      )) {
+        if (!rec?.proposal) continue;
+        proposals[callId] = {
+          kind: "create_doc",
+          proposal: rec.proposal,
+          decision: rec.decision,
+          createdDocId: rec.createdDocId,
+          reportedDecision: rec.reported === true ? rec.decision : undefined,
+        };
+      }
+    }
+    return { ...base, proposals };
+  }
+
+  return null;
 }
 
 export async function loadConversation(
@@ -130,8 +264,9 @@ export async function loadConversation(
   freshSystem?: () => string,
   lang: UiLang = uiLang(),
 ): Promise<Conversation | null> {
-  const saved = await idb.get<Conversation>("chats", id).catch(() => undefined);
-  if (saved?.version !== 1 || saved.id !== id) return null;
+  const raw = await idb.get<unknown>("chats", id).catch(() => undefined);
+  const saved = migrateConversation(raw, id);
+  if (!saved) return null;
   if (
     freshSystem &&
     (saved.promptVersion !== PROMPT_VERSION || saved.lang !== lang)
@@ -227,10 +362,7 @@ export function describeReadCall(
 /** What a terminal proposal tool call did. */
 export interface Handled {
   result: ToolResult;
-  batch?: BatchRecord;
-  actionBatch?: ActionBatchRecord;
-  profileBatch?: ProfileBatchRecord;
-  docProposal?: CreateDocRecord;
+  proposal?: ProposalEntry;
   retry: boolean;
 }
 
@@ -256,7 +388,8 @@ async function callWithRetry(options: {
 }): Promise<TurnResult> {
   let replay = options.replay;
   const maxAttempts = 3;
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+  let attempt = 0;
+  while (attempt < maxAttempts) {
     options.onReset();
     try {
       return await turn({
@@ -274,6 +407,7 @@ async function callWithRetry(options: {
     } catch (error) {
       if (options.signal.aborted) throw error;
       if (error instanceof AiError && error.replay && replay) {
+        // Falling back to plain-text replay should not consume a rate-limit retry attempt.
         replay = false;
         continue;
       }
@@ -281,6 +415,7 @@ async function callWithRetry(options: {
         attempt < maxAttempts - 1 && error instanceof AiError && error.retry;
       if (!canRetry) throw error;
       const delay = retryDelayMs(attempt, error);
+      attempt++;
       options.onRetry?.(delay);
       options.onActivity("retrying");
       await sleepAbortable(delay, options.signal);
@@ -294,10 +429,13 @@ async function callWithRetry(options: {
  * - Executes Tier A read tools automatically (up to 6 read/pause steps).
  * - Hands Tier B proposal tools to `options.handle` and stops for user review.
  * - Retries 429 / 5xx / truncated streams with abortable backoff.
+ * - Advances `sent` fingerprints only after the provider accepts round 0 so
+ *   failed turns never drop unsent context diffs on retry.
  */
 export async function runTurn(options: {
   conversation: Conversation;
   user: Extract<Item, { kind: "user" }>;
+  nextSent?: Record<string, string>;
   target: Target;
   tools: ToolSpec[];
   readUrls?: boolean;
@@ -311,6 +449,7 @@ export async function runTurn(options: {
     ...options.conversation,
     items: [...options.conversation.items, options.user],
   };
+  let sentCommitted = false;
   const commit = (next: Conversation) => {
     conversation = next;
     options.onChange(next);
@@ -418,7 +557,14 @@ export async function runTurn(options: {
       stop: result.stop,
       at: now(),
     };
-    commit({ ...conversation, items: [...conversation.items, assistant] });
+    const nextSent =
+      !sentCommitted && options.nextSent ? options.nextSent : conversation.sent;
+    sentCommitted = true;
+    commit({
+      ...conversation,
+      sent: nextSent,
+      items: [...conversation.items, assistant],
+    });
 
     if (result.text.trim()) hasVisibleOutput = true;
 
@@ -432,19 +578,19 @@ export async function runTurn(options: {
       continue;
     }
     if (!result.calls.length) {
-      if (!hasVisibleOutput)
+      if (!hasVisibleOutput) {
         failTurn(
           result.stop === "refusal"
             ? t("ai.refusedByModel")
-            : t("ai.emptyReply"),
+            : result.stop === "length"
+              ? t("ai.theAisAnswerWasToo")
+              : t("ai.emptyReply"),
         );
+      }
       return;
     }
 
-    const batches = { ...conversation.batches };
-    const actionBatches = { ...(conversation.actionBatches ?? {}) };
-    const profileBatches = { ...(conversation.profileBatches ?? {}) };
-    const docProposals = { ...(conversation.docProposals ?? {}) };
+    const proposals = { ...conversation.proposals };
 
     let allRead = true;
     let shouldRetry = false;
@@ -481,28 +627,17 @@ export async function runTurn(options: {
       }
       allRead = false;
       const handled = options.handle(call);
-      if (handled.batch) batches[call.id] = handled.batch;
-      if (handled.actionBatch) actionBatches[call.id] = handled.actionBatch;
-      if (handled.profileBatch) profileBatches[call.id] = handled.profileBatch;
-      if (handled.docProposal) docProposals[call.id] = handled.docProposal;
-      if (
-        handled.batch ||
-        handled.actionBatch ||
-        handled.profileBatch ||
-        handled.docProposal ||
-        (call.name === "draft_message" && !handled.result.isError)
-      )
+      if (handled.proposal) {
+        proposals[call.id] = handled.proposal;
         hasVisibleOutput = true;
+      }
       if (handled.retry) shouldRetry = true;
       return handled.result;
     });
 
     commit({
       ...conversation,
-      batches,
-      actionBatches,
-      profileBatches,
-      docProposals,
+      proposals,
       items: [
         ...conversation.items,
         {

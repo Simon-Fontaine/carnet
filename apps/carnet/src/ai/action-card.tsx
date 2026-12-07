@@ -1,13 +1,14 @@
 /**
  * Review Cards for Tier B proposal tools:
  * - `DraftCard`: drafted e-mails/follow-ups with local placeholder restoration,
- *   copy, mailto, and 1-click "Log follow-up" with Undo.
+ *   copy, mailto, and 1-click "Log follow-up" with persisted state & Undo.
  * - `ActionBatchCard`: proposed application, event, offer, and activity actions
- *   with derived status previews, optional local-only private inputs, Accept /
- *   Refuse and Undo.
+ *   with derived status previews, optional local-only private inputs, persisted
+ *   links, Accept / Refuse, and Undo reverting cleanly back to pending.
  * - `ProfileBatchCard`: proposed master-profile career edits with word diffs,
- *   hallucination checks, Accept / Refuse and Undo.
- * - `CreateDocCard`: proposed new CV or cover letter with Accept + Undo + Open.
+ *   hallucination checks, Accept / Refuse, and Undo reverting back to pending.
+ * - `CreateDocCard`: proposed new CV or cover letter with Accept, Open link,
+ *   and Undo reverting back to pending.
  */
 import { cn } from "@carnet/core/cn";
 import { useState } from "react";
@@ -45,9 +46,18 @@ import {
   type ProfileProposal,
 } from "./tools";
 
-export function DraftCard({ draft }: { draft: MessageDraft }) {
+export function DraftCard({
+  draft,
+  logged = false,
+  onLoggedChange,
+}: {
+  draft: MessageDraft;
+  logged?: boolean;
+  onLoggedChange?: (logged: boolean) => void;
+}) {
   const store = useStore();
-  const [logged, setLogged] = useState(false);
+  const [localLogged, setLocalLogged] = useState(false);
+  const isLogged = logged || localLogged;
   const application = store.applications.find(
     (a) => a.id === draft.application,
   );
@@ -65,6 +75,11 @@ export function DraftCard({ draft }: { draft: MessageDraft }) {
   ).trim();
   const to = application ? emailIn(application.contact) : "";
   const mailto = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  const setLogged = (next: boolean) => {
+    setLocalLogged(next);
+    onLoggedChange?.(next);
+  };
 
   const logFollowUp = () => {
     if (!application) return;
@@ -129,10 +144,10 @@ export function DraftCard({ draft }: { draft: MessageDraft }) {
             size="sm"
             variant="ghost"
             icon="check"
-            disabled={logged}
+            disabled={isLogged}
             onClick={logFollowUp}
           >
-            {logged ? t("ai.followUpLoggedShort") : t("ai.logFollowUp")}
+            {isLogged ? t("ai.followUpLoggedShort") : t("ai.logFollowUp")}
           </Button>
         )}
       </div>
@@ -143,24 +158,27 @@ export function DraftCard({ draft }: { draft: MessageDraft }) {
 function ActionRow({
   proposal,
   decision,
+  link,
+  overrides,
+  onOverrides,
   onDecide,
 }: {
   proposal: ActionProposal;
   decision?: Decision;
-  onDecide: (decision: Decision) => void;
+  link?: string;
+  overrides: LocalActionOverrides;
+  onOverrides: (next: LocalActionOverrides) => void;
+  onDecide: (decision: Decision | undefined, navigateTo?: string) => void;
 }) {
-  const [overrides, setOverrides] = useState<LocalActionOverrides>({});
   const [showPrivate, setShowPrivate] = useState(false);
-  const [link, setLink] = useState<string | undefined>();
 
   const accept = () => {
     try {
       const res = applyActionProposal(proposal, overrides);
-      setLink(res.navigateTo);
-      onDecide("accepted");
+      onDecide("accepted", res.navigateTo);
       undoToast(proposal.label, () => {
         res.undo();
-        onDecide("refused");
+        onDecide(undefined);
       });
     } catch (error) {
       toastError(error);
@@ -225,7 +243,7 @@ function ActionRow({
                 <Input
                   value={overrides.contact ?? ""}
                   onChange={(e) =>
-                    setOverrides((o) => ({ ...o, contact: e.target.value }))
+                    onOverrides({ ...overrides, contact: e.target.value })
                   }
                   placeholder={t("ai.action.contactPlaceholder")}
                   aria-label={t("ai.action.contactPlaceholder")}
@@ -235,7 +253,7 @@ function ActionRow({
                 <Input
                   value={overrides.place ?? ""}
                   onChange={(e) =>
-                    setOverrides((o) => ({ ...o, place: e.target.value }))
+                    onOverrides({ ...overrides, place: e.target.value })
                   }
                   placeholder={t("common.place")}
                   aria-label={t("common.place")}
@@ -245,7 +263,7 @@ function ActionRow({
                 <Input
                   value={overrides.notes ?? ""}
                   onChange={(e) =>
-                    setOverrides((o) => ({ ...o, notes: e.target.value }))
+                    onOverrides({ ...overrides, notes: e.target.value })
                   }
                   placeholder={t("common.notes")}
                   aria-label={t("common.notes")}
@@ -302,27 +320,43 @@ export function ActionBatchCard({
   onDecide,
 }: {
   batch: ActionBatchRecord;
-  onDecide: (id: string, decision: Decision) => void;
+  onDecide: (
+    updates: Record<string, Decision | undefined>,
+    links?: Record<string, string | undefined>,
+  ) => void;
 }) {
+  const [overridesById, setOverridesById] = useState<
+    Record<string, LocalActionOverrides>
+  >({});
   const pending = batch.proposals.filter((p) => !batch.decisions[p.id]);
   if (!batch.proposals.length && !batch.errors.length) return null;
 
   const acceptAll = () => {
-    const undos: (() => void)[] = [];
+    const applied: { id: string; undo: () => void }[] = [];
+    const decisions: Record<string, Decision> = {};
+    const links: Record<string, string | undefined> = {};
     for (const p of pending) {
       try {
-        const res = applyActionProposal(p);
-        undos.push(res.undo);
-        onDecide(p.id, "accepted");
+        const res = applyActionProposal(p, overridesById[p.id]);
+        applied.push({ id: p.id, undo: res.undo });
+        decisions[p.id] = "accepted";
+        if (res.navigateTo) links[p.id] = res.navigateTo;
       } catch (error) {
         toastError(error);
       }
     }
-    if (undos.length) {
-      undoToast(tPlural("ai.proposedActionsCount", undos.length), () => {
-        for (const undo of undos.reverse()) undo();
-      });
-    }
+    if (!applied.length) return;
+    onDecide(decisions, links);
+    undoToast(tPlural("ai.proposedActionsCount", applied.length), () => {
+      const revert: Record<string, Decision | undefined> = {};
+      const clearLinks: Record<string, string | undefined> = {};
+      for (const item of [...applied].reverse()) {
+        item.undo();
+        revert[item.id] = undefined;
+        clearLinks[item.id] = undefined;
+      }
+      onDecide(revert, clearLinks);
+    });
   };
 
   return (
@@ -346,7 +380,17 @@ export function ActionBatchCard({
             key={p.id}
             proposal={p}
             decision={batch.decisions[p.id]}
-            onDecide={(d) => onDecide(p.id, d)}
+            link={batch.links?.[p.id]}
+            overrides={overridesById[p.id] ?? {}}
+            onOverrides={(next) =>
+              setOverridesById((all) => ({ ...all, [p.id]: next }))
+            }
+            onDecide={(d, href) =>
+              onDecide(
+                { [p.id]: d },
+                d === "accepted" ? { [p.id]: href } : { [p.id]: undefined },
+              )
+            }
           />
         ))}
       </ul>
@@ -373,7 +417,7 @@ function ProfileProposalRow({
 }: {
   proposal: ProfileProposal;
   decision?: Decision;
-  onDecide: (decision: Decision) => void;
+  onDecide: (decision: Decision | undefined) => void;
 }) {
   const accept = () => {
     try {
@@ -381,7 +425,7 @@ function ProfileProposalRow({
       onDecide("accepted");
       undoToast(t("ai.profile.applied"), () => {
         res.undo();
-        onDecide("refused");
+        onDecide(undefined);
       });
     } catch (error) {
       toastError(error);
@@ -453,27 +497,33 @@ export function ProfileBatchCard({
   onDecide,
 }: {
   batch: ProfileBatchRecord;
-  onDecide: (id: string, decision: Decision) => void;
+  onDecide: (updates: Record<string, Decision | undefined>) => void;
 }) {
   const pending = batch.proposals.filter((p) => !batch.decisions[p.id]);
   if (!batch.proposals.length && !batch.errors.length) return null;
 
   const acceptAll = () => {
-    const undos: (() => void)[] = [];
+    const applied: { id: string; undo: () => void }[] = [];
+    const decisions: Record<string, Decision> = {};
     for (const p of pending) {
       try {
         const res = applyProfileProposal(p);
-        undos.push(res.undo);
-        onDecide(p.id, "accepted");
+        applied.push({ id: p.id, undo: res.undo });
+        decisions[p.id] = "accepted";
       } catch (error) {
         toastError(error);
       }
     }
-    if (undos.length) {
-      undoToast(t("ai.profile.applied"), () => {
-        for (const undo of undos.reverse()) undo();
-      });
-    }
+    if (!applied.length) return;
+    onDecide(decisions);
+    undoToast(t("ai.profile.applied"), () => {
+      const revert: Record<string, Decision | undefined> = {};
+      for (const item of [...applied].reverse()) {
+        item.undo();
+        revert[item.id] = undefined;
+      }
+      onDecide(revert);
+    });
   };
 
   return (
@@ -495,7 +545,7 @@ export function ProfileBatchCard({
             key={p.id}
             proposal={p}
             decision={batch.decisions[p.id]}
-            onDecide={(d) => onDecide(p.id, d)}
+            onDecide={(d) => onDecide({ [p.id]: d })}
           />
         ))}
       </ul>
@@ -520,7 +570,7 @@ export function CreateDocCard({
   onDecide,
 }: {
   record: CreateDocRecord;
-  onDecide: (decision: Decision, createdDocId?: string) => void;
+  onDecide: (decision: Decision | undefined, createdDocId?: string) => void;
 }) {
   const { proposal, decision, createdDocId } = record;
   const spec = proposal.spec;
@@ -531,7 +581,7 @@ export function CreateDocCard({
       onDecide("accepted", res.doc.id);
       undoToast(t("ai.doc.created", { title: res.doc.title }), () => {
         res.undo();
-        onDecide("refused");
+        onDecide(undefined);
       });
     } catch (error) {
       toastError(error);

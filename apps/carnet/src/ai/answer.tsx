@@ -8,14 +8,10 @@ import { Fragment, type ReactNode } from "react";
 import { Icon } from "~/components/icons";
 import { Button, ButtonLink } from "~/components/ui";
 import { t, tPlural } from "~/i18n";
-import { docProfile } from "~/lib/docs";
-import { getStore } from "~/lib/store";
-import type { Application, Doc } from "~/lib/types";
 import type { BatchRecord, Decision } from "./chat";
 import { wordDiff } from "./diff";
-import { corpusOf, type Proposal, preview, propose } from "./edits";
+import type { Proposal } from "./edits";
 import type { Activity } from "./llm";
-import { restorePlaceholders } from "./privacy";
 
 export const activities: Record<Activity, () => string> = {
   thinking: () => t("ai.thinking"),
@@ -351,65 +347,4 @@ export function BatchCard({
       )}
     </div>
   );
-}
-
-function corpusFor(doc: Doc, application: Application | null) {
-  const store = getStore();
-  return corpusOf(
-    docProfile(doc, store).profile,
-    doc,
-    application?.company,
-    application?.position,
-    application?.location,
-  );
-}
-
-/** Restore local-only placeholders inside proposed letter edits before diffing/applying. */
-function restoreEditPlaceholders(
-  rawEdits: unknown[],
-  doc: Doc,
-  application: Application | null,
-) {
-  if (doc.kind !== "letter") return rawEdits;
-  const store = getStore();
-  return rawEdits.map((item) => {
-    if (!item || typeof item !== "object") return item;
-    const obj = item as Record<string, unknown>;
-    if (typeof obj.text !== "string" || !obj.text.includes("{{")) return item;
-    return {
-      ...obj,
-      text: restorePlaceholders(obj.text, store, application, doc.lang),
-    };
-  });
-}
-
-/**
- * The assistant's changes (15 at most), checked against the document with
- * the pending proposals applied.
- */
-export function proposeBatch(
-  doc: Doc,
-  pending: Proposal[],
-  edits: unknown[],
-  application: Application | null,
-  source: string,
-) {
-  const store = getStore();
-  const context = {
-    profile: store.profile,
-    photoSha: store.photoSha,
-    snapshots: store.snapshots,
-    settings: store.settings,
-  };
-  const cleaned = restoreEditPlaceholders(edits.slice(0, 15), doc, application);
-  const { proposals, errors } = propose(
-    preview(doc, pending, context),
-    cleaned,
-    {
-      ...context,
-      corpus: corpusFor(doc, application),
-      source,
-    },
-  );
-  return { proposals, errors };
 }

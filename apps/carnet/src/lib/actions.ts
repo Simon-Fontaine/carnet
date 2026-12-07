@@ -555,6 +555,7 @@ export function createLetter(input: {
   fromId?: string | null;
   applicationId?: string | null;
   lang?: Lang;
+  title?: string;
 }) {
   const id = mutate((store) => {
     const from = input.fromId
@@ -568,6 +569,7 @@ export function createLetter(input: {
       from,
       application,
       lang: input.lang,
+      title: input.title,
     });
     store.documents.push(doc);
     return doc.id;

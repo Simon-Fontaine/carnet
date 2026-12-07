@@ -191,7 +191,15 @@ test("Anthropic: offer, proposals, decisions, history, paste mode", async ({
     ).toMatch(/\d cm left at the bottom/);
   });
 
-  await test.step("accept one, refuse the other", async () => {
+  await test.step("pending editor proposals survive reload, then accept one and refuse the other", async () => {
+    // Reload BEFORE deciding: pending proposals & blue highlights must re-hydrate cleanly.
+    await page.reload();
+    await settled(page);
+    await expect(page.getByText(proposals).first()).toBeVisible();
+    await expect(
+      aside.getByRole("button", { name: /^Accepter : / }).first(),
+    ).toBeVisible();
+
     await aside
       .getByRole("button", { name: /^Accepter : / })
       .first()
@@ -255,10 +263,12 @@ test("Anthropic: offer, proposals, decisions, history, paste mode", async ({
     await aside
       .getByLabel("Réponse de l'IA")
       .fill(
-        '```json\n{"message": "Une proposition.", "edits": [{"op": "set_text", "key": "headline", "text": "Chargé de communication", "reason": "Plus court."}]}\n```',
+        '```json\n{"message": "Une proposition avec « guillemets ».", "edits": [{"op": "set_text", "key": "headline", "text": "Chargé de « communication »", "reason": "Plus court.",}],}\n```',
       );
     await aside.getByRole("button", { name: "Lire la réponse" }).click();
-    await expect(aside.getByText("Une proposition.")).toBeVisible();
+    await expect(
+      aside.getByText("Une proposition avec « guillemets »."),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Tout refuser" }).click();
   });
 });
@@ -409,9 +419,10 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
     await expect(
       drawer.getByText(/Ajouter\s*:\s*Entretien · Studio Pastel/),
     ).toBeVisible();
-    await drawer
-      .getByRole("button", { name: /^Accepter\s*:\s*Ajouter\s*:\s*Entretien/ })
-      .click();
+    const acceptActionBtn = drawer.getByRole("button", {
+      name: /^Accepter\s*:\s*Ajouter\s*:\s*Entretien/,
+    });
+    await acceptActionBtn.click();
     await expect(drawer.getByText("Acceptée").first()).toBeVisible();
     await expect
       .poll(async () => {
@@ -425,12 +436,97 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
       })
       .toBe(true);
 
+    // Undo reverts the Action Review Card cleanly back to pending (not "Refused"), so it can be accepted again.
+    await page
+      .locator('[popover="manual"] > div > div')
+      .filter({ hasText: /Entretien · Studio Pastel/ })
+      .getByRole("button", { name: "Annuler" })
+      .click();
+    await expect(acceptActionBtn).toBeVisible();
+    await expect
+      .poll(async () => {
+        const store = await readStore(page);
+        const app = store.applications.find(
+          (a) => a.company === "Studio Pastel",
+        );
+        return app?.events.some(
+          (e) => e.kind === "interview" && e.note === "Entretien RH",
+        );
+      })
+      .toBe(false);
+    await acceptActionBtn.click();
+    await expect(drawer.getByText("Acceptée").first()).toBeVisible();
+    await expect(
+      drawer.getByRole("link", { name: "Ouvrir", exact: true }),
+    ).toBeVisible();
+
     // Rate-limit 429 with Retry-After recovers automatically without failing the turn.
     await drawer.getByLabel("Message à l'assistant").fill("simuler 429");
     await drawer.getByRole("button", { name: "Envoyer" }).click();
     await expect(
       drawer.getByText("Réponse après nouvelle tentative."),
     ).toBeVisible({ timeout: 10_000 });
+
+    // Create cover letter preserves its proposed title, and Undo reverts the CreateDoc card back to pending.
+    await drawer
+      .getByLabel("Message à l'assistant")
+      .fill("Créer une lettre pour Studio Pastel.");
+    await drawer.getByRole("button", { name: "Envoyer" }).click();
+    const createDocBtn = drawer.getByRole("button", {
+      name: "Créer le document",
+    });
+    await expect(createDocBtn).toBeVisible();
+    await createDocBtn.click();
+    await expect
+      .poll(async () => {
+        const store = await readStore(page);
+        return store.documents.some(
+          (d) =>
+            d.kind === "letter" &&
+            d.title === "Lettre – Studio Pastel (sur mesure)",
+        );
+      })
+      .toBe(true);
+    await page
+      .locator('[popover="manual"] > div > div')
+      .filter({ hasText: /Document créé/ })
+      .getByRole("button", { name: "Annuler" })
+      .click();
+    await expect(createDocBtn).toBeVisible();
+    await createDocBtn.click();
+    await expect(
+      drawer.getByRole("link", { name: "Ouvrir dans l'éditeur" }),
+    ).toBeVisible();
+
+    // A failed turn offers an inline Retry button that replays cleanly.
+    await drawer
+      .getByLabel("Message à l'assistant")
+      .fill("simuler échec puis succès");
+    await drawer.getByRole("button", { name: "Envoyer" }).click();
+    const retryBtn = drawer.getByRole("button", { name: "Réessayer" });
+    await expect(retryBtn).toBeVisible();
+    await retryBtn.click();
+    await expect(
+      drawer.getByText("Réponse réussie après relance."),
+    ).toBeVisible();
+
+    // Persisted Action "Ouvrir" link, CreateDoc link, and DraftCard "Relance notée" survive reload.
+    await page.reload();
+    await settled(page);
+    if ((await drawer.count()) === 0) {
+      await page
+        .getByRole("button", { name: "Assistant", exact: true })
+        .click();
+    }
+    await expect(
+      drawer.getByRole("link", { name: "Ouvrir", exact: true }),
+    ).toBeVisible();
+    await expect(
+      drawer.getByRole("link", { name: "Ouvrir dans l'éditeur" }),
+    ).toBeVisible();
+    await expect(
+      drawer.getByRole("button", { name: "Relance notée" }),
+    ).toBeDisabled();
   });
 
   await test.step("cover letter PII is scrubbed and editor thread switcher works", async () => {

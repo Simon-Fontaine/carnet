@@ -261,6 +261,35 @@ function answerFor(body: Body | null): Answer {
       text: say("Réponse après nouvelle tentative.", "Reply after retry."),
     };
 
+  if (/simuler échec puis succès/i.test(said))
+    return {
+      text: say("Réponse réussie après relance.", "Succeeded after retry."),
+    };
+
+  if (/créer une lettre|propose une lettre/i.test(said)) {
+    const appId = findAppId(body, said) || findAppId(body, "Studio Pastel");
+    return {
+      text: say(
+        "Je vous propose de créer cette lettre de motivation sur mesure.",
+        "I propose creating this tailored cover letter.",
+      ),
+      tool: {
+        name: "create_document",
+        input: {
+          kind: "letter",
+          title: "Lettre – Studio Pastel (sur mesure)",
+          lang: "fr",
+          ...(appId ? { applicationId: appId } : {}),
+          greeting: "Bonjour {{contact}},",
+          paragraphs: [
+            "Votre travail événementiel correspond directement à mon parcours.",
+          ],
+          reason: "Lettre adaptée à Studio Pastel.",
+        },
+      },
+    };
+  }
+
   if (/simuler proposition invalide/i.test(said))
     return {
       text: "",
@@ -631,6 +660,7 @@ export async function mockProviders(
   };
 
   let rateLimitedOnce = false;
+  let failedOnce = false;
 
   await context.route("https://api.anthropic.com/**", (route) => {
     const request = route.request();
@@ -653,6 +683,14 @@ export async function mockProviders(
         headers: { ...cors(request), "retry-after": "1" },
         body: JSON.stringify({ error: { message: "rate limited" } }),
       });
+    }
+    if (/simuler échec puis succès/i.test(said) && !failedOnce) {
+      failedOnce = true;
+      called("anthropic", request);
+      return stream(
+        route,
+        `event: error\ndata: ${JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "transient mock failure" } })}\n\n`,
+      );
     }
     called("anthropic", request);
     return stream(route, anthropicStream(answerFor(body), body?.model));

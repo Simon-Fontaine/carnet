@@ -97,12 +97,14 @@ export function newLetter(
     from,
     application,
     lang,
+    title,
   }: {
     /** The default colour; a copy keeps the colour of its model. */
     accent: string;
     from?: LetterDoc | null;
     application?: Application | null;
     lang?: Lang;
+    title?: string;
   },
 ): LetterDoc {
   const language = lang ?? application?.lang ?? from?.lang ?? uiLang();
@@ -112,7 +114,7 @@ export function newLetter(
   return {
     id: newId(),
     kind: "letter",
-    title: docTitle("letter", application ?? null),
+    title: title?.trim() || docTitle("letter", application ?? null),
     lang: language,
     applicationId: application?.id ?? null,
     showPhone: from?.showPhone ?? true,

@@ -524,10 +524,15 @@ export default function ProfilePage() {
     setFresh,
   };
   const contact = profile.contact;
-  // ?import=1: back from OpenRouter's sign-in during an import.
+  // ?import=1: back from OpenRouter's sign-in during an import (open once, clear query).
   const [importing, setImporting] = useState(
     () => new URLSearchParams(location.search).get("import") === "1",
   );
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("import") === "1") {
+      navigate("/profile", { replace: true });
+    }
+  }, []);
 
   const imported = (next: Profile) => {
     const before = getStore().profile;

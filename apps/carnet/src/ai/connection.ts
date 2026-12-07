@@ -277,14 +277,19 @@ export async function finishOpenRouter(
 ): Promise<string> {
   const raw = sessionStorage.getItem(PENDING);
   sessionStorage.removeItem(PENDING);
-  const pending = raw
-    ? (JSON.parse(raw) as {
-        verifier: string;
-        state: string;
-        place: KeyPlace;
-        returnTo: string;
-      })
-    : null;
+  let pending: {
+    verifier: string;
+    state: string;
+    place: KeyPlace;
+    returnTo: string;
+  } | null = null;
+  if (raw) {
+    try {
+      pending = JSON.parse(raw);
+    } catch {
+      pending = null;
+    }
+  }
   if (!pending) throw new Error(t("ai.thisConnectionWasntStartedFrom"));
   const code = search.get("code");
   if (!code || search.get("state") !== pending.state)

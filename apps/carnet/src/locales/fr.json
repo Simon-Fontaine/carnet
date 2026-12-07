@@ -228,6 +228,7 @@
   "ai.removeParagraph": "Retirer le paragraphe {value}",
   "ai.requestCopied": "Demande copiée : collez-la dans votre IA",
   "ai.requestRefused": "Demande refusée{said}.",
+  "ai.retry": "Réessayer",
   "ai.retrying": "Limite atteinte, nouvelle tentative…",
   "ai.retryingIn": "Limite atteinte, nouvelle tentative dans {seconds} s…",
   "ai.saveTheSummary": "Enregistrer le résumé",

@@ -9,6 +9,7 @@ import {
   lazy,
   type ReactNode,
   Suspense,
+  useEffect,
   useState,
 } from "react";
 import { Icon, type IconName } from "~/components/icons";
@@ -166,8 +167,12 @@ function ProfileForm({ lang }: { lang: Lang }) {
 export default function Welcome() {
   const lang = useUiLang();
   const params = useSearchParams();
-  // Back from OpenRouter's sign-in during an import: the dialog opens again.
-  const [importing, setImporting] = useState(params.get("import") === "1");
+  // Back from OpenRouter's sign-in during an import: open once and clear ?import=1.
+  const returnImport = params.get("import") === "1";
+  const [importing, setImporting] = useState(returnImport);
+  useEffect(() => {
+    if (returnImport) navigate("/welcome", { replace: true });
+  }, [returnImport]);
   const [writing, setWriting] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
 

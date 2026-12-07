@@ -14,11 +14,12 @@ import { docProfile } from "~/lib/docs";
 import { getStore, now, useStore } from "~/lib/store";
 import type { OfferSummary } from "~/lib/types";
 import { usePathname } from "~/router";
-import { BatchCard, Prose, proposeBatch } from "./answer";
+import { BatchCard, Prose } from "./answer";
 import type { EditorBridge } from "./assistant";
 import type { BatchRecord } from "./chat";
+import { Starters } from "./composer";
 import { contextBlock, contextParts, workspaceParts } from "./context";
-import { Starters } from "./frame";
+import { proposeBatch } from "./edits";
 import { OfferLists } from "./offer-card";
 import { pasteRequest, readOffer, readPasted, unifiedStarters } from "./prompt";
 

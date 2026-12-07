@@ -51,7 +51,100 @@ function locate(text: string, position: number) {
   return t("ai.lineColumn", { line, column });
 }
 
-/** The JSON object in a pasted answer: code fences, text around it and small slips are tolerated. */
+/**
+ * Scan string-aware balanced JSON object/array slices inside a block of text.
+ * Ignores braces/brackets inside quoted strings so stray `{foo}` in prose
+ * around the JSON never breaks extraction.
+ */
+function findBalancedCandidates(source: string): string[] {
+  const candidates: string[] = [];
+  const tryFrom = (start: number, open: "{" | "[", close: "}" | "]") => {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = start; i < source.length; i++) {
+      const ch = source[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === "\\") {
+          escaped = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === open) {
+        depth++;
+      } else if (ch === close) {
+        depth--;
+        if (depth === 0) {
+          candidates.push(source.slice(start, i + 1));
+          return i;
+        }
+      }
+    }
+    return -1;
+  };
+
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === "{" || ch === "[") {
+      const end = tryFrom(i, ch, ch === "{" ? "}" : "]");
+      if (end > i) i = end;
+    }
+  }
+  return candidates;
+}
+
+/**
+ * Strip standalone `//` comment lines and trailing commas without touching any
+ * quotes (preserves French guillemets `« »` and typographic quotes inside strings).
+ */
+function stripCommentsAndTrailingCommas(candidate: string): string {
+  return candidate.replace(/^\s*\/\/.*$/gm, "").replace(/,\s*([}\]])/g, "$1");
+}
+
+/**
+ * Last-resort repair when a chat UI turned JSON delimiters into curly quotes.
+ * Never touches French guillemets `« »`, which are punctuation inside strings.
+ */
+function replaceCurlyQuotes(candidate: string): string {
+  return stripCommentsAndTrailingCommas(candidate)
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'");
+}
+
+function tryParseCandidate(
+  candidate: string,
+): { ok: true; value: unknown } | { ok: false; failure: string } {
+  const attempts = [
+    candidate,
+    stripCommentsAndTrailingCommas(candidate),
+    replaceCurlyQuotes(candidate),
+  ];
+  let failure = "";
+  for (const attempt of attempts) {
+    try {
+      const value = JSON.parse(attempt);
+      if (value && typeof value === "object") return { ok: true, value };
+    } catch (error) {
+      if (!failure) {
+        const message = (error as Error).message;
+        const at = /position (\d+)/.exec(message);
+        failure = at ? locate(attempt, Number(at[1])) : message;
+      }
+    }
+  }
+  return { ok: false, failure: failure || "invalid JSON" };
+}
+
+/**
+ * The JSON object (or array) in a pasted answer: multiple code fences, prose
+ * with stray braces, French guillemets, trailing commas and comments are tolerated.
+ */
 export function extractJson(raw: string): Parsed<unknown> {
   const text = raw.trim();
   if (!text)
@@ -59,36 +152,57 @@ export function extractJson(raw: string): Parsed<unknown> {
       ok: false,
       error: t("ai.pasteTheAisAnswerFirst"),
     };
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
-  const body = fenced ? fenced[1] : text;
-  const start = body.indexOf("{");
-  const end = body.lastIndexOf("}");
-  if (start < 0 || end <= start)
+
+  // Prefer ```json fences first, then untagged fences, then the full text.
+  const jsonFences: string[] = [];
+  const otherFences: string[] = [];
+  for (const match of text.matchAll(/```([^\n`]*)\n?([\s\S]*?)```/g)) {
+    const lang = match[1].trim().toLowerCase();
+    const content = match[2].trim();
+    if (!content) continue;
+    if (lang === "json" || lang === "jsonc") jsonFences.push(content);
+    else otherFences.push(content);
+  }
+  const bodies = [...jsonFences, ...otherFences, text];
+
+  let sawCandidate = false;
+  let lastFailure = "";
+
+  for (const body of bodies) {
+    const balanced = findBalancedCandidates(body);
+    // Prefer objects over arrays when both appear in the same block, largest first.
+    const ordered = [...balanced].sort((a, b) => {
+      const aObj = a.startsWith("{") ? 1 : 0;
+      const bObj = b.startsWith("{") ? 1 : 0;
+      if (aObj !== bObj) return bObj - aObj;
+      return b.length - a.length;
+    });
+
+    // Also keep the outer `{...}` or `[...]` slice for malformed JSON so syntax
+    // errors (e.g. missing closing quote) still produce a helpful line/column error.
+    const firstBrace = body.indexOf("{");
+    const lastBrace = body.lastIndexOf("}");
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      const outer = body.slice(firstBrace, lastBrace + 1);
+      if (!ordered.includes(outer)) ordered.push(outer);
+    }
+
+    for (const candidate of ordered) {
+      sawCandidate = true;
+      const parsed = tryParseCandidate(candidate);
+      if (parsed.ok) return parsed;
+      if (!lastFailure) lastFailure = parsed.failure;
+    }
+  }
+
+  if (!sawCandidate)
     return {
       ok: false,
       error: t("ai.noJsonInTheAnswer"),
     };
-  const candidate = body.slice(start, end + 1);
-  const attempts = [
-    candidate,
-    candidate
-      .replace(/[“”«»]/g, '"')
-      .replace(/[‘’]/g, "'")
-      .replace(/,\s*([}\]])/g, "$1")
-      .replace(/^\s*\/\/.*$/gm, ""),
-  ];
-  let failure = "";
-  for (const attempt of attempts) {
-    try {
-      return { ok: true, value: JSON.parse(attempt) };
-    } catch (error) {
-      const message = (error as Error).message;
-      const at = /position (\d+)/.exec(message);
-      failure = at ? locate(attempt, Number(at[1])) : message;
-    }
-  }
+
   return {
     ok: false,
-    error: t("ai.theAnswersJsonIsNot", { failure }),
+    error: t("ai.theAnswersJsonIsNot", { failure: lastFailure }),
   };
 }

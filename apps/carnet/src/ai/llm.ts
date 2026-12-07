@@ -84,17 +84,26 @@ export interface TurnResult {
 
 /** A failure to show the person, in their language. */
 export class AiError extends Error {
+  readonly status: number;
+  /** The request may be sent again as it is (429, 5xx, dropped connection). */
+  readonly retry: boolean;
+  /** The provider rejected replayed reasoning: send the history as plain text. */
+  readonly replay: boolean;
+  /** Suggested retry delay from `Retry-After`, in milliseconds. */
+  readonly retryAfterMs?: number;
+
   constructor(
     message: string,
-    readonly status = 0,
-    /** The request may be sent again as it is (429, 5xx, dropped connection). */
-    readonly retry = false,
-    /** The provider rejected replayed reasoning: send the history as plain text. */
-    readonly replay = false,
-    /** Suggested retry delay from `Retry-After`, in milliseconds. */
-    readonly retryAfterMs?: number,
+    status = 0,
+    retry = false,
+    replay = false,
+    retryAfterMs?: number,
   ) {
     super(message);
+    this.status = status;
+    this.retry = retry;
+    this.replay = replay;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
