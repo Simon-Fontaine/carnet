@@ -10,10 +10,12 @@ import {
   type ReactNode,
   Suspense,
   useEffect,
+  useId,
   useState,
 } from "react";
 import { Icon, type IconName } from "~/components/icons";
 import { toast, toastError } from "~/components/overlays";
+import { PhoneField } from "~/components/phone-field";
 import { PublicFrame } from "~/components/public-frame";
 import { RestoreButton } from "~/components/restore";
 import { Button, Field, Input, Spinner } from "~/components/ui";
@@ -71,6 +73,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
   const [headline, setHeadline] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const phoneId = useId();
   const [city, setCity] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -131,14 +134,8 @@ function ProfileForm({ lang }: { lang: Lang }) {
           autoComplete="email"
         />
       </Field>
-      <Field label={t("common.phone")} optional>
-        <Input
-          type="tel"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          maxLength={40}
-          autoComplete="tel"
-        />
+      <Field label={t("common.phone")} optional htmlFor={phoneId}>
+        <PhoneField id={phoneId} value={phone} onChange={setPhone} />
       </Field>
       <Field label={t("common.city")} optional>
         <Input

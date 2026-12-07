@@ -26,6 +26,7 @@ import {
 import { Icon } from "~/components/icons";
 import { MonthPicker } from "~/components/month-picker";
 import { undoToast } from "~/components/overlays";
+import { PhoneField } from "~/components/phone-field";
 import { SortableList } from "~/components/sortable";
 import { Button, Checkbox, IconButton, OptionalMark } from "~/components/ui";
 import { type Lang, t, uiLang } from "~/i18n";
@@ -300,7 +301,7 @@ export function PlainField({
   onChange: (value: string) => void;
   placeholder?: string;
   maxLength: number;
-  type?: "text" | "email" | "tel";
+  type?: "text" | "email";
   autoComplete?: string;
 }) {
   const id = useId();
@@ -321,6 +322,30 @@ export function PlainField({
         onBlur={flush}
         className={lineBox}
       />
+    </div>
+  );
+}
+
+/** The phone number and its country code, saved shortly after typing. */
+export function PhoneLine({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint?: ReactNode;
+  value: string | undefined;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const { draft, change, flush } = useDebounced(value ?? "", onChange);
+  return (
+    <div>
+      <FieldLabel htmlFor={id} hint={hint}>
+        {label}
+      </FieldLabel>
+      <PhoneField id={id} value={draft} onChange={change} onBlur={flush} />
     </div>
   );
 }

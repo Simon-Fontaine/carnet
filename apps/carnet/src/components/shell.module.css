@@ -366,8 +366,30 @@
     color: var(--ink-2);
   }
 
+  /* In the rail the item is barely wider than its icon, inside a column that
+     clips sideways: the badge keeps its right edge in the item and grows
+     left over the icon's corner, whatever its digits. */
   .iconCountNav {
-    top: 0.25rem;
+    top: 0.125rem;
+    right: 0.125rem;
+    left: auto;
+    margin-left: 0;
+    min-width: 0.875rem;
+    padding-inline: 0.1875rem;
+    line-height: var(--leading-2xs);
+    /* A cut-out in the item's own colour sets it off from the icon below. */
+    box-shadow: 0 0 0 2px var(--sunken);
+
+    @media (hover: hover) {
+      .navItem:hover & {
+        box-shadow: 0 0 0 2px var(--hover);
+      }
+    }
+
+    .navItemActive &,
+    .navItemActive:hover & {
+      box-shadow: 0 0 0 2px var(--surface);
+    }
 
     @media (min-width: 64rem) {
       display: none;

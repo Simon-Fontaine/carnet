@@ -9,6 +9,7 @@ import {
   parseProfile,
 } from "@carnet/core/profile";
 import { t, uiLang } from "~/i18n";
+import { normalizePhone } from "~/lib/phone";
 import { readPref, writePref } from "~/lib/prefs";
 import { extractJson } from "./diff";
 import type { StrippedCvContact } from "./privacy";
@@ -175,6 +176,8 @@ export function readImportedProfile(
   if (!json.ok) return { error: json.error };
   const result = parseProfile(repairProfile(json.value), uiLang());
   if (result.ok) {
+    // One stored form for the phone, as the profile's own field writes it.
+    const phone = result.profile.contact.phone || kept.phone;
     const profile: Profile = {
       ...result.profile,
       contact: {
@@ -182,9 +185,7 @@ export function readImportedProfile(
         ...(kept.email && !result.profile.contact.email
           ? { email: kept.email }
           : {}),
-        ...(kept.phone && !result.profile.contact.phone
-          ? { phone: kept.phone }
-          : {}),
+        ...(phone ? { phone: normalizePhone(phone) } : {}),
       },
       updated: new Date().toISOString(),
     };

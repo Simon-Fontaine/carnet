@@ -110,8 +110,8 @@ const navClass = (active: boolean) =>
 
 /**
  * A page's count as a badge on its icon, where the icon stands alone: the
- * phone's tabs and the tablet's sidebar. It starts at the right edge of the
- * centred icon; the caller sets how high it sits.
+ * phone's tabs and the icon-only sidebar, capped at "99+" so it stays a
+ * badge. The caller places it.
  */
 function IconCount({
   kind,
@@ -130,7 +130,7 @@ function IconCount({
         className,
       )}
     >
-      {count}
+      {count > 99 ? "99+" : count}
     </span>
   );
 }

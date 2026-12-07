@@ -9,6 +9,7 @@
  * the way back (in drafted messages and letter proposals).
  */
 import { type Lang, tr } from "@carnet/core/text";
+import { countryOf, parsePhone } from "~/lib/phone";
 import type { Application, LetterDoc, Store } from "~/lib/types";
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -25,12 +26,26 @@ function boundedRegExp(raw: string): RegExp {
   return new RegExp(`${lead}${escaped}${trail}`, "giu");
 }
 
-/** Build a flexible digit-bounded regex matching a phone number regardless of punctuation. */
+/**
+ * A digit-bounded regex for a phone number, whatever its punctuation and
+ * whichever way it is written: "+32 470…", "0032 470…", "+32 (0)470…" or
+ * "0470…" all match a number stored as "+32 470 12 34 56", and the other
+ * way round for one stored the national way (its country then unknown).
+ */
 function phonePattern(phone: string): RegExp | null {
   const digits = phone.replace(/\D/g, "");
   if (digits.length < 7) return null;
-  const parts = digits.split("").join("[\\s.\\-/()]*");
-  return new RegExp(`(?<!\\d)\\+?${parts}(?!\\d)`, "g");
+  const sep = "[\\s.\\-/()]*";
+  const spread = (d: string) => d.split("").join(sep);
+  const alternatives = [`\\+?${spread(digits)}`];
+  const { country, national } = parsePhone(phone);
+  if (national.length >= 7) {
+    const dial = country ? countryOf(country)?.dial : undefined;
+    const code = dial ? spread(dial) : "\\d{1,3}";
+    const prefix = `(?:(?:\\+|00)${code}${sep}(?:0${sep})?|0${sep})?`;
+    alternatives.unshift(`${prefix}${spread(national)}`);
+  }
+  return new RegExp(`(?<!\\d)(?:${alternatives.join("|")})(?!\\d)`, "g");
 }
 
 /** Extract the first e-mail address inside a contact string. */

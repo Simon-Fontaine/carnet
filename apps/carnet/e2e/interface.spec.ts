@@ -8,6 +8,7 @@ import {
   dismissConsent,
   draft,
   expect,
+  readStore,
   settled,
   startDemo,
   test,
@@ -240,6 +241,66 @@ test.describe("phone", () => {
     hasTouch: true,
   });
 
+  test("phone field: fits, never zooms, a country by touch", async ({
+    page,
+  }) => {
+    await startDemo(page);
+    for (const theme of ["light", "dark"] as const) {
+      await page.evaluate((next) => {
+        localStorage.setItem("carnet-theme", next);
+      }, theme);
+      // A full load: the theme is read once, and a hash alone would not reload.
+      await page.goto("/profile");
+      await settled(page);
+      const number = page.getByLabel("Téléphone", { exact: true });
+      const code = page.getByRole("button", { name: /^Indicatif/ });
+      await number.scrollIntoViewIfNeeded();
+      // 16 px at least, or iOS zooms in on focus.
+      expect(await number.evaluate((el) => getComputedStyle(el).fontSize)).toBe(
+        "16px",
+      );
+      const field = await number.evaluate((el) => {
+        const box = el.parentElement?.getBoundingClientRect();
+        return box ? [box.left, box.right] : [0, 0];
+      });
+      expect(field[0]).toBeGreaterThanOrEqual(0);
+      expect(field[1]).toBeLessThanOrEqual(390);
+
+      await code.tap();
+      const picker = page.getByRole("dialog", { name: "Indicatif du pays" });
+      await expect(picker).toBeVisible();
+      const box = await picker.boundingBox();
+      expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(390);
+      await page.screenshot({
+        path: test.info().outputPath(`phone-${theme}-phone-picker.png`),
+        animations: "disabled",
+      });
+      await picker
+        .getByRole("option", { name: /^FR France/ })
+        .first()
+        .tap();
+      await expect(picker).toBeHidden();
+      await expect(code).toHaveAccessibleName(/France \(\+33\)$/);
+      await number.fill("0612345678");
+      await number.blur();
+      await expect(number).toHaveValue("6 12 34 56 78");
+      await expect
+        .poll(async () => (await readStore(page)).profile.contact.phone)
+        .toBe("+33 6 12 34 56 78");
+      await page.screenshot({
+        path: test.info().outputPath(`phone-${theme}-phone-field.png`),
+      });
+      // The next round starts from Belgium again, once saved.
+      await number.fill("+32 470 12 34 56");
+      await expect(code).toHaveAccessibleName(/Belgique \(\+32\)$/);
+      await number.blur();
+      await expect
+        .poll(async () => (await readStore(page)).profile.contact.phone)
+        .toBe("+32 470 12 34 56");
+    }
+  });
+
   test("tracking fits the screen; the editor is a preview", async ({
     page,
   }) => {
@@ -383,6 +444,59 @@ test.describe("phone", () => {
   });
 });
 
+/**
+ * Every count badge on a sidebar icon, whole: inside its nav item and inside
+ * each box that clips it, up to the sidebar. Returns the badges' texts.
+ */
+async function expectBadgesWhole(sidebar: Locator, label: string) {
+  const { texts, bad } = await sidebar.evaluate((root) => {
+    const texts: string[] = [];
+    const bad: string[] = [];
+    for (const link of root.querySelectorAll("nav a")) {
+      for (const badge of link.querySelectorAll("span")) {
+        const text = badge.textContent ?? "";
+        const style = getComputedStyle(badge);
+        if (!/^(\d+|99\+)$/.test(text)) continue;
+        if (style.display === "none" || style.position !== "absolute") continue;
+        texts.push(text);
+        const r = badge.getBoundingClientRect();
+        for (let box: Element | null = link; box; box = box.parentElement) {
+          const clips =
+            box === link ||
+            box === root ||
+            getComputedStyle(box).overflowX !== "visible";
+          if (clips) {
+            const b = box.getBoundingClientRect();
+            if (
+              r.left < b.left - 0.5 ||
+              r.right > b.right + 0.5 ||
+              r.top < b.top - 0.5 ||
+              r.bottom > b.bottom + 0.5
+            )
+              bad.push(
+                `${text} [${r.left}..${r.right}] outside <${box.tagName}> [${b.left}..${b.right}]`,
+              );
+          }
+          if (box === root) break;
+        }
+      }
+    }
+    return { texts, bad };
+  });
+  expect(bad, `${label}: badges whole`).toEqual([]);
+  return texts;
+}
+
+/** The demo with every application thirteen times: counts of two and three digits. */
+function crowded(demo: Store): Store {
+  return {
+    ...demo,
+    applications: Array.from({ length: 13 }, (_, n) =>
+      demo.applications.map((a) => ({ ...a, id: `${a.id}-${n}` })),
+    ).flat(),
+  };
+}
+
 /** Assert no visible non-separator, non-popover child bleeds outside its panel's horizontal bounds. */
 async function expectContained(panel: Locator, label: string) {
   const leaks = await panel.evaluate((root) => {
@@ -409,6 +523,166 @@ async function expectContained(panel: Locator, label: string) {
 
 test.describe("desktop light and dark", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("collapsed rail: count badges whole, from one digit to 99+", async ({
+    page,
+  }) => {
+    const demo = await startDemo(page);
+    const sidebar = page.locator("aside").filter({
+      has: page.getByRole("navigation", { name: "Navigation" }),
+    });
+    const width = async () =>
+      Math.round((await sidebar.boundingBox())?.width ?? 0);
+    await page.getByRole("button", { name: "Réduire le menu latéral" }).click();
+    await expect.poll(width).toBe(64);
+    expect(await expectBadgesWhole(sidebar, "demo counts")).toEqual(["6", "8"]);
+
+    await writeStore(page, crowded(demo));
+    for (const theme of ["light", "dark"] as const) {
+      await page.evaluate((next) => {
+        localStorage.setItem("carnet-theme", next);
+      }, theme);
+      await page.reload();
+      await settled(page);
+      await expect.poll(width).toBe(64);
+      const texts = await expectBadgesWhole(sidebar, `crowded (${theme})`);
+      expect(texts, "two- and three-digit counts").toContain("99+");
+      expect(texts.some((text) => /^\d{2}$/.test(text))).toBe(true);
+      await sidebar.screenshot({
+        path: test.info().outputPath(`collapsed-badges-${theme}.png`),
+      });
+    }
+
+    // The tablet's icon rail: the same badges, the same room.
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expect.poll(width).toBe(64);
+    await expectBadgesWhole(sidebar, "tablet rail (dark)");
+    await sidebar.screenshot({
+      path: test.info().outputPath("tablet-badges-dark.png"),
+    });
+  });
+
+  test("phone field: country picker, pasted numbers, saved form", async ({
+    page,
+  }) => {
+    await startDemo(page);
+    // French puts a no-break space before the colon.
+    const named = (country: string, dial: string) =>
+      new RegExp(`^Indicatif\\s: ${country} \\(\\+${dial}\\)$`);
+    const phoneOf = async () => (await readStore(page)).profile.contact.phone;
+    await page.goto("/profile#contact");
+    await settled(page);
+    const number = page.getByLabel("Téléphone", { exact: true });
+    const code = page.getByRole("button", { name: /^Indicatif/ });
+    // No number yet: the browser's country (fr-BE).
+    await expect(code).toHaveAccessibleName(named("Belgique", "32"));
+    await expect(number).toHaveAttribute("type", "tel");
+    await expect(number).toHaveAttribute("autocomplete", "tel-national");
+
+    await test.step("a national number loses its trunk 0", async () => {
+      await number.fill("0470123456");
+      await number.blur();
+      await expect(number).toHaveValue("470 12 34 56");
+      await expect.poll(phoneOf).toBe("+32 470 12 34 56");
+    });
+
+    await test.step("a pasted international number switches the country", async () => {
+      await number.fill("");
+      await page.evaluate(() =>
+        navigator.clipboard.writeText("+33 6 12 34 56 78"),
+      );
+      await number.press("Control+V");
+      await expect(code).toHaveAccessibleName(named("France", "33"));
+      await expect(number).toHaveValue("6 12 34 56 78");
+      await expect.poll(phoneOf).toBe("+33 6 12 34 56 78");
+      await number.fill("0032 470 12 34 56");
+      await expect(code).toHaveAccessibleName(named("Belgique", "32"));
+      await expect.poll(phoneOf).toBe("+32 470 12 34 56");
+    });
+
+    await test.step("the picker: by dial code, by name, from the keyboard", async () => {
+      await code.click();
+      const picker = page.getByRole("dialog", { name: "Indicatif du pays" });
+      const search = picker.getByRole("combobox");
+      await expect(search).toBeFocused();
+      await expect(
+        picker.getByRole("option").first(),
+        "the current country leads the suggestions",
+      ).toContainText("Belgique");
+      await search.fill("+352");
+      await expect(picker.getByRole("option")).toHaveCount(1);
+      await search.press("Enter");
+      await expect(picker).toBeHidden();
+      await expect(number).toBeFocused();
+      await expect(code).toHaveAccessibleName(named("Luxembourg", "352"));
+      await expect.poll(phoneOf).toBe("+352 470 123 456");
+
+      await code.press("Enter");
+      await expect(search).toBeFocused();
+      await search.fill("allem");
+      await expect(picker.getByRole("option").first()).toContainText(
+        "Allemagne",
+      );
+      await page.screenshot({
+        path: test.info().outputPath("desktop-phone-picker.png"),
+        animations: "disabled",
+      });
+      await search.press("ArrowDown");
+      await search.press("ArrowUp");
+      await search.press("Enter");
+      await expect(code).toHaveAccessibleName(named("Allemagne", "49"));
+      await expect.poll(phoneOf).toBe("+49 470 12 34 56");
+      await code.click();
+      await search.fill("zzz");
+      await expect(picker).toContainText("Aucun pays pour « zzz ».");
+      await page.keyboard.press("Escape");
+      await expect(picker).toBeHidden();
+    });
+
+    await test.step("Canada and the US share +1: the area code keeps Canada", async () => {
+      await code.click();
+      const picker = page.getByRole("dialog", { name: "Indicatif du pays" });
+      await picker.getByRole("combobox").fill("canada");
+      await picker.getByRole("combobox").press("Enter");
+      await expect(code).toHaveAccessibleName(named("Canada", "1"));
+      await number.fill("416 555 0123");
+      await number.blur();
+      await expect.poll(phoneOf).toBe("+1 416 555 0123");
+      await page.reload();
+      await settled(page);
+      await expect(code).toHaveAccessibleName(named("Canada", "1"));
+      await expect(number).toHaveValue("416 555 0123");
+      // A New York number under Canada is American.
+      await number.fill("212 555 0123");
+      await expect(code).toHaveAccessibleName(named("États-Unis", "1"));
+      // Back to the German number the next step expects.
+      await number.fill("+49 470 12 34 56");
+      await number.blur();
+      await expect.poll(phoneOf).toBe("+49 470 12 34 56");
+    });
+
+    await test.step("saved, and an older number loads untouched", async () => {
+      await page.reload();
+      await settled(page);
+      await expect(code).toHaveAccessibleName(named("Allemagne", "49"));
+      await expect(number).toHaveValue("470 12 34 56");
+
+      const legacy = await readStore(page);
+      legacy.profile.contact.phone = "0470 12 34 56";
+      await writeStore(page, legacy);
+      await page.reload();
+      await settled(page);
+      await expect(code).toHaveAccessibleName(named("Belgique", "32"));
+      await expect(number).toHaveValue("470 12 34 56");
+      expect(await phoneOf(), "not rewritten until edited").toBe(
+        "0470 12 34 56",
+      );
+      await page.screenshot({
+        path: test.info().outputPath("desktop-light-phone-field.png"),
+        animations: "disabled",
+      });
+    });
+  });
 
   test("theme sync, docked assistant at 1280px, and swatch keyboard nav", async ({
     page,
@@ -1143,6 +1417,7 @@ test.describe("tablet", () => {
         `${label}'s count within the sidebar`,
       ).toBeLessThanOrEqual(edge);
     }
+    await expectBadgesWhole(sidebar, "tablet rail");
     await sidebar.screenshot({
       path: test.info().outputPath("tablet-sidebar.png"),
     });

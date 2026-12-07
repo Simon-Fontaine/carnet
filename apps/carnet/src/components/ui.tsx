@@ -268,6 +268,7 @@ export function Field({
   optional,
   hint,
   error,
+  htmlFor,
   children,
   className,
 }: {
@@ -276,22 +277,38 @@ export function Field({
   optional?: boolean;
   hint?: ReactNode;
   error?: ReactNode;
+  /** Labels this control only, for a field made of several (a phone and its code). */
+  htmlFor?: string;
   children: ReactNode;
   className?: string;
 }) {
+  const text = (
+    <>
+      {label}
+      {optional && <OptionalMark />}
+    </>
+  );
+  const below = error ? (
+    <span className={styles.fieldError}>{error}</span>
+  ) : (
+    hint && <span className={styles.fieldHint}>{hint}</span>
+  );
+  if (htmlFor)
+    return (
+      <div className={cn(styles.field, className)}>
+        <label htmlFor={htmlFor} className={styles.fieldLabel}>
+          {text}
+        </label>
+        {children}
+        {below}
+      </div>
+    );
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is a child
     <label className={cn(styles.field, className)}>
-      <span className={styles.fieldLabel}>
-        {label}
-        {optional && <OptionalMark />}
-      </span>
+      <span className={styles.fieldLabel}>{text}</span>
       {children}
-      {error ? (
-        <span className={styles.fieldError}>{error}</span>
-      ) : (
-        hint && <span className={styles.fieldHint}>{hint}</span>
-      )}
+      {below}
     </label>
   );
 }

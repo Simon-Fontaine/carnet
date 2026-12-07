@@ -28,6 +28,7 @@ import { readPref, writePref } from "~/lib/prefs";
 import { getStore, shallowEqual, useStoreSelector } from "~/lib/store";
 import { navigate } from "~/router";
 import {
+  PhoneLine,
   PlainField,
   TextField,
   UrlField,
@@ -547,12 +548,9 @@ export default function ProfilePage() {
                         )
                       }
                     />
-                    <PlainField
+                    <PhoneLine
                       label={t("common.phone")}
                       hint={t("profile.eachCvShowsItOr")}
-                      type="tel"
-                      autoComplete="tel"
-                      maxLength={40}
                       value={contact.phone}
                       onChange={(phone) =>
                         update((p) =>
