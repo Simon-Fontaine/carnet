@@ -176,12 +176,12 @@ export function Notices() {
             busy={busy === "sync"}
             onClick={act("sync", async () => {
               if (!(await reconnect()))
-                toast(t("notices.accessNotAllowed"), {
+                toast(t("settings.accessNotAllowed"), {
                   tone: "error",
                 });
             })}
           >
-            {t("notices.reconnect")}
+            {t("settings.reconnect")}
           </Button>
         }
       >

@@ -17,7 +17,6 @@ import {
 import { useSyncExternalStore } from "react";
 import { onPrefChange, writePref } from "./lib/prefs";
 import {
-  fallbackMessages,
   localeLoaders,
   type Messages,
   type PluralKey,
@@ -33,9 +32,7 @@ const bcp47: Record<UiLang, string> = {
   en: "en-GB",
 };
 
-const cache: Partial<Record<UiLang, Messages>> = {
-  en: fallbackMessages,
-};
+const cache: Partial<Record<UiLang, Messages>> = {};
 const inflight: Partial<Record<UiLang, Promise<Messages>>> = {};
 const pluralRules = new Map<string, Intl.PluralRules>();
 
@@ -47,6 +44,9 @@ let switchSeq = 0;
 const listeners = new Set<() => void>();
 
 export const uiLang = (): UiLang => current;
+
+/** Whether a UI locale bundle is already loaded in memory. */
+export const isLocaleLoaded = (lang: UiLang): boolean => Boolean(cache[lang]);
 
 /** The BCP-47 locale for Intl formatting and sorting. */
 export const locale = (lang: UiLang = current): string => bcp47[lang];
@@ -75,6 +75,10 @@ function formatMessage(
   return lang === "fr" ? frenchSpacing(filled) : filled;
 }
 
+function catalogFor(lang: UiLang): Messages | undefined {
+  return cache[lang] ?? cache[current] ?? cache.en ?? cache.fr;
+}
+
 /** Ensure a UI locale bundle is loaded in memory. */
 export async function loadLocale(lang: UiLang): Promise<void> {
   if (cache[lang]) return;
@@ -100,8 +104,9 @@ export function t(key: StringKey, params?: Params): string {
 
 /** Translate a key in a specific UI language (used by reports and AI context). */
 export function tIn(lang: UiLang, key: StringKey, params?: Params): string {
-  const catalog = cache[lang] ?? fallbackMessages;
-  return formatMessage(catalog[key], params, lang);
+  const template = catalogFor(lang)?.[key];
+  if (typeof template !== "string") return key;
+  return formatMessage(template, params, lang);
 }
 
 /** Translate a count-sensitive key using `Intl.PluralRules`. */
@@ -120,8 +125,8 @@ export function tPluralIn(
   count: number,
   params?: Params,
 ): string {
-  const catalog = cache[lang] ?? fallbackMessages;
-  const entry = catalog[key] as PluralMessage;
+  const entry = catalogFor(lang)?.[key] as PluralMessage | undefined;
+  if (!entry) return key;
   const template =
     count === 0 && entry.zero !== undefined
       ? entry.zero

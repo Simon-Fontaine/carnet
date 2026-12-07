@@ -115,7 +115,10 @@ const {
   loadStore,
   mutate,
   replaceStore,
+  shallowEqual,
 } = await import("~/lib/store");
+const { getStoreIndexes } = await import("~/lib/indexes");
+const { createApplication, createCv } = await import("~/lib/actions");
 const { getMeta, loadMeta, setMeta } = await import("~/lib/meta");
 
 describe("store & meta persistence races", () => {
@@ -228,5 +231,119 @@ describe("store & meta persistence races", () => {
       | { version: number }
       | undefined;
     assert.equal(saved?.version, 2);
+  });
+});
+
+describe("store structural sharing, shallowEqual & memoized indexes", () => {
+  beforeEach(async () => {
+    putDelayMs = 0;
+    for (const map of tables.values()) map.clear();
+    await loadStore();
+  });
+
+  it("preserves references of untouched and read-only top-level slices across mutate()", () => {
+    const before = getStore();
+    mutate((s) => {
+      // Read profile without modifying it, while mutating settings.
+      void s.profile.name;
+      s.settings.noResponseDays = 21;
+    });
+    const after = getStore();
+    assert.notEqual(after, before);
+    assert.notEqual(after.settings, before.settings);
+    assert.equal(after.settings.noResponseDays, 21);
+    assert.equal(after.profile, before.profile);
+    assert.equal(after.applications, before.applications);
+    assert.equal(after.activities, before.activities);
+    assert.equal(after.documents, before.documents);
+    assert.equal(after.files, before.files);
+  });
+
+  it("compares flat objects and primitives cleanly with shallowEqual()", () => {
+    assert.equal(shallowEqual({ a: 1, b: "x" }, { a: 1, b: "x" }), true);
+    assert.equal(shallowEqual({ a: 1, b: "x" }, { a: 1, b: "y" }), false);
+    assert.equal(shallowEqual({ a: 1 }, { a: 1, b: 2 }), false);
+    assert.equal(shallowEqual(null, null), true);
+    assert.equal(shallowEqual(null, {}), false);
+    assert.equal(shallowEqual(Number.NaN, Number.NaN), true);
+  });
+
+  it("memoizes indexes per store snapshot and maps applications, documents and files in O(1)", () => {
+    const now = "2026-12-07T10:00:00.000Z";
+    const appId = createApplication({
+      company: "Acme",
+      position: "Engineer",
+      location: "Brussels",
+      kind: "offer",
+      lang: "en",
+    });
+    const docId = createCv({
+      applicationId: appId,
+      lang: "en",
+      title: "CV Acme",
+    });
+    mutate((s) => {
+      s.files.push(
+        {
+          id: "file-doc",
+          owner: {
+            kind: "application",
+            applicationId: appId,
+            role: "sent",
+            documentId: docId,
+          },
+          label: "CV",
+          date: "2026-12-01",
+          sha: "sha-doc",
+          name: "cv.pdf",
+          size: 1024,
+          mime: "application/pdf",
+          createdAt: now,
+        },
+        {
+          id: "file-act",
+          owner: { kind: "activity", activityId: "act-1" },
+          label: "Invite",
+          date: "2026-12-02",
+          sha: "sha-act",
+          name: "invite.pdf",
+          size: 512,
+          mime: "application/pdf",
+          createdAt: now,
+        },
+        {
+          id: "file-lib",
+          owner: { kind: "library" },
+          label: "Diploma",
+          date: "2026-12-03",
+          sha: "sha-lib",
+          name: "diploma.pdf",
+          size: 2048,
+          mime: "application/pdf",
+          createdAt: now,
+        },
+      );
+    });
+
+    const snap = getStore();
+    const idx1 = getStoreIndexes(snap);
+    const idx2 = getStoreIndexes(snap);
+    assert.equal(idx1, idx2);
+
+    assert.equal(idx1.applicationsById.get(appId)?.company, "Acme");
+    assert.equal(idx1.documentsById.get(docId)?.title, "CV Acme");
+    assert.equal(idx1.documentsByApplication.get(appId)?.length, 1);
+    assert.equal(idx1.filesByApplication.get(appId)?.length, 1);
+    assert.equal(idx1.filesByActivity.get("act-1")?.length, 1);
+    assert.equal(idx1.filesByDocument.get(docId)?.length, 1);
+    assert.equal(idx1.libraryFiles.length, 1);
+    assert.equal(idx1.libraryFiles[0]?.id, "file-lib");
+
+    mutate((s) => {
+      s.applications[0].company = "Acme Corp";
+    });
+    const idx3 = getStoreIndexes(getStore());
+    assert.notEqual(idx3, idx1);
+    assert.equal(idx3.applicationsById.get(appId)?.company, "Acme Corp");
   });
 });

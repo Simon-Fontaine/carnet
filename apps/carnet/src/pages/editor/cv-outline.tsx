@@ -632,7 +632,7 @@ function EntryRow({
               <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center">
                 <Icon name="plus" size="sm" />
               </span>
-              {t("editor.addAPoint")}
+              {t("profile.addAPoint")}
             </button>
           )}
         </div>

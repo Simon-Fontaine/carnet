@@ -2,9 +2,10 @@
 
 import { cn } from "@carnet/core/cn";
 import { useState } from "react";
-import { DateField, TimeField } from "~/components/date-field";
+import { DateField } from "~/components/date-field";
 import { Icon } from "~/components/icons";
 import { attempt, toast, undoToast } from "~/components/overlays";
+import { TimeField } from "~/components/time-field";
 import { Button, Choices, dotTones, IconButton, Input } from "~/components/ui";
 import { t, uiLang } from "~/i18n";
 import {

@@ -263,7 +263,7 @@ export function FileList({
   waitingByLabel,
   className,
 }: {
-  files: FileRecord[];
+  files: readonly FileRecord[];
   /** How many records, in all the data, wait for a file with each label. */
   waitingByLabel: Record<string, number>;
   className?: string;

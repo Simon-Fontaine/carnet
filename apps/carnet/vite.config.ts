@@ -79,6 +79,41 @@ const headers = Object.fromEntries(
 export default defineConfig({
   plugins: [react(), tailwindcss(), offline()],
   resolve: { alias: { "~": here("src") } },
-  build: { target: "es2023" },
+  build: {
+    target: "es2023",
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "vendor-react",
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: "vendor-zod",
+              test: /node_modules[\\/]zod[\\/]/,
+              priority: 25,
+            },
+            {
+              name: "vendor-dnd",
+              test: /node_modules[\\/]@dnd-kit[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "vendor-floating",
+              test: /node_modules[\\/]@floating-ui[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "carnet-core",
+              test: /packages[\\/]core[\\/]/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
+  },
   preview: { headers },
 });

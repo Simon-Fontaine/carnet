@@ -29,9 +29,9 @@ import {
   restoreDoc,
 } from "~/lib/actions";
 import { compact, relative, sortKey } from "~/lib/dates";
+import { getStoreIndexes } from "~/lib/indexes";
 import { useStore } from "~/lib/store";
 import type { Doc } from "~/lib/types";
-import { isLibraryFile } from "~/lib/types";
 import { Link, navigate } from "~/router";
 import { DocumentsActions, LibrarySection } from "./documents-actions";
 
@@ -212,35 +212,44 @@ const kindName = (kind: "cv" | "letter") =>
 
 export default function DocumentsPage() {
   const store = useStore();
+  const indexes = getStoreIndexes(store);
   const [query, setQuery] = useState("");
   const q = fold(query.trim());
 
-  const allTemplates = store.documents
-    .filter((d) => !d.applicationId)
-    .sort((a, b) =>
-      a.kind !== b.kind
-        ? a.kind === "cv"
-          ? -1
-          : 1
-        : b.updatedAt.localeCompare(a.updatedAt),
-    );
-  const allByApplication = store.applications
-    .map((application) => ({
-      application,
-      docs: store.documents
-        .filter((d) => d.applicationId === application.id)
-        .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "cv" ? -1 : 1)),
-    }))
-    .filter((row) => row.docs.length > 0)
-    .sort((a, b) => {
-      const draftA = a.docs.some((d) => !d.sentAt);
-      const draftB = b.docs.some((d) => !d.sentAt);
-      if (draftA !== draftB) return draftA ? -1 : 1;
-      return sortKey(b.application.appliedOn).localeCompare(
-        sortKey(a.application.appliedOn),
-      );
-    });
-  const allLibrary = store.files.filter(isLibraryFile);
+  const allTemplates = useMemo(
+    () =>
+      store.documents
+        .filter((d) => !d.applicationId)
+        .sort((a, b) =>
+          a.kind !== b.kind
+            ? a.kind === "cv"
+              ? -1
+              : 1
+            : b.updatedAt.localeCompare(a.updatedAt),
+        ),
+    [store.documents],
+  );
+  const allByApplication = useMemo(
+    () =>
+      store.applications
+        .map((application) => ({
+          application,
+          docs: [
+            ...(indexes.documentsByApplication.get(application.id) ?? []),
+          ].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "cv" ? -1 : 1)),
+        }))
+        .filter((row) => row.docs.length > 0)
+        .sort((a, b) => {
+          const draftA = a.docs.some((d) => !d.sentAt);
+          const draftB = b.docs.some((d) => !d.sentAt);
+          if (draftA !== draftB) return draftA ? -1 : 1;
+          return sortKey(b.application.appliedOn).localeCompare(
+            sortKey(a.application.appliedOn),
+          );
+        }),
+    [store.applications, indexes],
+  );
+  const allLibrary = indexes.libraryFiles;
 
   const templates = useMemo(
     () =>
@@ -308,7 +317,7 @@ export default function DocumentsPage() {
       {hasAny && (
         <div className="mb-6 flex justify-end">
           <label className="relative w-full sm:w-64">
-            <span className="sr-only">{t("documents.search")}</span>
+            <span className="sr-only">{t("common.search")}</span>
             <Icon
               name="search"
               size="sm"
@@ -318,7 +327,7 @@ export default function DocumentsPage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("documents.search")}
+              placeholder={t("common.search")}
               className="h-8 w-full rounded-md border border-line bg-surface pr-2.5 pl-8 text-base shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
             />
           </label>
@@ -328,7 +337,7 @@ export default function DocumentsPage() {
       {noMatches ? (
         <Empty
           icon="search"
-          title={t("documents.nothingFor", { query: query.trim() })}
+          title={t("common.nothingFor", { query: query.trim() })}
           action={
             <Button size="sm" onClick={() => setQuery("")}>
               {t("common.clear")}

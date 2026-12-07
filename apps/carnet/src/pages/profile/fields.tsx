@@ -23,8 +23,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { MonthPicker } from "~/components/date-field";
 import { Icon } from "~/components/icons";
+import { MonthPicker } from "~/components/month-picker";
 import { undoToast } from "~/components/overlays";
 import { SortableList } from "~/components/sortable";
 import { Button, Checkbox, IconButton, OptionalMark } from "~/components/ui";

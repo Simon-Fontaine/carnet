@@ -93,7 +93,7 @@ export function ReviewBar({
       <Icon name="sparkles" size="sm" className="text-blue" />
       {tPlural("ai.proposedOnPage", count)}
       <Button size="sm" variant="primary" icon="check" onClick={onAcceptAll}>
-        {t("editor.acceptAll")}
+        {t("ai.acceptAll")}
       </Button>
       <Button size="sm" variant="ghost" onClick={onRejectAll}>
         {t("editor.refuseAll")}
@@ -162,8 +162,8 @@ export function ProposalControls({
           <button
             type="button"
             onClick={() => onAccept(p.id)}
-            title={t("editor.accept", { label: p.label })}
-            aria-label={t("editor.accept", { label: p.label })}
+            title={t("ai.accept", { label: p.label })}
+            aria-label={t("ai.accept", { label: p.label })}
             className="flex size-7 items-center justify-center rounded-xs text-green transition-colors hover:bg-green-soft"
           >
             <Icon name="check" size="sm" />
@@ -171,8 +171,8 @@ export function ProposalControls({
           <button
             type="button"
             onClick={() => onReject(p.id)}
-            title={t("editor.refuse", { label: p.label })}
-            aria-label={t("editor.refuse", { label: p.label })}
+            title={t("ai.refuse", { label: p.label })}
+            aria-label={t("ai.refuse", { label: p.label })}
             className="flex size-7 items-center justify-center rounded-xs text-red transition-colors hover:bg-red-soft"
           >
             <Icon name="x" size="sm" />

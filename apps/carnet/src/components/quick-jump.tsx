@@ -17,6 +17,7 @@ import { t, uiLang } from "~/i18n";
 import { createCv } from "~/lib/actions";
 import { openAssistant } from "~/lib/assistant";
 import { compact } from "~/lib/dates";
+import { getStoreIndexes } from "~/lib/indexes";
 import { shownStatus } from "~/lib/insights";
 import { useStore } from "~/lib/store";
 import { setTheme } from "~/lib/theme";
@@ -72,16 +73,8 @@ export function QuickJump() {
     () => opened,
     () => false,
   );
-  const store = useStore();
-  const lang = uiLang();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
-  const listId = useId();
 
-  // Global Cmd/Ctrl+K shortcut anywhere in the app.
+  // Global Cmd/Ctrl+K shortcut anywhere in the app (zero store subscription while closed).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey)
@@ -96,22 +89,31 @@ export function QuickJump() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Sync native <dialog> top-layer state and reset search when opening.
+  return open ? <QuickJumpDialog /> : null;
+}
+
+function QuickJumpDialog() {
+  const store = useStore();
+  const lang = uiLang();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const listId = useId();
+
+  // Open the native top-layer <dialog> on mount and focus the search field.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (open) {
-      setQuery("");
-      setActiveIndex(0);
-      if (!dialog.open) dialog.showModal();
-      requestAnimationFrame(() => inputRef.current?.focus());
-    } else if (dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
+    if (!dialog.open) dialog.showModal();
+    requestAnimationFrame(() => inputRef.current?.focus());
+    return () => {
+      if (dialog.open) dialog.close();
+    };
+  }, []);
 
   const items = useMemo((): JumpItem[] => {
-    if (!open) return [];
     const q = fold(query.trim());
     const matches = (haystack: string) =>
       !q || q.split(/\s+/).every((token) => haystack.includes(token));
@@ -256,12 +258,13 @@ export function QuickJump() {
       .slice(0, cap);
     list.push(...apps);
 
+    const appById = getStoreIndexes(store).applicationsById;
     const docs = [...store.documents]
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .map((d): JumpItem => {
         const kind = d.kind === "cv" ? "CV" : t("documents.letter");
         const company = d.applicationId
-          ? store.applications.find((a) => a.id === d.applicationId)?.company
+          ? appById.get(d.applicationId)?.company
           : "";
         return {
           id: `doc:${d.id}`,
@@ -323,7 +326,7 @@ export function QuickJump() {
     }
 
     return list;
-  }, [open, query, store, lang]);
+  }, [query, store, lang]);
 
   const clampedIndex = items.length
     ? Math.min(activeIndex, items.length - 1)
@@ -331,13 +334,13 @@ export function QuickJump() {
   const activeItem = items[clampedIndex];
 
   useEffect(() => {
-    if (!open || !activeItem) return;
+    if (!activeItem) return;
     listRef.current
       ?.querySelector<HTMLElement>(
         `[data-jump-id="${CSS.escape(activeItem.id)}"]`,
       )
       ?.scrollIntoView({ block: "nearest" });
-  }, [open, activeItem]);
+  }, [activeItem]);
 
   const execute = (item: JumpItem) => {
     setQuickJump(false);
@@ -374,137 +377,132 @@ export function QuickJump() {
       }}
       className="mx-auto mt-[min(12dvh,5rem)] mb-auto max-h-[min(34rem,calc(100dvh-6rem))] w-[min(36rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-line bg-surface p-0 text-ink shadow-lg"
     >
-      {open && (
-        <div className="flex max-h-[min(34rem,calc(100dvh-6rem))] flex-col">
-          <div className="flex items-center gap-2.5 border-b border-line px-3.5 py-2.5">
-            <Icon name="search" size="sm" className="shrink-0 text-ink-3" />
-            <input
-              ref={inputRef}
-              type="text"
-              role="combobox"
-              aria-expanded="true"
-              aria-controls={listId}
-              aria-activedescendant={
-                activeItem ? `${listId}-${activeItem.id}` : undefined
-              }
-              aria-label={t("quickJump.placeholder")}
-              placeholder={t("quickJump.placeholder")}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
+      <div className="flex max-h-[min(34rem,calc(100dvh-6rem))] flex-col">
+        <div className="flex items-center gap-2.5 border-b border-line px-3.5 py-2.5">
+          <Icon name="search" size="sm" className="shrink-0 text-ink-3" />
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-activedescendant={
+              activeItem ? `${listId}-${activeItem.id}` : undefined
+            }
+            aria-label={t("quickJump.placeholder")}
+            placeholder={t("quickJump.placeholder")}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIndex(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                if (items.length) setActiveIndex((i) => (i + 1) % items.length);
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                if (items.length)
+                  setActiveIndex((i) => (i - 1 + items.length) % items.length);
+              } else if (e.key === "Home") {
+                e.preventDefault();
                 setActiveIndex(0);
+              } else if (e.key === "End") {
+                e.preventDefault();
+                if (items.length) setActiveIndex(items.length - 1);
+              } else if (e.key === "Enter" && activeItem) {
+                e.preventDefault();
+                execute(activeItem);
+              }
+            }}
+            className="h-8 min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-ink-3 focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label={t("common.clear")}
+              onClick={() => {
+                setQuery("");
+                setActiveIndex(0);
+                inputRef.current?.focus();
               }}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  if (items.length)
-                    setActiveIndex((i) => (i + 1) % items.length);
-                } else if (e.key === "ArrowUp") {
-                  e.preventDefault();
-                  if (items.length)
-                    setActiveIndex(
-                      (i) => (i - 1 + items.length) % items.length,
-                    );
-                } else if (e.key === "Home") {
-                  e.preventDefault();
-                  setActiveIndex(0);
-                } else if (e.key === "End") {
-                  e.preventDefault();
-                  if (items.length) setActiveIndex(items.length - 1);
-                } else if (e.key === "Enter" && activeItem) {
-                  e.preventDefault();
-                  execute(activeItem);
-                }
-              }}
-              className="h-8 min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-ink-3 focus:outline-none"
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label={t("common.clear")}
-                onClick={() => {
-                  setQuery("");
-                  setActiveIndex(0);
-                  inputRef.current?.focus();
-                }}
-                className="flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink"
-              >
-                <Icon name="x" size="xs" />
-              </button>
-            )}
-            <kbd className="hidden rounded-xs border border-line bg-sunken px-1.5 py-0.5 font-mono text-2xs text-ink-3 sm:inline">
-              Esc
-            </kbd>
-          </div>
-
-          <div
-            ref={listRef}
-            id={listId}
-            role="listbox"
-            className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-1.5"
-          >
-            {groups.length === 0 ? (
-              <p className="px-3 py-8 text-center text-sm text-ink-3">
-                {t("quickJump.nothingMatches", { query: query.trim() })}
-              </p>
-            ) : (
-              groups.map((group) => (
-                <div key={group.name} className="mb-1.5 last:mb-0">
-                  <div className="px-2.5 pt-1.5 pb-1 text-xs font-medium tracking-wide text-ink-3 uppercase">
-                    {group.name}
-                  </div>
-                  {group.entries.map(({ item, index }) => {
-                    const active = index === clampedIndex;
-                    return (
-                      <button
-                        key={item.id}
-                        id={`${listId}-${item.id}`}
-                        type="button"
-                        role="option"
-                        aria-selected={active}
-                        data-jump-id={item.id}
-                        onMouseEnter={() => setActiveIndex(index)}
-                        onClick={() => execute(item)}
-                        className={cn(
-                          "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-base transition-colors",
-                          active ? "bg-accent-soft text-ink" : "text-ink-2",
-                        )}
-                      >
-                        {item.tone ? (
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              "mx-0.5 size-2 shrink-0 rounded-full",
-                              dotTones[item.tone],
-                            )}
-                          />
-                        ) : (
-                          <Icon
-                            name={item.icon}
-                            size="sm"
-                            className={cn(
-                              "shrink-0",
-                              active ? "text-accent" : "text-ink-3",
-                            )}
-                          />
-                        )}
-                        <span className="min-w-0 flex-1 truncate font-medium text-ink">
-                          {item.label}
-                        </span>
-                        {item.meta && (
-                          <span className="max-w-[45%] shrink-0 truncate text-xs text-ink-3">
-                            {item.meta}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))
-            )}
-          </div>
+              className="flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink"
+            >
+              <Icon name="x" size="xs" />
+            </button>
+          )}
+          <kbd className="hidden rounded-xs border border-line bg-sunken px-1.5 py-0.5 font-mono text-2xs text-ink-3 sm:inline">
+            Esc
+          </kbd>
         </div>
-      )}
+
+        <div
+          ref={listRef}
+          id={listId}
+          role="listbox"
+          className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-1.5"
+        >
+          {groups.length === 0 ? (
+            <p className="px-3 py-8 text-center text-sm text-ink-3">
+              {t("quickJump.nothingMatches", { query: query.trim() })}
+            </p>
+          ) : (
+            groups.map((group) => (
+              <div key={group.name} className="mb-1.5 last:mb-0">
+                <div className="px-2.5 pt-1.5 pb-1 text-xs font-medium tracking-wide text-ink-3 uppercase">
+                  {group.name}
+                </div>
+                {group.entries.map(({ item, index }) => {
+                  const active = index === clampedIndex;
+                  return (
+                    <button
+                      key={item.id}
+                      id={`${listId}-${item.id}`}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      data-jump-id={item.id}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => execute(item)}
+                      className={cn(
+                        "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-base transition-colors",
+                        active ? "bg-accent-soft text-ink" : "text-ink-2",
+                      )}
+                    >
+                      {item.tone ? (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "mx-0.5 size-2 shrink-0 rounded-full",
+                            dotTones[item.tone],
+                          )}
+                        />
+                      ) : (
+                        <Icon
+                          name={item.icon}
+                          size="sm"
+                          className={cn(
+                            "shrink-0",
+                            active ? "text-accent" : "text-ink-3",
+                          )}
+                        />
+                      )}
+                      <span className="min-w-0 flex-1 truncate font-medium text-ink">
+                        {item.label}
+                      </span>
+                      {item.meta && (
+                        <span className="max-w-[45%] shrink-0 truncate text-xs text-ink-3">
+                          {item.meta}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
     </dialog>
   );
 }

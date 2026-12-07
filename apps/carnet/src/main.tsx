@@ -1,15 +1,6 @@
 import "@fontsource-variable/figtree/wght.css";
 import "@fontsource-variable/figtree/wght-italic.css";
-import "@fontsource-variable/bricolage-grotesque/wght.css";
-// The documents' typeface (CVs, letters, report): the weights they use.
-import "@fontsource/source-sans-3/latin-400.css";
-import "@fontsource/source-sans-3/latin-ext-400.css";
-import "@fontsource/source-sans-3/latin-400-italic.css";
-import "@fontsource/source-sans-3/latin-ext-400-italic.css";
-import "@fontsource/source-sans-3/latin-600.css";
-import "@fontsource/source-sans-3/latin-ext-600.css";
-import "@fontsource/source-sans-3/latin-700.css";
-import "@fontsource/source-sans-3/latin-ext-700.css";
+import "./fonts.css";
 import "./styles.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";

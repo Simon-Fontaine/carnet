@@ -61,7 +61,7 @@ export function DocumentsActions({
                 open(() => createLetter({ lang: defaultLang }));
               }}
             >
-              {t("documents.blankLetter", { defaultLang: inLang(defaultLang) })}
+              {t("documents.blankLetter", { lang: inLang(defaultLang) })}
             </MenuItem>
             {extraLangs.map((lang) => (
               <MenuItem
@@ -71,7 +71,7 @@ export function DocumentsActions({
                   open(() => createLetter({ lang }));
                 }}
               >
-                {t("documents.blankLetter2", { lang: inLang(lang) })}
+                {t("documents.blankLetter", { lang: inLang(lang) })}
               </MenuItem>
             ))}
             {letters.length > 0 && (
@@ -137,7 +137,7 @@ export function DocumentsActions({
                   );
                 }}
               >
-                {t("documents.fullCv", { defaultLang: inLang(defaultLang) })}
+                {t("documents.fullCv", { lang: inLang(defaultLang) })}
               </MenuItem>
               {extraLangs.map((lang) => (
                 <MenuItem
@@ -152,7 +152,7 @@ export function DocumentsActions({
                     );
                   }}
                 >
-                  {t("documents.fullCv2", { lang: inLang(lang) })}
+                  {t("documents.fullCv", { lang: inLang(lang) })}
                 </MenuItem>
               ))}
             </>
@@ -163,7 +163,7 @@ export function DocumentsActions({
   );
 }
 
-export function LibrarySection({ files }: { files: FileRecord[] }) {
+export function LibrarySection({ files }: { files: readonly FileRecord[] }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   return (

@@ -168,7 +168,7 @@ export function ImportCv({
       await navigator.clipboard.writeText(pasteImportRequest(text));
       toast(t("ai.requestCopied"));
     } catch {
-      setError(t("ai.theClipboardIsntAvailable"));
+      setError(t("overlays.theClipboardIsntAvailable"));
     }
   };
 

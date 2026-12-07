@@ -4,9 +4,15 @@
  * update) sit above every page; the assistant opens beside or over it.
  */
 import { cn } from "@carnet/core/cn";
-import { nativeLangName, uiLangs } from "@carnet/core/text";
-import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
-import { locale, setUiLang, t, useUiLang } from "~/i18n";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
+import { locale, t } from "~/i18n";
 import {
   closeAssistant,
   takeFocus,
@@ -15,16 +21,22 @@ import {
 } from "~/lib/assistant";
 import { attentionCount, isOpen } from "~/lib/insights";
 import { useMedia } from "~/lib/media";
-import { useStore } from "~/lib/store";
-import { setTheme, useTheme } from "~/lib/theme";
+import { useStoreSelector } from "~/lib/store";
 import { Link, usePathname } from "~/router";
 import { Icon, type IconName } from "./icons";
 import { NewApplicationDialog, openNewApplication } from "./new-application";
 import { Notices } from "./notices";
-import { MenuItem, MenuSeparator, Popover } from "./overlays";
+import { MenuSeparator, Popover } from "./overlays";
 import { openQuickJump } from "./quick-jump";
+import {
+  AboutLinks,
+  DisplayItems,
+  LanguageSwitch,
+  Logo,
+  ThemeSwitch,
+} from "./shell-controls";
 import { Tour } from "./tour";
-import { buttonClass, IconButton, Segmented, Spinner } from "./ui";
+import { buttonClass, IconButton, Spinner } from "./ui";
 
 const Assistant = lazy(() => import("~/ai/assistant"));
 
@@ -34,6 +46,21 @@ interface NavItem {
   label: () => string;
   icon: IconName;
   count?: Count;
+}
+
+interface ShellMetrics {
+  today: number;
+  open: number;
+  companies: string[];
+}
+
+function sameShellMetrics(a: ShellMetrics, b: ShellMetrics) {
+  return (
+    a.today === b.today &&
+    a.open === b.open &&
+    a.companies.length === b.companies.length &&
+    a.companies.every((c, i) => c === b.companies[i])
+  );
 }
 
 const nav: NavItem[] = [
@@ -233,182 +260,6 @@ function AssistantPanel() {
   );
 }
 
-export function ThemeSwitch() {
-  return (
-    <Segmented
-      label={t("shell.theme")}
-      value={useTheme()}
-      onChange={setTheme}
-      options={[
-        { value: "light", icon: "sun", label: t("shell.light") },
-        { value: "dark", icon: "moon", label: t("shell.dark") },
-        {
-          value: "system",
-          icon: "system",
-          label: t("shell.likeTheSystem"),
-        },
-      ]}
-    />
-  );
-}
-
-export function LanguageSwitch() {
-  const current = useUiLang();
-  if (uiLangs.length <= 2) {
-    return (
-      <Segmented
-        label={t("shell.interfaceLanguage")}
-        value={current}
-        onChange={setUiLang}
-        options={uiLangs.map((code) => ({
-          value: code,
-          label: code.toUpperCase(),
-          title: nativeLangName(code),
-          lang: code,
-        }))}
-      />
-    );
-  }
-  return (
-    <Popover
-      align="end"
-      button={(props) => (
-        <button
-          type="button"
-          {...props}
-          aria-label={t("shell.interfaceLanguage")}
-          className="flex h-7 items-center gap-1 rounded-md border border-line bg-surface px-2 text-xs font-medium text-ink transition-colors hover:border-line-strong"
-        >
-          <span>{current.toUpperCase()}</span>
-          <Icon name="chevronDown" size="xs" className="text-ink-3" />
-        </button>
-      )}
-    >
-      {(close) => (
-        <>
-          {uiLangs.map((code) => (
-            <MenuItem
-              key={code}
-              onSelect={() => {
-                close();
-                setUiLang(code);
-              }}
-            >
-              <span className="flex items-center gap-2" lang={code}>
-                <span className="w-6 text-xs font-semibold text-ink-3 uppercase">
-                  {code}
-                </span>
-                <span>{nativeLangName(code)}</span>
-                {code === current && (
-                  <Icon
-                    name="check"
-                    size="sm"
-                    className="ml-auto text-accent"
-                  />
-                )}
-              </span>
-            </MenuItem>
-          ))}
-        </>
-      )}
-    </Popover>
-  );
-}
-
-/** Privacy, about, source code and credit: inside the compact info popover and mobile menu. */
-function AboutLinks({ close }: { close: () => void }) {
-  return (
-    <>
-      <p className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-ink-3">
-        <Icon name="lock" size="xs" className="shrink-0" />
-        {t("shell.yourDataStaysOnYour")}
-      </p>
-      <Link
-        href="/about"
-        onClick={close}
-        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base hover:bg-hover"
-      >
-        <Icon name="info" size="sm" className="text-ink-3" />
-        {t("shell.aboutCarnet")}
-      </Link>
-      <Link
-        href="/privacy"
-        onClick={close}
-        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base hover:bg-hover"
-      >
-        <Icon name="lock" size="sm" className="text-ink-3" />
-        {t("nav.privacy")}
-      </Link>
-      <a
-        href="https://github.com/Simon-Fontaine/carnet"
-        target="_blank"
-        rel="noreferrer"
-        onClick={close}
-        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base hover:bg-hover"
-      >
-        <Icon name="external" size="sm" className="text-ink-3" />
-        {t("shell.sourceCodeAgpl30")}
-      </a>
-      <div className="px-2.5 pt-1 pb-1.5">
-        <Credit />
-      </div>
-    </>
-  );
-}
-
-/** Theme, language, about, privacy, source code and credit: the end of a menu. */
-function DisplayItems({ close }: { close: () => void }) {
-  return (
-    <>
-      <div className="flex items-center justify-between gap-3 px-2.5 py-1.5">
-        <ThemeSwitch />
-        <LanguageSwitch />
-      </div>
-      <MenuSeparator />
-      <AboutLinks close={close} />
-    </>
-  );
-}
-
-/** "Créé par Simon Fontaine": the only mention of the author. */
-export function Credit({ className }: { className?: string }) {
-  return (
-    <a
-      href="https://www.simonfontaine.com"
-      target="_blank"
-      rel="noreferrer"
-      className={cn(
-        "text-xs text-ink-3 underline-offset-2 hover:text-ink-2 hover:underline",
-        className,
-      )}
-    >
-      {t("shell.madeBySimonFontaine")}
-    </a>
-  );
-}
-
-export function Logo({ withName }: { withName?: boolean }) {
-  return (
-    <Link
-      href="/"
-      aria-label="Carnet"
-      className="flex items-center gap-2.5 px-1.5"
-    >
-      <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-ink shadow-sm">
-        <Icon name="logo" size="lg" />
-      </span>
-      <span
-        className={cn(
-          "font-display text-lg font-semibold tracking-tight",
-          !withName && "hidden lg:inline",
-        )}
-      >
-        Carnet
-      </span>
-    </Link>
-  );
-}
-
 /** Phones: five tabs, the rest under "Plus". */
 function TabBar({
   counts,
@@ -508,19 +359,27 @@ function MoreMenu({ items, close }: { items: NavItem[]; close: () => void }) {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const store = useStore();
   const pathname = usePathname();
   const assistant = useAssistant();
   // On phones the assistant covers the page: what is under it is out of reach.
   const covered = useMedia("(width < 48rem)") && assistant.open;
-  const counts: Record<Count, number> = {
-    today: attentionCount(store),
-    open: store.applications.filter((a) => isOpen(a, store.settings)).length,
-  };
-  const collator = new Intl.Collator(locale());
-  const companies = [...new Set(store.applications.map((a) => a.company))].sort(
-    (a, b) => collator.compare(a, b),
+  const metrics = useStoreSelector(
+    (s): ShellMetrics => ({
+      today: attentionCount(s),
+      open: s.applications.filter((a) => isOpen(a, s.settings)).length,
+      companies: [...new Set(s.applications.map((a) => a.company))],
+    }),
+    sameShellMetrics,
   );
+  const counts: Record<Count, number> = {
+    today: metrics.today,
+    open: metrics.open,
+  };
+  const loc = locale();
+  const companies = useMemo(() => {
+    const collator = new Intl.Collator(loc);
+    return [...metrics.companies].sort((a, b) => collator.compare(a, b));
+  }, [metrics.companies, loc]);
 
   return (
     <div className="flex min-h-dvh">
@@ -554,7 +413,7 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           <Icon name="search" size="sm" className="shrink-0" />
           <span className="hidden flex-1 truncate text-left lg:inline">
-            {t("quickJump.search")}
+            {t("common.search")}
           </span>
           <span className="sr-only lg:hidden">{t("quickJump.title")}</span>
           <kbd className="hidden rounded-xs border border-line bg-sunken px-1 font-mono text-2xs text-ink-3 lg:inline">

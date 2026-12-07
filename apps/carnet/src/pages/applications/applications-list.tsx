@@ -197,7 +197,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
           icon="search"
           title={
             query
-              ? t("applications.nothingFor", { query })
+              ? t("common.nothingFor", { query })
               : t("applications.noApplicationsHere")
           }
           action={

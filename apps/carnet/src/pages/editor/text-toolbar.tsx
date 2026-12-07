@@ -169,7 +169,7 @@ export function TextToolbar({
           className={cn(btn, "hover:bg-red-soft hover:text-red")}
           title={
             local
-              ? t("editor.deleteThisPoint")
+              ? t("profile.deleteThisPoint")
               : t("editor.removeThisPointFromThis")
           }
           onClick={() => {

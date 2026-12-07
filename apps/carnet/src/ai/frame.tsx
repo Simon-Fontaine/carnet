@@ -3,7 +3,7 @@
  * optional thread switcher subheader, first-use privacy notice, and connection
  * onboarding (OpenRouter, direct keys, or copy/paste mode).
  */
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Icon } from "~/components/icons";
 import {
   MenuItem,
@@ -12,7 +12,7 @@ import {
   toastError,
 } from "~/components/overlays";
 import { Button, ButtonLink, IconButton, Spinner } from "~/components/ui";
-import { t, uiLang, useUiLang } from "~/i18n";
+import { isLocaleLoaded, loadLocale, t, uiLang, useUiLang } from "~/i18n";
 import { navigate } from "~/router";
 import type { Target } from "./chat";
 import { setPrefs, startOpenRouter, useConnection } from "./connection";
@@ -135,6 +135,18 @@ export function AssistantFrame({
   useUiLang();
   const connection = useConnection();
   const [pasting, setPasting] = useState(false);
+  // AI context sends English status/event labels even when the UI is in French.
+  const [enReady, setEnReady] = useState(() => isLocaleLoaded("en"));
+  useEffect(() => {
+    if (enReady) return;
+    let live = true;
+    void loadLocale("en").then(() => {
+      if (live) setEnReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [enReady]);
   const active = connection.active;
   // The key is read when a request leaves, never kept in the page's state.
   const target: Target | null = active ? { ...active, key: "" } : null;
@@ -217,7 +229,12 @@ export function AssistantFrame({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {pasting ? (
+      {!enReady ? (
+        <>
+          {head()}
+          <Loading />
+        </>
+      ) : pasting ? (
         <>
           {head()}
           {paste(target ? () => setPasting(false) : null)}

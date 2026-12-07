@@ -102,7 +102,7 @@ export function EntryDetailsPopover({
       if (target) recipe(target);
     });
     if (!res.ok)
-      toast(`${t("editor.notSaved")} ${res.issue}`, {
+      toast(`${t("profile.notSaved")} ${res.issue}`, {
         tone: "error",
       });
     else
@@ -264,7 +264,7 @@ export function EntryDetailsPopover({
                   }
                 />
                 <PlainField
-                  label={t("editor.country")}
+                  label={t("profile.country")}
                   maxLength={80}
                   value={tr(entry.location?.country, lang)}
                   onChange={(country) =>
@@ -287,12 +287,12 @@ export function EntryDetailsPopover({
                 />
               </div>
               <TagsField
-                label={t("editor.toolsAndTechnologies")}
+                label={t("profile.toolsAndTechnologies")}
                 value={entry.tags}
                 onChange={(tags) => patchEntry((e) => assign(e, "tags", tags))}
               />
               <UrlField
-                label={t("editor.link")}
+                label={t("profile.link")}
                 value={entry.url}
                 onChange={(url) => patchEntry((e) => assign(e, "url", url))}
               />

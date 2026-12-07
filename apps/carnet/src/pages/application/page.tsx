@@ -2,9 +2,10 @@ import { useEffect } from "react";
 import { NotFound } from "~/components/not-found";
 import { DocThumb } from "~/components/thumb";
 import { t } from "~/i18n";
+import { getStoreIndexes } from "~/lib/indexes";
 import { daysWithoutAnswer, shownStatus } from "~/lib/insights";
 import { useStore } from "~/lib/store";
-import { fileApplicationId, fileDocumentId, isLibraryFile } from "~/lib/types";
+import { fileDocumentId, isLibraryFile } from "~/lib/types";
 import {
   ApplicationView,
   type Attachment,
@@ -13,7 +14,8 @@ import {
 
 export default function ApplicationPage({ id }: { id: string }) {
   const store = useStore();
-  const application = store.applications.find((a) => a.id === id);
+  const indexes = getStoreIndexes(store);
+  const application = indexes.applicationsById.get(id);
 
   useEffect(() => {
     document.title = application
@@ -24,8 +26,8 @@ export default function ApplicationPage({ id }: { id: string }) {
   if (!application)
     return <NotFound message={t("application.thisApplicationDoesntExistOr")} />;
 
-  const docs: DocCard[] = store.documents
-    .filter((d) => d.applicationId === id)
+  const files = [...(indexes.filesByApplication.get(id) ?? [])];
+  const docs: DocCard[] = [...(indexes.documentsByApplication.get(id) ?? [])]
     .sort((a, b) =>
       a.kind === b.kind
         ? a.createdAt.localeCompare(b.createdAt)
@@ -42,20 +44,11 @@ export default function ApplicationPage({ id }: { id: string }) {
       updatedAt: d.updatedAt,
       thumb: <DocThumb doc={d} store={store} width={72} />,
       pdf:
-        store.files.find(
-          (f) =>
-            fileDocumentId(f) === d.id &&
-            fileApplicationId(f) === id &&
-            Boolean(f.sha),
-        ) ?? null,
+        files.find((f) => fileDocumentId(f) === d.id && Boolean(f.sha)) ?? null,
       waitingPdf:
-        store.files.find(
-          (f) =>
-            fileDocumentId(f) === d.id && fileApplicationId(f) === id && !f.sha,
-        ) ?? null,
+        files.find((f) => fileDocumentId(f) === d.id && !f.sha) ?? null,
     }));
 
-  const files = store.files.filter((f) => fileApplicationId(f) === id);
   const waitingByLabel: Record<string, number> = {};
   for (const f of store.files)
     if (!f.sha && !isLibraryFile(f))
@@ -63,8 +56,8 @@ export default function ApplicationPage({ id }: { id: string }) {
 
   // Reusable library attachments (same list managed in Documents).
   const library = new Map<string, Attachment>();
-  for (const f of store.files)
-    if (f.sha && isLibraryFile(f))
+  for (const f of indexes.libraryFiles)
+    if (f.sha)
       library.set(f.sha, {
         label: f.label,
         sha: f.sha,

@@ -1,10 +1,10 @@
 /**
  * Bundled UI translation catalogs. English is the canonical source of keys
- * and synchronous fallback; other UI languages are lazy-loaded chunks
+ * for compile-time verification; both UI languages are lazy-loaded chunks
  * precached by the service worker for offline use.
  */
 import type { UiLang } from "@carnet/core/text";
-import en from "./en.json";
+import type en from "./en.json";
 import type fr from "./fr.json";
 
 export type RawMessages = typeof en;
@@ -42,9 +42,7 @@ type ExactLocale<T extends Messages> = [
 const _verifyFr: ExactLocale<typeof fr> = true;
 void _verifyFr;
 
-export const fallbackMessages: Messages = en;
-
 export const localeLoaders: Record<UiLang, () => Promise<Messages>> = {
-  en: () => Promise.resolve(en),
+  en: () => import("./en.json").then((m) => m.default),
   fr: () => import("./fr.json").then((m) => m.default),
 };

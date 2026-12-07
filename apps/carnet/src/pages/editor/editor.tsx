@@ -327,7 +327,7 @@ export function Editor({ initial }: { initial: Doc }) {
           lang,
           renderText,
           placeholders: {
-            headline: t("editor.headline"),
+            headline: t("profile.headline"),
             newBullet: t("editor.newPointThisCvOnly"),
             recipient: t("editor.recipient"),
             placeDate: t("editor.placeDate"),

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { t } from "~/i18n";
 import { Link } from "~/router";
 import { ConsentLink } from "./consent";
-import { Credit, LanguageSwitch, Logo, ThemeSwitch } from "./shell";
+import { Credit, LanguageSwitch, Logo, ThemeSwitch } from "./shell-controls";
 
 const footerLink = "underline-offset-2 hover:text-ink-2 hover:underline";
 
@@ -20,7 +20,7 @@ export function PublicFrame({
         href="#content"
         className="sr-only z-50 rounded-md bg-surface px-3 py-2 shadow-md focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
-        {t("publicFrame.skipToContent")}
+        {t("shell.skipToContent")}
       </a>
       <header className="mx-auto flex w-full max-w-300 items-center gap-3 px-4 py-4 sm:px-6 lg:px-10">
         <Logo withName />
@@ -48,7 +48,7 @@ export function PublicFrame({
           rel="noreferrer"
           className={footerLink}
         >
-          {t("publicFrame.sourceCodeAgpl30")}
+          {t("shell.sourceCodeAgpl30")}
         </a>
         <Credit className="sm:ml-auto" />
       </footer>

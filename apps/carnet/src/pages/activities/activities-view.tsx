@@ -486,7 +486,7 @@ export function ActivitiesView({
               ))}
           </div>
           <label className="relative w-full shrink-0 sm:w-56">
-            <span className="sr-only">{t("activities.search")}</span>
+            <span className="sr-only">{t("common.search")}</span>
             <Icon
               name="search"
               size="sm"
@@ -496,7 +496,7 @@ export function ActivitiesView({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("activities.search")}
+              placeholder={t("common.search")}
               className="h-8 w-full rounded-md border border-line bg-surface pr-2.5 pl-8 text-base shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
             />
           </label>
@@ -511,7 +511,7 @@ export function ActivitiesView({
           icon="search"
           title={
             q
-              ? t("activities.nothingFor", { query: query.trim() })
+              ? t("common.nothingFor", { query: query.trim() })
               : t("activities.noActivitiesInThisFilter")
           }
           action={

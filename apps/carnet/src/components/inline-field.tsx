@@ -9,9 +9,10 @@
 import { cn } from "@carnet/core/cn";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { t } from "~/i18n";
-import { DateField, TimeField } from "./date-field";
+import { DateField } from "./date-field";
 import { Icon } from "./icons";
 import { attempt, toastError } from "./overlays";
+import { TimeField } from "./time-field";
 import { OptionalMark } from "./ui";
 
 /** Same size and text position, shown or edited: border and padding included. */

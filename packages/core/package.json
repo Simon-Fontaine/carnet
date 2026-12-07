@@ -29,6 +29,7 @@
   },
   "scripts": {
     "schema": "node scripts/schema.ts",
+    "schema:check": "node scripts/schema.ts --check",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },

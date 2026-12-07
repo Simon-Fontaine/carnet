@@ -200,7 +200,7 @@ export function EditorHeader({
     attempt(() => {
       const removed = deleteDoc(doc.id);
       navigate(back.href);
-      undoToast(t("editor.deleted", { title: doc.title }), () =>
+      undoToast(t("documents.deleted", { title: doc.title }), () =>
         restoreDoc(removed),
       );
     });
@@ -393,11 +393,11 @@ export function EditorHeader({
                     save();
                     attempt(() => {
                       navigate(`/editor/${duplicateDoc(doc.id)}`);
-                      toast(t("editor.copyCreated"));
+                      toast(t("documents.copyCreated"));
                     });
                   }}
                 >
-                  {t("editor.duplicate")}
+                  {t("documents.duplicate")}
                 </MenuItem>
                 {(!readOnly || !doc.applicationId) && (
                   <MenuItem
@@ -504,8 +504,8 @@ export function EditorHeader({
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title={t("editor.deleteThisSentDocument")}
-        message={t("editor.wasFrozenWhenSentDeleting", { title: doc.title })}
+        title={t("documents.deleteThisSentDocument")}
+        message={t("documents.wasFrozenWhenSentDeleting", { title: doc.title })}
         confirmLabel={t("common.delete")}
         danger
         onConfirm={remove}

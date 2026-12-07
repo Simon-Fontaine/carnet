@@ -442,7 +442,7 @@ export function AddContentDialog({
                 </Field>
                 <Field
                   label={t("preset.skills.groupItems")}
-                  hint={t("editor.separatedByCommas")}
+                  hint={t("profile.separatedByCommas")}
                 >
                   <Input
                     value={groupItems}
@@ -461,7 +461,7 @@ export function AddContentDialog({
             {availablePresets.length > 0 && (
               <div>
                 <div className="mb-2 text-xs font-medium tracking-wide text-ink-3 uppercase">
-                  {t("editor.commonSections")}
+                  {t("profile.commonSections")}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {availablePresets.map((preset) => (
@@ -489,7 +489,7 @@ export function AddContentDialog({
               <div className="text-xs font-medium tracking-wide text-ink-3 uppercase">
                 {t("editor.orACustomSection")}
               </div>
-              <Field label={t("editor.sectionTitle")}>
+              <Field label={t("profile.sectionTitle")}>
                 <Input
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
