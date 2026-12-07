@@ -18,6 +18,7 @@ import { t } from "~/i18n";
 import { adoptBullet, adoptWordings, saveProfile } from "~/lib/actions";
 import { getStore } from "~/lib/store";
 import type { CvDoc, Doc, Lang, Profile } from "~/lib/types";
+import styles from "./editor.module.css";
 
 /** The text being edited on the page, and its block. */
 export interface Focus {
@@ -41,9 +42,6 @@ export function hasTextToolbar(
     !doc.frozen && (field.adapted || (local && field.value.trim() !== ""));
   return Boolean(showReset || bullet || canAdopt);
 }
-
-const btn =
-  "flex h-6 items-center gap-1 rounded-xs px-2 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink";
 
 export function TextToolbar({
   focus,
@@ -134,14 +132,14 @@ export function TextToolbar({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: keeps the caret in the text while clicking the pill
     <div
-      className="absolute z-20 flex animate-pop items-center gap-0.5 rounded-md border border-line bg-surface p-0.5 shadow-md"
+      className={styles.textToolbar}
       style={{ top, left }}
       onMouseDown={(e) => e.preventDefault()}
     >
       {showReset && (
         <button
           type="button"
-          className={btn}
+          className={styles.toolbarBtn}
           title={t("editor.resetToProfileText")}
           onClick={() => {
             updateCv((d) => cvEdit.resetText(d, field.key, lang));
@@ -155,7 +153,7 @@ export function TextToolbar({
       {canAdopt && (
         <button
           type="button"
-          className={btn}
+          className={styles.toolbarBtn}
           title={t("editor.saveThisWordingToYour")}
           onClick={adopt}
         >
@@ -166,7 +164,7 @@ export function TextToolbar({
       {bullet && (
         <button
           type="button"
-          className={cn(btn, "hover:bg-red-soft hover:text-red")}
+          className={cn(styles.toolbarBtn, styles.toolbarBtnDanger)}
           title={
             local
               ? t("profile.deleteThisPoint")

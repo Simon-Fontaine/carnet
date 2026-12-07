@@ -8,6 +8,7 @@ import { Fragment, type ReactNode } from "react";
 import { Icon } from "~/components/icons";
 import { Button, ButtonLink } from "~/components/ui";
 import { t, tPlural } from "~/i18n";
+import styles from "./cards.module.css";
 import type { BatchRecord, Decision } from "./chat";
 import { wordDiff } from "./diff";
 import type { Proposal } from "./edits";
@@ -34,22 +35,19 @@ function renderInline(text: string): ReactNode {
     const key = `i:${idx++}`;
     if (raw.startsWith("`")) {
       parts.push(
-        <code
-          key={key}
-          className="rounded-xs bg-sunken px-1 py-0.5 font-mono text-[0.875em] text-ink"
-        >
+        <code key={key} className={styles.inlineCode}>
           {raw.slice(1, -1)}
         </code>,
       );
     } else if (raw.startsWith("**")) {
       parts.push(
-        <strong key={key} className="font-semibold text-ink">
+        <strong key={key} className={styles.inlineStrong}>
           {raw.slice(2, -2)}
         </strong>,
       );
     } else {
       parts.push(
-        <em key={key} className="italic">
+        <em key={key} className={styles.inlineEm}>
           {raw.slice(1, -1)}
         </em>,
       );
@@ -66,7 +64,7 @@ export function Prose({ text }: { text: string }) {
   const segments = text.trim().split(/(```[\s\S]*?```)/g);
   let segAt = 0;
   return (
-    <div className="flex flex-col gap-2.5 leading-relaxed text-ink">
+    <div className={styles.prose}>
       {segments.map((segment) => {
         const segOffset = segAt;
         segAt += segment.length;
@@ -77,10 +75,7 @@ export function Prose({ text }: { text: string }) {
             .replace(/^[^\n]*\n/, "")
             .replace(/\n$/, "");
           return (
-            <pre
-              key={`c:${segOffset}`}
-              className="scrollbar-thin overflow-x-auto rounded-md border border-line bg-sunken/80 px-3 py-2 font-mono text-xs leading-relaxed text-ink"
-            >
+            <pre key={`c:${segOffset}`} className={styles.codeBlock}>
               <code>{inner}</code>
             </pre>
           );
@@ -98,7 +93,7 @@ export function Prose({ text }: { text: string }) {
               const heading = /^#{1,3}\s+(.+)$/.exec(trimmed);
               if (heading) {
                 return (
-                  <h3 key={key} className="font-semibold text-ink">
+                  <h3 key={key} className={styles.proseHeading}>
                     {renderInline(heading[1])}
                   </h3>
                 );
@@ -109,7 +104,7 @@ export function Prose({ text }: { text: string }) {
               if (unordered) {
                 let lineAt = 0;
                 return (
-                  <ul key={key} className="list-disc space-y-1 pl-5">
+                  <ul key={key} className={styles.proseUl}>
                     {lines.map((l) => {
                       const lk = `${key}:${lineAt}`;
                       lineAt += l.length + 1;
@@ -128,7 +123,7 @@ export function Prose({ text }: { text: string }) {
               if (ordered) {
                 let lineAt = 0;
                 return (
-                  <ol key={key} className="list-decimal space-y-1 pl-5">
+                  <ol key={key} className={styles.proseOl}>
                     {lines.map((l) => {
                       const lk = `${key}:${lineAt}`;
                       lineAt += l.length + 1;
@@ -142,7 +137,7 @@ export function Prose({ text }: { text: string }) {
                 );
               }
               return (
-                <p key={key} className="whitespace-pre-line">
+                <p key={key} className={styles.proseP}>
                   {renderInline(trimmed)}
                 </p>
               );
@@ -157,25 +152,19 @@ export function Prose({ text }: { text: string }) {
 export function Diff({ before, after }: { before: string; after: string }) {
   let at = 0;
   return (
-    <p className="text-sm leading-relaxed text-ink">
+    <p className={styles.diff}>
       {wordDiff(before, after).map((piece) => {
         const key = `${piece.kind}:${at}`;
         at += piece.text.length;
         if (piece.kind === "same") return <span key={key}>{piece.text}</span>;
         if (piece.kind === "del")
           return (
-            <del
-              key={key}
-              className="rounded-xs bg-red-soft px-0.5 text-red decoration-red/60"
-            >
+            <del key={key} className={styles.diffDel}>
               {piece.text}
             </del>
           );
         return (
-          <ins
-            key={key}
-            className="rounded-xs bg-green-soft px-0.5 text-green no-underline"
-          >
+          <ins key={key} className={styles.diffIns}>
             {piece.text}
           </ins>
         );
@@ -205,23 +194,19 @@ function ProposalRow({
   onReject: () => void;
 }) {
   return (
-    <li className="px-3 py-3">
-      <div className="text-xs font-medium text-ink-3">{proposal.label}</div>
+    <li className={styles.cardRow}>
+      <div className={styles.rowLabel}>{proposal.label}</div>
       {proposal.before || proposal.after ? (
-        <div className="mt-1.5 rounded-md bg-sunken/50 px-2.5 py-1.5">
+        <div className={styles.diffBox}>
           <Diff before={proposal.before} after={proposal.after} />
         </div>
       ) : null}
       {proposal.edit.reason && (
-        <p className="mt-1.5 text-sm text-ink-2">{proposal.edit.reason}</p>
+        <p className={styles.rowReason}>{proposal.edit.reason}</p>
       )}
       {proposal.unknown.length > 0 && (
-        <p className="mt-2 flex items-start gap-2 rounded-md border border-amber/25 bg-amber-soft/75 px-2.5 py-2 text-xs leading-relaxed text-ink">
-          <Icon
-            name="warning"
-            size="sm"
-            className="mt-0.5 shrink-0 text-amber"
-          />
+        <p className={styles.unknownWarn}>
+          <Icon name="warning" size="sm" className={styles.unknownIcon} />
           <span>
             {tPlural("ai.unknownTerms", proposal.unknown.length, {
               terms: proposal.unknown
@@ -232,7 +217,7 @@ function ProposalRow({
         </p>
       )}
       {status === "pending" ? (
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className={styles.rowActions}>
           <Button
             size="sm"
             variant="primary"
@@ -254,8 +239,8 @@ function ProposalRow({
       ) : (
         <p
           className={cn(
-            "mt-2 inline-flex items-center gap-1 text-xs font-medium",
-            status === "accepted" ? "text-green" : "text-ink-3",
+            styles.rowStatus,
+            status === "accepted" && styles.rowStatusAccepted,
           )}
         >
           {status === "accepted" && <Icon name="check" size="xs" />}
@@ -288,12 +273,12 @@ export function BatchCard({
   const waiting = batch.proposals.filter((p) => pendingIds.has(p.id)).length;
   if (!batch.proposals.length && !batch.errors.length) return null;
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+    <div className={styles.card}>
       {batch.proposals.length > 0 && (
-        <div className="flex items-center justify-between gap-2 border-b border-line bg-sunken/45 px-3 py-2">
-          <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-ink">
-            <Icon name="sparkles" size="sm" className="shrink-0 text-blue" />
-            <span className="truncate">
+        <div className={styles.cardHeader}>
+          <span className={styles.cardHeaderTitle}>
+            <Icon name="sparkles" size="sm" className={styles.iconBlue} />
+            <span className={styles.truncate}>
               {documentTitle
                 ? `${documentTitle} · ${tPlural("ai.proposedChanges", batch.proposals.length)}`
                 : tPlural("ai.proposedChanges", batch.proposals.length)}
@@ -311,7 +296,7 @@ export function BatchCard({
           )}
         </div>
       )}
-      <ul className="divide-y divide-line">
+      <ul className={styles.cardList}>
         {batch.proposals.map((p) => (
           <ProposalRow
             key={p.id}
@@ -327,18 +312,18 @@ export function BatchCard({
         ))}
       </ul>
       {openDocHref && (
-        <div className="border-t border-line px-3 py-2">
+        <div className={styles.cardFooter}>
           <ButtonLink href={openDocHref} size="sm" variant="ghost" icon="pen">
             {t("ai.openInEditor")}
           </ButtonLink>
         </div>
       )}
       {batch.errors.length > 0 && (
-        <details className="border-t border-line px-3 py-2 text-sm text-ink-3">
-          <summary className="cursor-pointer">
+        <details className={styles.errorsDetails}>
+          <summary className={styles.errorsSummary}>
             {tPlural("ai.unusableProposals", batch.errors.length)}
           </summary>
-          <ul className="mt-1 list-disc pl-4 font-mono text-xs break-all">
+          <ul className={styles.errorsList}>
             {batch.errors.map((e) => (
               <li key={e}>{e}</li>
             ))}

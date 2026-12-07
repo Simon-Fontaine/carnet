@@ -28,6 +28,7 @@ import { followedUp, undoFollowUp } from "~/lib/actions";
 import { useStore } from "~/lib/store";
 import { statusInfo } from "~/lib/vocab";
 import { Diff } from "./answer";
+import styles from "./cards.module.css";
 import type {
   ActionBatchRecord,
   CreateDocRecord,
@@ -96,10 +97,10 @@ export function DraftCard({
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
-      <p className="flex items-center gap-1.5 border-b border-line bg-sunken/45 px-3 py-2 text-sm font-medium text-ink">
-        <Icon name="send" size="sm" className="shrink-0 text-accent" />
-        <span className="truncate">
+    <div className={styles.card}>
+      <p className={styles.cardHeaderSimple}>
+        <Icon name="send" size="sm" className={styles.iconAccent} />
+        <span className={styles.truncate}>
           {application
             ? [application.company, application.position]
                 .filter(Boolean)
@@ -108,9 +109,9 @@ export function DraftCard({
         </span>
       </p>
       {subject && (
-        <div className="flex items-center gap-2 border-b border-line py-1.5 pr-1.5 pl-3 text-sm">
-          <p className="min-w-0 flex-1 text-ink">
-            <span className="text-ink-3">{t("ai.subject")}</span>
+        <div className={styles.draftSubjectRow}>
+          <p className={styles.draftSubjectText}>
+            <span className={styles.mutedLabel}>{t("ai.subject")}</span>
             {subject}
           </p>
           <IconButton
@@ -121,10 +122,8 @@ export function DraftCard({
           />
         </div>
       )}
-      <p className="px-3 py-3 text-sm leading-relaxed whitespace-pre-line text-ink">
-        {body}
-      </p>
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-line bg-sunken/30 px-3 py-2">
+      <p className={styles.draftBody}>{body}</p>
+      <div className={styles.draftFooter}>
         <Button
           size="sm"
           variant="primary"
@@ -186,17 +185,17 @@ function ActionRow({
   };
 
   return (
-    <li className="px-3 py-3">
-      <div className="text-sm font-medium text-ink">{proposal.label}</div>
+    <li className={styles.cardRow}>
+      <div className={styles.actionTitle}>{proposal.label}</div>
       {proposal.summary && (
-        <p className="mt-1 text-sm text-ink-2">{proposal.summary}</p>
+        <p className={styles.actionSummary}>{proposal.summary}</p>
       )}
       {proposal.statusTransition && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+        <div className={styles.statusTransition}>
           <Badge tone={statusInfo[proposal.statusTransition.from].tone}>
             {statusInfo[proposal.statusTransition.from].label}
           </Badge>
-          <span className="text-ink-3" aria-hidden>
+          <span className={styles.mutedLabel} aria-hidden>
             →
           </span>
           <Badge tone={statusInfo[proposal.statusTransition.to].tone}>
@@ -205,7 +204,7 @@ function ActionRow({
         </div>
       )}
       {proposal.action.action === "save_offer" && (
-        <div className="mt-2 rounded-md border border-line bg-sunken/50 p-2.5">
+        <div className={styles.offerPreviewBox}>
           <OfferLists
             offer={{
               missions: proposal.action.missions,
@@ -220,22 +219,22 @@ function ActionRow({
         </div>
       )}
       {proposal.reason && (
-        <p className="mt-1 text-sm text-ink-3">{proposal.reason}</p>
+        <p className={styles.actionReason}>{proposal.reason}</p>
       )}
       {!decision && proposal.localFields && proposal.localFields.length > 0 && (
-        <div className="mt-2">
+        <div className={styles.localToggleWrap}>
           {!showPrivate ? (
             <button
               type="button"
               onClick={() => setShowPrivate(true)}
-              className="inline-flex items-center gap-1 text-xs text-ink-3 hover:text-ink"
+              className={styles.localToggleBtn}
             >
               <Icon name="lock" size="xs" />
               {t("ai.action.addLocalDetails")}
             </button>
           ) : (
-            <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken/50 p-2.5">
-              <p className="flex items-center gap-1 text-xs text-ink-3">
+            <div className={styles.localFieldsBox}>
+              <p className={styles.localHint}>
                 <Icon name="lock" size="xs" />
                 {t("ai.action.localOnlyHint")}
               </p>
@@ -274,7 +273,7 @@ function ActionRow({
         </div>
       )}
       {!decision ? (
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className={styles.rowActions}>
           <Button
             size="sm"
             variant="primary"
@@ -294,11 +293,11 @@ function ActionRow({
           </Button>
         </div>
       ) : (
-        <div className="mt-2 flex items-center gap-2 text-xs font-medium">
+        <div className={styles.decisionRow}>
           <span
             className={cn(
-              "inline-flex items-center gap-1",
-              decision === "accepted" ? "text-green" : "text-ink-3",
+              styles.decisionLabel,
+              decision === "accepted" && styles.decisionAccepted,
             )}
           >
             {decision === "accepted" && <Icon name="check" size="xs" />}
@@ -360,11 +359,11 @@ export function ActionBatchCard({
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+    <div className={styles.card}>
       {batch.proposals.length > 0 && (
-        <div className="flex items-center justify-between gap-2 border-b border-line bg-sunken/45 px-3 py-2">
-          <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
-            <Icon name="sparkles" size="sm" className="text-accent" />
+        <div className={styles.cardHeader}>
+          <span className={styles.cardHeaderTitle}>
+            <Icon name="sparkles" size="sm" className={styles.iconAccent} />
             {tPlural("ai.proposedActionsCount", batch.proposals.length)}
           </span>
           {pending.length > 1 && (
@@ -374,7 +373,7 @@ export function ActionBatchCard({
           )}
         </div>
       )}
-      <ul className="divide-y divide-line">
+      <ul className={styles.cardList}>
         {batch.proposals.map((p) => (
           <ActionRow
             key={p.id}
@@ -395,11 +394,11 @@ export function ActionBatchCard({
         ))}
       </ul>
       {batch.errors.length > 0 && (
-        <details className="border-t border-line px-3 py-2 text-sm text-ink-3">
-          <summary className="cursor-pointer">
+        <details className={styles.errorsDetails}>
+          <summary className={styles.errorsSummary}>
             {tPlural("ai.unusableProposals", batch.errors.length)}
           </summary>
-          <ul className="mt-1 list-disc pl-4 font-mono text-xs break-all">
+          <ul className={styles.errorsList}>
             {batch.errors.map((e) => (
               <li key={e}>{e}</li>
             ))}
@@ -433,21 +432,15 @@ function ProfileProposalRow({
   };
 
   return (
-    <li className="px-3 py-3">
-      <div className="text-xs font-medium text-ink-3">{proposal.label}</div>
-      <div className="mt-1.5 rounded-md bg-sunken/50 px-2.5 py-1.5">
+    <li className={styles.cardRow}>
+      <div className={styles.rowLabel}>{proposal.label}</div>
+      <div className={styles.diffBox}>
         <Diff before={proposal.before} after={proposal.after} />
       </div>
-      {proposal.reason && (
-        <p className="mt-1.5 text-sm text-ink-2">{proposal.reason}</p>
-      )}
+      {proposal.reason && <p className={styles.rowReason}>{proposal.reason}</p>}
       {proposal.unknown.length > 0 && (
-        <p className="mt-2 flex items-start gap-2 rounded-md border border-amber/25 bg-amber-soft/75 px-2.5 py-2 text-xs leading-relaxed text-ink">
-          <Icon
-            name="warning"
-            size="sm"
-            className="mt-0.5 shrink-0 text-amber"
-          />
+        <p className={styles.unknownWarn}>
+          <Icon name="warning" size="sm" className={styles.unknownIcon} />
           <span>
             {tPlural("ai.unknownTerms", proposal.unknown.length, {
               terms: proposal.unknown
@@ -458,7 +451,7 @@ function ProfileProposalRow({
         </p>
       )}
       {!decision ? (
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className={styles.rowActions}>
           <Button
             size="sm"
             variant="primary"
@@ -480,8 +473,8 @@ function ProfileProposalRow({
       ) : (
         <p
           className={cn(
-            "mt-2 inline-flex items-center gap-1 text-xs font-medium",
-            decision === "accepted" ? "text-green" : "text-ink-3",
+            styles.rowStatus,
+            decision === "accepted" && styles.rowStatusAccepted,
           )}
         >
           {decision === "accepted" && <Icon name="check" size="xs" />}
@@ -527,10 +520,10 @@ export function ProfileBatchCard({
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-sunken/45 px-3 py-2">
-        <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
-          <Icon name="profile" size="sm" className="text-accent" />
+    <div className={styles.card}>
+      <div className={styles.cardHeader}>
+        <span className={styles.cardHeaderTitle}>
+          <Icon name="profile" size="sm" className={styles.iconAccent} />
           {tPlural("ai.profile.proposedCount", batch.proposals.length)}
         </span>
         {pending.length > 1 && (
@@ -539,7 +532,7 @@ export function ProfileBatchCard({
           </Button>
         )}
       </div>
-      <ul className="divide-y divide-line">
+      <ul className={styles.cardList}>
         {batch.proposals.map((p) => (
           <ProfileProposalRow
             key={p.id}
@@ -550,11 +543,11 @@ export function ProfileBatchCard({
         ))}
       </ul>
       {batch.errors.length > 0 && (
-        <details className="border-t border-line px-3 py-2 text-sm text-ink-3">
-          <summary className="cursor-pointer">
+        <details className={styles.errorsDetails}>
+          <summary className={styles.errorsSummary}>
             {tPlural("ai.unusableProposals", batch.errors.length)}
           </summary>
-          <ul className="mt-1 list-disc pl-4 font-mono text-xs break-all">
+          <ul className={styles.errorsList}>
             {batch.errors.map((e) => (
               <li key={e}>{e}</li>
             ))}
@@ -589,36 +582,36 @@ export function CreateDocCard({
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
-      <div className="flex items-center gap-1.5 border-b border-line bg-sunken/45 px-3 py-2 text-sm font-medium text-ink">
-        <Icon name="documents" size="sm" className="shrink-0 text-accent" />
-        <span className="truncate">
+    <div className={styles.card}>
+      <div className={styles.cardHeaderSimple}>
+        <Icon name="documents" size="sm" className={styles.iconAccent} />
+        <span className={styles.truncate}>
           {spec.kind === "cv" ? t("common.newCv") : t("ai.doc.newLetter")}
         </span>
       </div>
-      <div className="px-3 py-3 text-sm">
-        <p className="font-medium text-ink">{spec.title}</p>
-        <p className="mt-0.5 text-xs text-ink-3">
+      <div className={styles.createBody}>
+        <p className={styles.createTitle}>{spec.title}</p>
+        <p className={styles.createMeta}>
           {[displayLang(spec.lang, uiLang()), proposal.applicationName]
             .filter(Boolean)
             .join(" · ")}
         </p>
         {spec.subject && (
-          <p className="mt-1.5 text-ink-2">
-            <span className="text-ink-3">{t("ai.subject")}</span>
+          <p className={styles.createSubject}>
+            <span className={styles.mutedLabel}>{t("ai.subject")}</span>
             {spec.subject}
           </p>
         )}
         {spec.paragraphs && spec.paragraphs.length > 0 && (
-          <p className="mt-1.5 line-clamp-4 rounded-md bg-sunken/45 px-2.5 py-2 whitespace-pre-line text-ink-2">
+          <p className={styles.createParagraphs}>
             {spec.paragraphs.join("\n\n")}
           </p>
         )}
         {proposal.reason && (
-          <p className="mt-1.5 text-ink-3">{proposal.reason}</p>
+          <p className={styles.createReason}>{proposal.reason}</p>
         )}
         {!decision ? (
-          <div className="mt-2.5 flex items-center gap-2">
+          <div className={styles.rowActions}>
             <Button size="sm" variant="primary" icon="check" onClick={accept}>
               {t("ai.doc.createButton")}
             </Button>
@@ -631,11 +624,11 @@ export function CreateDocCard({
             </Button>
           </div>
         ) : (
-          <div className="mt-2 flex items-center gap-2 text-xs font-medium">
+          <div className={styles.decisionRow}>
             <span
               className={cn(
-                "inline-flex items-center gap-1",
-                decision === "accepted" ? "text-green" : "text-ink-3",
+                styles.decisionLabel,
+                decision === "accepted" && styles.decisionAccepted,
               )}
             >
               {decision === "accepted" && <Icon name="check" size="xs" />}

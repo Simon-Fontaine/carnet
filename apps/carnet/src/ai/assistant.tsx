@@ -28,6 +28,7 @@ import {
   ProfileBatchCard,
 } from "./action-card";
 import { BatchCard } from "./answer";
+import styles from "./assistant.module.css";
 import {
   type Conversation,
   type Decision,
@@ -627,22 +628,16 @@ function EmptyState({
   }
 
   return (
-    <div className="my-auto flex flex-col gap-4 py-4">
-      <div className="flex flex-col gap-1.5">
+    <div className={styles.emptyState}>
+      <div className={styles.emptyHeader}>
         {badge && (
-          <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-full border border-line bg-sunken/70 px-2.5 py-0.5 text-xs font-medium text-ink-2">
-            <Icon
-              name={badge.icon}
-              size="xs"
-              className="shrink-0 text-accent"
-            />
-            <span className="truncate">{badge.label}</span>
+          <span className={styles.contextBadge}>
+            <Icon name={badge.icon} size="xs" className={styles.accentIcon} />
+            <span className={styles.truncate}>{badge.label}</span>
           </span>
         )}
-        <h3 className="text-md font-semibold tracking-tight text-ink">
-          {heading}
-        </h3>
-        <p className="text-sm leading-relaxed text-ink-2">{body}</p>
+        <h3 className={styles.emptyTitle}>{heading}</h3>
+        <p className={styles.emptyBody}>{body}</p>
       </div>
       <Starters list={starters} onPick={onPick} variant="cards" />
     </div>

@@ -14,6 +14,7 @@ import {
 import { Button, ButtonLink, IconButton, Spinner } from "~/components/ui";
 import { isLocaleLoaded, loadLocale, t, uiLang, useUiLang } from "~/i18n";
 import { navigate } from "~/router";
+import styles from "./assistant.module.css";
 import type { Target } from "./chat";
 import { setPrefs, startOpenRouter, useConnection } from "./connection";
 import { modelLabel, providers, typicalCost } from "./providers";
@@ -41,12 +42,12 @@ export function Notice({ target }: { target: Target }) {
   const name = providers[target.provider].label;
   const price = estimate(target);
   return (
-    <div className="rounded-lg border border-line bg-sunken/50 p-4 text-sm">
-      <div className="flex items-center gap-2 font-medium text-ink">
-        <Icon name="lock" size="sm" className="shrink-0 text-accent" />
+    <div className={styles.notice}>
+      <div className={styles.noticeHead}>
+        <Icon name="lock" size="sm" className={styles.accentIcon} />
         <span>{t("ai.beforeYouStart")}</span>
       </div>
-      <ul className="mt-2.5 list-disc space-y-1.5 pl-4 leading-relaxed text-ink-2">
+      <ul className={styles.noticeList}>
         <li>{t("ai.yourMessagesAndWhatThe", { name })}</li>
         <li>
           {t("ai.handlesThemUnderItsOwn", { name })}
@@ -62,7 +63,7 @@ export function Notice({ target }: { target: Target }) {
       <Button
         size="sm"
         variant="primary"
-        className="mt-3.5"
+        className={styles.noticeBtn}
         onClick={() => setPrefs({ noticeSeen: true })}
       >
         {t("ai.gotIt")}
@@ -73,35 +74,31 @@ export function Notice({ target }: { target: Target }) {
 
 function Connect({ onPaste }: { onPaste: () => void }) {
   return (
-    <div className="flex flex-1 flex-col justify-center gap-4 px-5 py-6">
-      <div className="flex flex-col items-start gap-2.5">
-        <span className="flex size-10 items-center justify-center rounded-lg bg-accent-soft text-accent">
+    <div className={styles.connect}>
+      <div className={styles.connectHero}>
+        <span className={styles.connectIcon}>
           <Icon name="sparkles" size="lg" />
         </span>
-        <p className="text-sm leading-relaxed text-ink-2">
-          {t("ai.connectAnAiToTalk")}
-        </p>
+        <p className={styles.connectBody}>{t("ai.connectAnAiToTalk")}</p>
       </div>
-      <div className="flex flex-col gap-2">
+      <div className={styles.connectActions}>
         <Button
           variant="primary"
-          className="w-full"
+          className={styles.fullWidth}
           onClick={() =>
             void startOpenRouter("saved", location.pathname).catch(toastError)
           }
         >
           {t("ai.signInWithOpenrouter")}
         </Button>
-        <p className="text-xs leading-relaxed text-ink-3">
-          {t("ai.oneAccountForClaudeGpt")}
-        </p>
-        <ButtonLink href="/settings#assistant" className="w-full">
+        <p className={styles.connectHint}>{t("ai.oneAccountForClaudeGpt")}</p>
+        <ButtonLink href="/settings#assistant" className={styles.fullWidth}>
           {t("ai.useAnAnthropicOpenaiOr")}
         </ButtonLink>
         <Button
           variant="ghost"
           icon="copy"
-          className="w-full"
+          className={styles.fullWidth}
           onClick={onPaste}
         >
           {t("ai.noConnectionCopyAndPaste")}
@@ -113,7 +110,7 @@ function Connect({ onPaste }: { onPaste: () => void }) {
 
 export function Loading() {
   return (
-    <div className="flex flex-1 items-center justify-center text-ink-3">
+    <div className={styles.loading}>
       <Spinner />
     </div>
   );
@@ -152,20 +149,18 @@ export function AssistantFrame({
   const target: Target | null = active ? { ...active, key: "" } : null;
 
   const head: Head = (options) => (
-    <div className="border-b border-line bg-surface">
-      <header className="flex h-12 items-center gap-2 pr-2 pl-4">
-        <Icon name="sparkles" size="sm" className="shrink-0 text-accent" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold tracking-tight text-ink">
-            {t("nav.assistant")}
-          </h2>
+    <div className={styles.headerWrap}>
+      <header className={styles.header}>
+        <Icon name="sparkles" size="sm" className={styles.accentIcon} />
+        <div className={styles.headerText}>
+          <h2 className={styles.headerTitle}>{t("nav.assistant")}</h2>
           {pasting && (
-            <p className="truncate text-xs text-ink-3">
+            <p className={styles.headerSub}>
               {t("ai.copyAndPasteWithAnother")}
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className={styles.headerActions}>
           {options?.onNew && (
             <IconButton
               icon="newChat"
@@ -222,13 +217,13 @@ export function AssistantFrame({
         </div>
       </header>
       {options?.subheader && (
-        <div className="px-3 pb-2.5">{options.subheader}</div>
+        <div className={styles.subheader}>{options.subheader}</div>
       )}
     </div>
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className={styles.frameRoot}>
       {!enReady ? (
         <>
           {head()}

@@ -12,6 +12,7 @@ import { saveOffer } from "~/lib/actions";
 import { now } from "~/lib/store";
 import type { Application, OfferSummary } from "~/lib/types";
 import { activities } from "./answer";
+import styles from "./cards.module.css";
 import { summarizeOffer, type Target } from "./chat";
 import { keyOf, useConnection } from "./connection";
 import { Notice } from "./frame";
@@ -26,14 +27,14 @@ export function OfferLists({ offer }: { offer: OfferSummary }) {
     [t("ai.keywords"), offer.keywords],
   ];
   return (
-    <dl className="flex flex-col gap-2 text-sm">
+    <dl className={styles.offerDl}>
       {rows
         .filter(([, items]) => items.length)
         .map(([label, items]) => (
           <div key={label}>
-            <dt className="font-medium text-ink-2">{label}</dt>
+            <dt className={styles.offerDt}>{label}</dt>
             <dd>
-              <ul className="list-disc pl-4 text-ink">
+              <ul className={styles.offerUl}>
                 {items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -42,7 +43,7 @@ export function OfferLists({ offer }: { offer: OfferSummary }) {
           </div>
         ))}
       {(offer.contract || offer.language) && (
-        <div className="text-ink-3">
+        <div className={styles.offerMeta}>
           {[
             offer.contract,
             offer.language && t("ai.language", { language: offer.language }),
@@ -124,17 +125,11 @@ export function OfferCard({
     step !== "busy"
   )
     return (
-      <div
-        className={
-          expanded
-            ? "text-sm"
-            : "rounded-lg border border-line bg-sunken/45 px-3 py-2 text-sm"
-        }
-      >
+      <div className={expanded ? styles.offerExpanded : styles.offerBox}>
         {!expanded && (
-          <div className="flex items-center gap-2">
-            <Icon name="check" size="sm" className="text-green" />
-            <span className="flex-1 text-ink-2">
+          <div className={styles.offerSavedRow}>
+            <Icon name="check" size="sm" className={styles.iconGreen} />
+            <span className={styles.offerSavedText}>
               {t("ai.offerSummarySaved")}
             </span>
             <Button
@@ -149,16 +144,14 @@ export function OfferCard({
         {(expanded || step === "open") && (
           <div
             className={
-              expanded
-                ? "flex flex-col gap-3"
-                : "mt-2 flex flex-col gap-2 border-t border-line pt-2"
+              expanded ? styles.offerExpandedStack : styles.offerCollapsedStack
             }
           >
             <OfferLists offer={application.offer} />
             {!noticed ? (
               <Notice target={target} />
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <div className={styles.offerActionsWrap}>
                 {canRead && (
                   <Button
                     size="sm"
@@ -191,23 +184,19 @@ export function OfferCard({
   if (!noticed) return <Notice target={target} />;
 
   return (
-    <div
-      className={
-        expanded
-          ? "text-sm"
-          : "rounded-lg border border-line bg-sunken/45 p-3 text-sm"
-      }
-    >
+    <div className={expanded ? styles.offerExpanded : styles.offerBoxPad}>
       {step === "review" && candidate ? (
         <>
-          <p className="mb-2 font-medium">{t("ai.isThisSummaryOfThe")}</p>
+          <p className={styles.offerReviewTitle}>
+            {t("ai.isThisSummaryOfThe")}
+          </p>
           <OfferLists offer={candidate} />
           {cost !== undefined && (
-            <p className="mt-2 text-xs text-ink-3">
+            <p className={styles.offerCost}>
               {providers[target.provider].label} · {formatCost(cost, lang)}
             </p>
           )}
-          <div className="mt-3 flex gap-2">
+          <div className={styles.offerReviewActions}>
             <Button
               size="sm"
               variant="primary"
@@ -230,9 +219,9 @@ export function OfferCard({
           </div>
         </>
       ) : step === "busy" ? (
-        <div className="flex items-center gap-2 text-ink-2">
+        <div className={styles.offerBusyRow}>
           <Spinner size={13} />
-          <span className="flex-1">
+          <span className={styles.offerFlex1}>
             {activity ? activities[activity]() : t("ai.readingTheOffer")}
           </span>
           <Button
@@ -250,8 +239,8 @@ export function OfferCard({
             if (text.trim().length > 40) void read({ text });
           }}
         >
-          {error && <p className="mb-2 text-red">{error}</p>}
-          <label htmlFor="offer-text" className="font-medium">
+          {error && <p className={styles.offerError}>{error}</p>}
+          <label htmlFor="offer-text" className={styles.offerLabel}>
             {t("ai.textOfTheOffer")}
           </label>
           <Textarea
@@ -260,9 +249,9 @@ export function OfferCard({
             onChange={(e) => setText(e.target.value)}
             maxLength={30000}
             placeholder={t("ai.pasteTheTextOfThe")}
-            className="mt-1 max-h-48 w-full"
+            className={styles.offerTextarea}
           />
-          <div className="mt-2 flex gap-2">
+          <div className={styles.offerFormActions}>
             <Button
               size="sm"
               type="submit"
@@ -282,15 +271,17 @@ export function OfferCard({
         </form>
       ) : (
         <>
-          <p className="text-ink-2">{t("ai.theOfferHasntBeenRead")}</p>
+          <p className={styles.offerIdleText}>
+            {t("ai.theOfferHasntBeenRead")}
+          </p>
           {!canRead && application.offerUrl && (
-            <p className="mt-1 text-ink-3">
+            <p className={styles.offerIdleNote}>
               {t("ai.cantOpenAGivenAddress", {
                 label: providers[target.provider].label,
               })}
             </p>
           )}
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className={styles.offerIdleActions}>
             {canRead && (
               <Button
                 size="sm"

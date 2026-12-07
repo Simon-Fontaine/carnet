@@ -11,6 +11,7 @@ import { Button, Spinner } from "~/components/ui";
 import { t, tPlural, useUiLang } from "~/i18n";
 import { useStore } from "~/lib/store";
 import { activities, Prose } from "./answer";
+import styles from "./assistant.module.css";
 import {
   type Conversation,
   type Draft,
@@ -35,32 +36,31 @@ function ReadSteps({ steps }: { steps: ReadStep[] }) {
       ? describeReadCall(steps[0].call, store, "done")
       : tPlural("ai.step.count", steps.length);
   return (
-    <details className="group/steps self-start">
-      <summary className="inline-flex list-none items-center gap-1.5 rounded-md border border-line/80 bg-sunken/60 px-2 py-1 text-xs text-ink-2 transition-colors hover:border-line-strong hover:text-ink [&::-webkit-details-marker]:hidden">
-        <Icon name="search" size="xs" className="shrink-0 text-ink-3" />
-        <span className="truncate">{summary}</span>
+    <details className={styles.readSteps}>
+      <summary className={styles.readStepsSummary}>
+        <Icon name="search" size="xs" className={styles.mutedIcon} />
+        <span className={styles.truncate}>{summary}</span>
         <Icon
           name="chevronRight"
           size="xs"
-          className="shrink-0 text-ink-3 transition-transform duration-150 group-open/steps:rotate-90"
+          className={styles.readStepsChevron}
         />
       </summary>
-      <ul className="mt-1.5 flex flex-col gap-1 rounded-md border border-line/70 bg-sunken/40 px-2.5 py-2 text-xs text-ink-2">
+      <ul className={styles.readStepsList}>
         {steps.map(({ call, result }) => (
-          <li key={call.id} className="flex items-center gap-1.5">
+          <li key={call.id} className={styles.readStepRow}>
             <Icon
               name={result?.isError ? "warning" : "check"}
               size="xs"
-              className={cn(
-                "shrink-0",
-                result?.isError ? "text-amber" : "text-green",
-              )}
+              className={result?.isError ? styles.stepErr : styles.stepOk}
             />
-            <span className="truncate">
+            <span className={styles.truncate}>
               {describeReadCall(call, store, "done")}
             </span>
             {result?.isError && (
-              <span className="text-ink-3">({t("ai.step.failed")})</span>
+              <span className={styles.stepFailedNote}>
+                ({t("ai.step.failed")})
+              </span>
             )}
           </li>
         ))}
@@ -90,12 +90,7 @@ function CopyAnswerButton({ text }: { text: string }) {
       onClick={() => void copy()}
       aria-label={t("ai.copyAnswer")}
       title={t("ai.copyAnswer")}
-      className={cn(
-        "inline-flex size-6 items-center justify-center rounded-xs text-ink-3 transition-opacity duration-150 hover:bg-hover hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100",
-        copied
-          ? "text-green opacity-100"
-          : "opacity-0 group-hover/msg:opacity-100",
-      )}
+      className={cn(styles.copyAnswerBtn, copied && styles.copyAnswerCopied)}
     >
       <Icon name={copied ? "check" : "copy"} size="xs" />
     </button>
@@ -141,16 +136,9 @@ function LiveStatusPill({
     : draft.detail || (labels?.[activity] ?? activities[activity])();
 
   return (
-    <div
-      className={cn(
-        "inline-flex items-center gap-2 self-start rounded-full border px-2.5 py-1 text-xs",
-        retrying
-          ? "border-amber/30 bg-amber-soft text-amber"
-          : "border-line bg-sunken/70 text-ink-2",
-      )}
-    >
+    <div className={cn(styles.statusPill, retrying && styles.statusPillRetry)}>
       <Spinner size={12} />
-      <span className="tabular-nums">{label}</span>
+      <span className={styles.tabular}>{label}</span>
     </div>
   );
 }
@@ -249,19 +237,12 @@ export function Thread({
 
   return (
     <>
-      <div
-        ref={list}
-        aria-busy={draft !== null}
-        className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4 text-base"
-      >
+      <div ref={list} aria-busy={draft !== null} className={styles.thread}>
         {before}
         {blocks.map((block, blockIndex) => {
           if (block.kind === "user") {
             return (
-              <div
-                key={block.item.id}
-                className="ml-auto max-w-[85%] rounded-lg rounded-br-xs border border-accent-line/35 bg-accent-soft/75 px-3.5 py-2 leading-relaxed whitespace-pre-line text-ink"
-              >
+              <div key={block.item.id} className={styles.userBubble}>
                 {block.item.text}
               </div>
             );
@@ -283,7 +264,7 @@ export function Thread({
             .join("\n\n");
 
           return (
-            <div key={group.id} className="group/msg flex flex-col gap-2.5">
+            <div key={group.id} className={styles.turnGroup}>
               {group.readSteps.length > 0 && (
                 <ReadSteps steps={group.readSteps} />
               )}
@@ -298,15 +279,12 @@ export function Thread({
                     {part.text && <Prose text={part.text} />}
                     {cards}
                     {part.failed && (
-                      <div
-                        role="alert"
-                        className="flex flex-col items-start gap-2 rounded-md border border-red/25 bg-red-soft/60 px-3 py-2 text-sm text-red"
-                      >
-                        <p className="flex items-start gap-2">
+                      <div role="alert" className={styles.failedAlert}>
+                        <p className={styles.failedText}>
                           <Icon
                             name="warning"
                             size="sm"
-                            className="mt-0.5 shrink-0"
+                            className={styles.failedIcon}
                           />
                           <span>{part.failed}</span>
                         </p>
@@ -326,8 +304,8 @@ export function Thread({
                 );
               })}
               {!isStreamingThis && provider && model && (
-                <div className="flex min-h-6 items-center justify-between gap-2">
-                  <p className="text-xs text-ink-3">
+                <div className={styles.turnFooter}>
+                  <p className={styles.turnMeta}>
                     {modelLabel(provider, model)}
                     {cost !== undefined && ` · ${formatCost(cost, lang)}`}
                   </p>
@@ -338,7 +316,7 @@ export function Thread({
           );
         })}
         {draft && (
-          <div className="flex flex-col gap-2.5">
+          <div className={styles.turnGroup}>
             {draft.text && <Prose text={draft.text} />}
             <LiveStatusPill draft={draft} labels={labels} />
           </div>

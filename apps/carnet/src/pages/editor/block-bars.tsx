@@ -20,13 +20,6 @@ import { newId } from "~/lib/store";
 import type { CvDoc, Doc, Lang, LetterDoc, Profile } from "~/lib/types";
 import styles from "./block-bars.module.css";
 
-const pill =
-  "flex items-center gap-0.5 rounded-md border border-line bg-surface/95 p-0.5 font-sans text-xs leading-none font-medium tracking-normal normal-case not-italic text-ink-2 shadow-sm backdrop-blur-xs";
-const pillBtn =
-  "flex h-6 items-center gap-1 rounded-xs px-1.5 text-xs text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
-const pillIconBtn =
-  "flex size-6 items-center justify-center rounded-xs text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
-
 type Place = "section" | "entry" | "skill" | "paragraph";
 
 interface Action {
@@ -66,14 +59,14 @@ function BlockBar({
       }}
       className={styles.bar}
     >
-      <div className={pill}>
+      <div className={styles.pill}>
         {actions.map((action) => (
           <button
             key={action.icon}
             type="button"
             className={cn(
-              action.text ? pillBtn : pillIconBtn,
-              action.pressed && "bg-accent-soft text-accent",
+              action.text ? styles.pillBtn : styles.pillIconBtn,
+              action.pressed && styles.pillPressed,
             )}
             disabled={action.disabled}
             title={action.title}

@@ -29,6 +29,7 @@ import type { Pagination } from "~/lib/paginate";
 import { useStore } from "~/lib/store";
 import { type Doc, fileDocumentId, isSentFile, type Lang } from "~/lib/types";
 import { navigate, useSearchParams } from "~/router";
+import styles from "./editor.module.css";
 
 /** Compact CV | Letter pill pair when the document belongs to an application. */
 function DocKindSwitcher({
@@ -60,21 +61,14 @@ function DocKindSwitcher({
 
   const itemClass = (active: boolean, missing: boolean) =>
     cn(
-      "inline-flex h-6 items-center gap-1 rounded-xs px-2 text-xs font-medium transition-colors",
-      active
-        ? "bg-surface text-ink shadow-sm"
-        : missing
-          ? "text-ink-3 hover:text-ink"
-          : "text-ink-2 hover:text-ink",
+      styles.switcherBtn,
+      active ? styles.switcherBtnActive : missing && styles.switcherBtnMissing,
     );
 
   return (
     <fieldset
       aria-label={t("editor.switchDocument")}
-      className={cn(
-        "inline-flex shrink-0 items-center rounded-md border border-line bg-sunken p-0.5",
-        className,
-      )}
+      className={cn(styles.switcher, className)}
     >
       <button
         type="button"
@@ -117,13 +111,7 @@ function PageFitBadge({
 }) {
   const warn = pagination.pages > 1 || pagination.over;
   return (
-    <span
-      className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-xs whitespace-nowrap tabular-nums",
-        warn ? "bg-amber-soft font-medium text-amber" : "bg-sunken text-ink-3",
-        className,
-      )}
-    >
+    <span className={cn(styles.pageFit, warn && styles.pageFitWarn, className)}>
       {warn && <Icon name="warning" size="xs" />}
       {tPlural("editor.pageCount", pagination.pages)}
     </span>
@@ -232,14 +220,14 @@ export function EditorHeader({
 
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-surface px-2 sm:gap-2.5 sm:px-4">
+      <header className={styles.header}>
         <ButtonLink
           href={back.href}
           variant="ghost"
           icon="arrowLeft"
-          className="max-w-44 min-w-0 max-sm:px-2"
+          className={styles.backBtn}
         >
-          <span className="truncate max-sm:sr-only">{back.label}</span>
+          <span className={styles.backLabel}>{back.label}</span>
         </ButtonLink>
         {!readOnly && (
           <Button
@@ -248,13 +236,11 @@ export function EditorHeader({
             aria-pressed={contentOpen && leftTab === "content"}
             onClick={() => toggleLeft("content")}
             className={cn(
-              "max-sm:px-2",
-              contentOpen &&
-                leftTab === "content" &&
-                "border-accent bg-accent-soft",
+              styles.panelBtnCompact,
+              contentOpen && leftTab === "content" && styles.panelBtnActive,
             )}
           >
-            <span className="max-sm:sr-only">{t("editor.content")}</span>
+            <span className={styles.srOnlySm}>{t("editor.content")}</span>
           </Button>
         )}
         {application && (
@@ -264,10 +250,8 @@ export function EditorHeader({
             aria-pressed={contentOpen && leftTab === "offer"}
             onClick={() => toggleLeft("offer")}
             className={cn(
-              "max-md:hidden",
-              contentOpen &&
-                leftTab === "offer" &&
-                "border-accent bg-accent-soft",
+              styles.hideMd,
+              contentOpen && leftTab === "offer" && styles.panelBtnActive,
             )}
           >
             {t("editor.offer")}
@@ -280,10 +264,10 @@ export function EditorHeader({
             siblings={siblings}
             onSwitch={onSwitchDoc}
             onCreate={onCreateCounterpart}
-            className="max-md:hidden"
+            className={styles.hideMd}
           />
         )}
-        <span className="h-5 w-px bg-line max-sm:hidden" />
+        <span className={styles.divider} />
         <input
           value={title}
           disabled={readOnly}
@@ -293,11 +277,11 @@ export function EditorHeader({
           onKeyDown={(e) =>
             e.key === "Enter" && (e.target as HTMLInputElement).blur()
           }
-          className="h-8 min-w-0 max-w-lg flex-1 rounded-md border border-transparent bg-transparent px-2 font-semibold hover:bg-hover focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/25 focus:outline-none disabled:hover:bg-transparent"
+          className={styles.titleInput}
         />
 
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          <PageFitBadge pagination={pagination} className="max-lg:hidden" />
+        <div className={styles.headerRight}>
+          <PageFitBadge pagination={pagination} className={styles.hideLg} />
           <LangPicker
             compact
             label={t("editor.documentLanguage")}
@@ -305,10 +289,10 @@ export function EditorHeader({
             options={profileLanguages(store.profile)}
             disabled={readOnly || reviewing}
             onChange={onLang}
-            className="max-sm:hidden"
+            className={styles.hideSm}
           />
           {!readOnly && (
-            <div className="flex items-center max-sm:hidden">
+            <div className={styles.historyGroup}>
               <IconButton
                 icon="undo"
                 label={t("editor.undoCtrlZ")}
@@ -336,8 +320,8 @@ export function EditorHeader({
             {(close) => (
               <>
                 {!readOnly && (
-                  <div className="sm:hidden">
-                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                  <div className={styles.showSmOnly}>
+                    <div className={styles.mobileMenuRow}>
                       <LangPicker
                         compact
                         align="start"
@@ -350,7 +334,7 @@ export function EditorHeader({
                           onLang(next);
                         }}
                       />
-                      <div className="flex items-center">
+                      <div className={styles.inlineFlex}>
                         <IconButton
                           icon="undo"
                           size="sm"
@@ -434,23 +418,23 @@ export function EditorHeader({
               aria-pressed={assistantOpen}
               onClick={() => onAssistant(!assistantOpen)}
               className={cn(
-                "max-sm:px-2",
-                assistantOpen && "border-accent bg-accent-soft",
+                styles.panelBtnCompact,
+                assistantOpen && styles.panelBtnActive,
               )}
             >
-              <span className="max-sm:sr-only">{t("nav.assistant")}</span>
+              <span className={styles.srOnlySm}>{t("nav.assistant")}</span>
             </Button>
           )}
           <Button variant="primary" icon="print" onClick={() => print(false)}>
-            <span className="max-sm:hidden">{t("common.printPdf")}</span>
-            <span className="sm:hidden">PDF</span>
+            <span className={styles.hideSm}>{t("common.printPdf")}</span>
+            <span className={styles.showSmOnly}>PDF</span>
           </Button>
         </div>
       </header>
 
       {showMobileStrip && (
-        <div className="flex items-center justify-between gap-2 border-b border-line bg-bg/70 px-3 py-1.5 md:hidden">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className={styles.mobileStrip}>
+          <div className={styles.mobileStripLeft}>
             {application && (
               <DocKindSwitcher
                 doc={doc}
@@ -469,7 +453,7 @@ export function EditorHeader({
                 onClick={() => toggleLeft("offer")}
                 className={
                   contentOpen && leftTab === "offer"
-                    ? "bg-accent-soft text-accent"
+                    ? styles.mobileOfferActive
                     : undefined
                 }
               >
@@ -521,7 +505,7 @@ export function SentBanner({ doc }: { doc: Doc }) {
     (f) => fileDocumentId(f) === doc.id && isSentFile(f) && Boolean(f.sha),
   );
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-line bg-sunken px-4 py-2 text-ink-2">
+    <div className={styles.sentBanner}>
       <Icon name="lock" size="sm" />
       {t("editor.sentOnThisDocumentStays", {
         sentAt: describe(doc.sentAt, false),

@@ -3,6 +3,7 @@ import { Floating } from "~/components/overlays";
 import { Button, Input } from "~/components/ui";
 import { t } from "~/i18n";
 import type { LetterDoc } from "~/lib/types";
+import styles from "./popovers.module.css";
 
 /** The letter's place and date, opened from them on the page. */
 export function DatePopover({
@@ -28,11 +29,11 @@ export function DatePopover({
       role="dialog"
       autoFocus
       label={t("editor.placeAndDateOfThe")}
-      className="w-72 flex-col gap-2 rounded-lg border border-line bg-surface p-3 shadow-md open:flex"
+      className={styles.datePopover}
     >
       {() => (
         <>
-          <div className="text-sm font-medium text-ink-2">
+          <div className={styles.popoverTitle}>
             {t("editor.placeAndDateOfThe")}
           </div>
           <Input
@@ -48,7 +49,7 @@ export function DatePopover({
             prefer="near"
             onChange={(date) => update((d) => ({ ...d, date }))}
           />
-          <div className="flex justify-end">
+          <div className={styles.popoverEnd}>
             <Button size="sm" variant="primary" onClick={onClose}>
               OK
             </Button>

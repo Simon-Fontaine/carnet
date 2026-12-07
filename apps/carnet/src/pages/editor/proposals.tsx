@@ -11,6 +11,7 @@ import { toast } from "~/components/overlays";
 import { Button } from "~/components/ui";
 import { t, tPlural } from "~/i18n";
 import type { Doc } from "~/lib/types";
+import styles from "./editor.module.css";
 
 /** `apply` takes the document with the accepted changes. */
 export function useProposals(
@@ -89,8 +90,8 @@ export function ReviewBar({
   onRejectAll: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-blue/30 bg-blue-soft px-4 py-2 text-ink">
-      <Icon name="sparkles" size="sm" className="text-blue" />
+    <div className={styles.reviewBar}>
+      <Icon name="sparkles" size="sm" className={styles.reviewIcon} />
       {tPlural("ai.proposedOnPage", count)}
       <Button size="sm" variant="primary" icon="check" onClick={onAcceptAll}>
         {t("ai.acceptAll")}
@@ -156,7 +157,7 @@ export function ProposalControls({
       {places.map((p) => (
         <div
           key={p.id}
-          className="absolute z-20 flex animate-pop flex-col gap-0.5 rounded-md border border-blue/35 bg-surface p-0.5 shadow-md"
+          className={styles.proposalControls}
           style={{ top: p.top, left: Math.max(4, p.left) }}
         >
           <button
@@ -164,7 +165,7 @@ export function ProposalControls({
             onClick={() => onAccept(p.id)}
             title={t("ai.accept", { label: p.label })}
             aria-label={t("ai.accept", { label: p.label })}
-            className="flex size-7 items-center justify-center rounded-xs text-green transition-colors hover:bg-green-soft"
+            className={styles.proposalAccept}
           >
             <Icon name="check" size="sm" />
           </button>
@@ -173,7 +174,7 @@ export function ProposalControls({
             onClick={() => onReject(p.id)}
             title={t("ai.refuse", { label: p.label })}
             aria-label={t("ai.refuse", { label: p.label })}
-            className="flex size-7 items-center justify-center rounded-xs text-red transition-colors hover:bg-red-soft"
+            className={styles.proposalReject}
           >
             <Icon name="x" size="sm" />
           </button>

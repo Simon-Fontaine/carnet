@@ -43,6 +43,7 @@ import { blockBars } from "./block-bars";
 import { Canvas } from "./canvas";
 import { ContentDrawer } from "./content-drawer";
 import { DatePopover } from "./date-popover";
+import styles from "./editor.module.css";
 import { EditorHeader, SentBanner } from "./editor-header";
 import { EntryDetailsPopover } from "./entry-details";
 import { LetterPanel } from "./letter-panel";
@@ -472,18 +473,18 @@ export function Editor({ initial }: { initial: Doc }) {
         <button
           type="button"
           onClick={() => setAdding({ open: true, sectionId: null })}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong bg-surface/70 px-4 py-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-accent hover:bg-surface hover:text-ink"
+          className={styles.addContentBtn}
         >
-          <Icon name="plus" size="sm" className="text-accent" />
+          <Icon name="plus" size="sm" className={styles.accentIcon} />
           {t("editor.addSectionOrEntry")}
           {hiddenCount > 0 && (
-            <span className="rounded-full bg-sunken px-2 py-0.5 text-xs text-ink-3 tabular-nums">
+            <span className={styles.hiddenBadge}>
               {tPlural("editor.hiddenCount", hiddenCount)}
             </span>
           )}
         </button>
       ) : (
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className={styles.letterAfter}>
           <Button
             size="sm"
             variant="secondary"
@@ -510,9 +511,7 @@ export function Editor({ initial }: { initial: Doc }) {
           >
             {t("editor.reuseAParagraph")}
             {paragraphs.length > 0 && (
-              <span className="text-xs text-ink-3 tabular-nums">
-                ({paragraphs.length})
-              </span>
+              <span className={styles.countHint}>({paragraphs.length})</span>
             )}
           </Button>
         </div>
@@ -520,7 +519,7 @@ export function Editor({ initial }: { initial: Doc }) {
     ) : undefined;
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className={styles.workspace}>
       <EditorHeader
         doc={doc}
         readOnly={readOnly}
@@ -550,7 +549,7 @@ export function Editor({ initial }: { initial: Doc }) {
         />
       )}
 
-      <div className="relative flex min-h-0 flex-1">
+      <div className={styles.body}>
         {showLeftDrawer && (
           <aside
             aria-label={
@@ -565,10 +564,10 @@ export function Editor({ initial }: { initial: Doc }) {
               )
                 setLeftOpen(false);
             }}
-            className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 max-lg:w-[min(22rem,100vw)] max-lg:shadow-lg max-sm:w-full"
+            className={styles.leftDrawer}
           >
             {application && !readOnly && (
-              <div className="shrink-0 border-b border-line px-3 py-2">
+              <div className={styles.leftTabsWrap}>
                 <Segmented
                   size="sm"
                   fullWidth
@@ -582,7 +581,7 @@ export function Editor({ initial }: { initial: Doc }) {
                 />
               </div>
             )}
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div className={styles.drawerBody}>
               {activeLeftTab === "offer" && application ? (
                 <OfferPanel
                   application={application}
@@ -681,11 +680,11 @@ export function Editor({ initial }: { initial: Doc }) {
               )
                 setAssistantOpen(false);
             }}
-            className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-lg max-sm:w-full"
+            className={styles.assistantDrawer}
           >
             <Suspense
               fallback={
-                <div className="flex flex-1 items-center justify-center text-ink-3">
+                <div className={styles.assistantLoading}>
                   <Spinner />
                 </div>
               }

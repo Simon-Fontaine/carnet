@@ -15,6 +15,7 @@ import { Button, Spinner, Textarea } from "~/components/ui";
 import { t, uiLang, useUiLang } from "~/i18n";
 import { complete } from "./chat";
 import { keyOf, startOpenRouter, useConnection } from "./connection";
+import styles from "./flows.module.css";
 import { Notice } from "./frame";
 import {
   clearImportSession,
@@ -48,23 +49,23 @@ function Preview({
   const lang = uiLang();
   const city = tr(profile.contact.location?.city, lang);
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-line p-4">
+    <div className={styles.previewCard}>
       <div>
-        <p className="text-lg font-semibold">{profile.name}</p>
+        <p className={styles.previewName}>{profile.name}</p>
         {tr(profile.headline, lang) && (
-          <p className="text-ink-2">{tr(profile.headline, lang)}</p>
+          <p className={styles.previewHeadline}>{tr(profile.headline, lang)}</p>
         )}
-        <p className="mt-1 text-sm text-ink-3">
+        <p className={styles.previewContact}>
           {[profile.contact.email, profile.contact.phone, city]
             .filter(Boolean)
             .join(" · ")}
         </p>
       </div>
-      <ul className="flex flex-col gap-2 text-sm">
+      <ul className={styles.previewSections}>
         {profile.sections.map((s) => (
           <li key={s.id}>
-            <span className="font-medium">{tr(s.title, lang)}</span>
-            <span className="text-ink-3">
+            <span className={styles.previewSecTitle}>{tr(s.title, lang)}</span>
+            <span className={styles.previewSecMeta}>
               {" · "}
               {s.kind === "entries"
                 ? s.entries
@@ -78,7 +79,7 @@ function Preview({
           </li>
         ))}
       </ul>
-      {costText && <p className="text-xs text-ink-3">{costText}</p>}
+      {costText && <p className={styles.previewCost}>{costText}</p>}
     </div>
   );
 }
@@ -253,14 +254,10 @@ export function ImportCv({
       {profile ? (
         <Preview profile={profile} costText={costText} />
       ) : (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-line bg-sunken/60 px-3 py-2.5 text-sm">
-            <p className="flex min-w-0 flex-1 items-start gap-2 text-ink-2">
-              <Icon
-                name="lock"
-                size="sm"
-                className="mt-0.5 shrink-0 text-ink-3"
-              />
+        <div className={styles.importStack}>
+          <div className={styles.privacyBanner}>
+            <p className={styles.privacyBannerText}>
+              <Icon name="lock" size="sm" className={styles.privacyIcon} />
               <span>{t("ai.import.privacyWarning")}</span>
             </p>
             {text.trim().length > 0 && (
@@ -280,41 +277,41 @@ export function ImportCv({
             maxLength={30000}
             aria-label={t("ai.textOfYourCv")}
             placeholder={t("ai.pasteTheTextOfYour")}
-            className="max-h-72 min-h-40 w-full"
+            className={styles.cvTextarea}
           />
           {text.trim().length > 0 && !enough && (
-            <p className="text-sm text-ink-3">
+            <p className={styles.subtleSm}>
               {t("ai.pasteTheFullTextOf", { length: text.trim().length })}
             </p>
           )}
           {useAi && !noticed && <Notice target={{ ...active, key: "" }} />}
           {useAi ? (
-            <p className="text-sm text-ink-3">
+            <p className={styles.subtleSm}>
               {t("ai.theTextGoesStraightFrom", {
                 label: providers[active.provider].label,
               })}
               <button
                 type="button"
-                className="text-accent underline-offset-2 hover:underline"
+                className={styles.accentLink}
                 onClick={() => setMode("paste")}
               >
                 {t("ai.useAnotherAiByCopy")}
               </button>
             </p>
           ) : (
-            <ol className="flex flex-col gap-3 text-sm">
-              <li className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">1.</span>
+            <ol className={styles.importSteps}>
+              <li className={styles.importStepRow}>
+                <span className={styles.stepBold}>1.</span>
                 <Button size="sm" icon="copy" disabled={!enough} onClick={copy}>
                   {t("ai.copyRequest")}
                 </Button>
-                <span className="text-ink-2">
+                <span className={styles.mutedText}>
                   {t("ai.thenPasteItIntoChatgpt")}
                 </span>
               </li>
-              <li className="flex flex-col gap-1.5">
+              <li className={styles.importStepCol}>
                 <span>
-                  <span className="font-medium">2.</span>{" "}
+                  <span className={styles.stepBold}>2.</span>{" "}
                   {t("ai.pasteItsWholeAnswerHere")}
                 </span>
                 <textarea
@@ -327,15 +324,15 @@ export function ImportCv({
                   spellCheck={false}
                   aria-label={t("ai.theAisAnswer")}
                   placeholder='{ "format": "carnet-profile", … }'
-                  className="w-full resize-y rounded-md border border-line bg-surface px-2.5 py-2 font-mono text-sm shadow-sm focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
+                  className={styles.jsonArea}
                 />
               </li>
               {!active && (
-                <li className="text-ink-3">
+                <li className={styles.subtleText}>
                   {t("ai.orWithoutCopyAndPaste")}
                   <button
                     type="button"
-                    className="text-accent underline-offset-2 hover:underline"
+                    className={styles.accentLink}
                     onClick={() => {
                       // Persist draft + stripped contact synchronously before leaving the page.
                       saveImportDraft(text);
@@ -354,7 +351,7 @@ export function ImportCv({
                 <li>
                   <button
                     type="button"
-                    className="text-accent underline-offset-2 hover:underline"
+                    className={styles.accentLink}
                     onClick={() => setMode("ai")}
                   >
                     {t("ai.backTo", {
@@ -366,20 +363,14 @@ export function ImportCv({
             </ol>
           )}
           {busy && (
-            <p
-              className="flex items-center gap-2 text-sm text-ink-2"
-              role="status"
-            >
+            <p className={styles.busyRow} role="status">
               <Spinner />
               {t("ai.formattingYourCvAboutA")}
             </p>
           )}
           {error && (
-            <p
-              role="alert"
-              className="flex items-start gap-2 rounded-md bg-red-soft px-3 py-2 text-sm text-red"
-            >
-              <Icon name="warning" size="sm" className="mt-0.5 shrink-0" />
+            <p role="alert" className={styles.errorBox}>
+              <Icon name="warning" size="sm" className={styles.errorIcon} />
               {error}
             </p>
           )}

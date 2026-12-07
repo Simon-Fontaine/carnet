@@ -10,6 +10,7 @@ import { t } from "~/i18n";
 import { addAccent } from "~/lib/actions";
 import type { CvDoc, Lang } from "~/lib/types";
 import { CvOutline } from "./cv-outline";
+import styles from "./panels.module.css";
 import { PhoneOption } from "./phone-option";
 
 export function ContentDrawer({
@@ -39,13 +40,15 @@ export function ContentDrawer({
   onClose: () => void;
 }) {
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
+    <div className={styles.panel}>
+      <header className={styles.panelHeader}>
         <div>
-          <h2 className="font-semibold">{t("editor.content")}</h2>
-          <p className="text-xs text-ink-3">{t("editor.tickDragToReorder")}</p>
+          <h2 className={styles.panelTitle}>{t("editor.content")}</h2>
+          <p className={styles.panelSubtitle}>
+            {t("editor.tickDragToReorder")}
+          </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className={styles.headerActions}>
           {!readOnly && (
             <IconButton
               icon="plus"
@@ -63,9 +66,9 @@ export function ContentDrawer({
         </div>
       </header>
 
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-3 border-b border-line px-4 py-3 text-sm">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-ink-2">
+      <div className={styles.scroll}>
+        <div className={styles.optionsSection}>
+          <div className={styles.togglesRow}>
             <PhoneOption
               hasPhone={Boolean(profile.contact.phone)}
               checked={doc.showPhone}
@@ -83,10 +86,8 @@ export function ContentDrawer({
             )}
           </div>
           {!doc.sentAt && (
-            <div className="flex flex-col gap-1.5">
-              <span className="font-medium text-ink-2">
-                {t("editor.colour")}
-              </span>
+            <div className={styles.colourGroup}>
+              <span className={styles.colourLabel}>{t("editor.colour")}</span>
               <AccentPicker
                 compact
                 label={t("editor.documentColour")}

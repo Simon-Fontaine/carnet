@@ -3,6 +3,7 @@
  * drawer: company, status, extracted offer summary (keywords, missions,
  * requirements), editable job description/offer text, and private notes.
  */
+import { cn } from "@carnet/core/cn";
 import { isSafeLink } from "@carnet/core/format";
 import { Icon } from "~/components/icons";
 import { InlineField } from "~/components/inline-field";
@@ -14,6 +15,7 @@ import { shownStatus } from "~/lib/insights";
 import { useStore } from "~/lib/store";
 import type { Application } from "~/lib/types";
 import { statusInfo } from "~/lib/vocab";
+import styles from "./panels.module.css";
 
 export function OfferPanel({
   application,
@@ -27,17 +29,17 @@ export function OfferPanel({
   const offer = application.offer;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <div className="min-w-0">
-          <h2 className="truncate font-semibold">{application.company}</h2>
+    <div className={styles.panel}>
+      <header className={styles.panelHeader}>
+        <div className={styles.headerText}>
+          <h2 className={styles.panelTitleTruncate}>{application.company}</h2>
           {application.position && (
-            <p className="truncate text-xs text-ink-3">
+            <p className={styles.panelSubtitleTruncate}>
               {application.position}
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className={styles.headerActions}>
           <IconButton
             icon="x"
             size="sm"
@@ -47,18 +49,18 @@ export function OfferPanel({
         </div>
       </header>
 
-      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className={styles.offerBody}>
+        <div className={styles.wrapRow}>
           <Badge tone={status.tone}>{status.label}</Badge>
           {application.location && (
-            <span className="text-ink-2">{application.location}</span>
+            <span className={styles.ink2}>{application.location}</span>
           )}
           {offer?.contract && (
-            <span className="text-ink-3">· {offer.contract}</span>
+            <span className={styles.faint}>· {offer.contract}</span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={styles.wrapRow}>
           <ButtonLink
             href={`/applications/${application.id}`}
             size="sm"
@@ -80,15 +82,13 @@ export function OfferPanel({
         </div>
 
         {application.next && (
-          <div className="rounded-md border border-line bg-sunken/60 px-3 py-2">
-            <div className="text-xs font-medium tracking-wide text-ink-3 uppercase">
-              {t("application.nextStep")}
-            </div>
-            <div className="mt-0.5 font-medium text-ink">
+          <div className={styles.nextBox}>
+            <div className={styles.eyebrow}>{t("application.nextStep")}</div>
+            <div className={styles.nextNote}>
               {application.next.note || t("common.todo")}
             </div>
             {application.next.date && (
-              <div className="text-xs text-ink-2">
+              <div className={styles.nextDate}>
                 {describe(application.next.date, false)}
               </div>
             )}
@@ -96,18 +96,15 @@ export function OfferPanel({
         )}
 
         {offer && (
-          <div className="flex flex-col gap-3 border-t border-line pt-3">
+          <div className={styles.offerSection}>
             {offer.keywords.length > 0 && (
               <div>
-                <div className="mb-1.5 text-xs font-medium tracking-wide text-ink-3 uppercase">
+                <div className={cn(styles.eyebrow, styles.eyebrowMb)}>
                   {t("ai.keywords")}
                 </div>
-                <div className="flex flex-wrap gap-1">
+                <div className={styles.keywords}>
                   {offer.keywords.map((kw) => (
-                    <span
-                      key={kw}
-                      className="rounded-full bg-sunken px-2 py-0.5 text-xs text-ink-2"
-                    >
+                    <span key={kw} className={styles.keyword}>
                       {kw}
                     </span>
                   ))}
@@ -117,10 +114,10 @@ export function OfferPanel({
 
             {offer.missions.length > 0 && (
               <div>
-                <div className="mb-1 text-xs font-medium tracking-wide text-ink-3 uppercase">
+                <div className={cn(styles.eyebrow, styles.eyebrowMbSm)}>
                   {t("ai.missions")}
                 </div>
-                <ul className="list-disc space-y-1 pl-4 text-ink-2">
+                <ul className={styles.bullets}>
                   {offer.missions.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
@@ -130,10 +127,10 @@ export function OfferPanel({
 
             {offer.requirements.length > 0 && (
               <div>
-                <div className="mb-1 text-xs font-medium tracking-wide text-ink-3 uppercase">
+                <div className={cn(styles.eyebrow, styles.eyebrowMbSm)}>
                   {t("editor.requirements")}
                 </div>
-                <ul className="list-disc space-y-1 pl-4 text-ink-2">
+                <ul className={styles.bullets}>
                   {offer.requirements.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
@@ -143,7 +140,7 @@ export function OfferPanel({
           </div>
         )}
 
-        <div className="border-t border-line pt-3">
+        <div className={styles.offerDivider}>
           <InlineField
             label={t("common.description")}
             multiline
@@ -155,14 +152,14 @@ export function OfferPanel({
           />
         </div>
 
-        <div className="border-t border-line pt-3">
+        <div className={styles.offerDivider}>
           <InlineField
             label={t("common.notes")}
             multiline
             value={application.notes}
             onSave={(notes) => updateApplication(application.id, { notes })}
           />
-          <p className="mt-1 flex items-center gap-1 text-xs text-ink-3">
+          <p className={styles.privateHint}>
             <Icon name="lock" size="xs" />
             {t("application.forMeOnlyNeverPrinted")}
           </p>

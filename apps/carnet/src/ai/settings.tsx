@@ -27,6 +27,7 @@ import {
   startOpenRouter,
   useConnection,
 } from "./connection";
+import styles from "./flows.module.css";
 import {
   type ProviderId,
   providerIds,
@@ -58,7 +59,7 @@ function ModelChoice({
     <Field
       label={t("ai.model")}
       hint={price ? t("ai.perMessage2", { price }) : undefined}
-      className="max-w-md"
+      className={styles.modelField}
     >
       <Select
         value={model.id}
@@ -111,11 +112,11 @@ function KeyForm({ id }: { id: ProviderId }) {
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-end gap-2">
+    <form onSubmit={submit} className={styles.keyForm}>
+      <div className={styles.keyRow}>
         <Field
           label={t("ai.apiKey", { label: info.label })}
-          className="min-w-60 flex-1"
+          className={styles.keyInputField}
         >
           <Input
             type="password"
@@ -143,12 +144,12 @@ function KeyForm({ id }: { id: ProviderId }) {
         </Button>
       </div>
       {error && (
-        <p role="alert" className="flex items-start gap-1.5 text-sm text-red">
-          <Icon name="warning" size="sm" className="mt-0.5 shrink-0" />
+        <p role="alert" className={styles.keyError}>
+          <Icon name="warning" size="sm" className={styles.errorIcon} />
           {error}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <div className={styles.keyMeta}>
         <Checkbox
           checked={session}
           onChange={setSession}
@@ -172,8 +173,8 @@ function KeyForm({ id }: { id: ProviderId }) {
 function OpenRouterConnect() {
   const [session, setSession] = useState(false);
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className={styles.orStack}>
+      <div className={styles.orRow}>
         <Button
           variant="primary"
           onClick={() =>
@@ -191,11 +192,11 @@ function OpenRouterConnect() {
           label={t("ai.forThisTabOnly")}
         />
       </div>
-      <details className="text-sm">
-        <summary className="cursor-pointer text-ink-2 hover:text-ink">
+      <details className={styles.orDetails}>
+        <summary className={styles.orSummary}>
           {t("ai.orPasteAnExistingOpenrouter")}
         </summary>
-        <div className="mt-2">
+        <div className={styles.orFormWrap}>
           <KeyForm id="openrouter" />
         </div>
       </details>
@@ -214,31 +215,26 @@ function ProviderRow({
   const place = connection.places[id];
   const used = connection.prefs.provider === id && Boolean(place);
   return (
-    <li
-      className={cn(
-        "flex flex-col gap-3 px-5 py-4",
-        used && "bg-accent-soft/40",
-      )}
-    >
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-72">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-medium">{info.label}</h3>
+    <li className={cn(styles.providerRow, used && styles.providerRowUsed)}>
+      <div className={styles.providerTop}>
+        <div className={styles.providerInfo}>
+          <div className={styles.providerTitleRow}>
+            <h3 className={styles.providerTitle}>{info.label}</h3>
             {used ? (
               <Badge tone="green">{t("ai.inUse")}</Badge>
             ) : place ? (
               <Badge tone="grey">{t("ai.connected")}</Badge>
             ) : null}
           </div>
-          <p className="mt-0.5 text-sm text-ink-2">{blurbs[id]()}</p>
+          <p className={styles.providerBlurb}>{blurbs[id]()}</p>
           {id === "gemini" && (
-            <p className="mt-1.5 text-sm text-ink-3">
+            <p className={styles.providerNote}>
               {t("ai.freeTierOutsideTheEuropean")}
             </p>
           )}
         </div>
         {place && (
-          <div className="flex items-center gap-2">
+          <div className={styles.providerActions}>
             {!used && (
               <Button size="sm" onClick={() => setPrefs({ provider: id })}>
                 {t("ai.use")}
@@ -266,7 +262,7 @@ function ProviderRow({
       </div>
       {place ? (
         <>
-          <p className="flex items-center gap-1.5 text-sm text-ink-3">
+          <p className={styles.keyHint}>
             <Icon name="lock" size="sm" />
             {place === "session"
               ? t("ai.keyKeptForThisTab")
@@ -304,41 +300,41 @@ export default function AiSettings() {
       id="assistant"
       title={t("ai.aiAssistant")}
       description={t("ai.optionalCarnetWorksWithoutIt")}
-      bodyClassName="px-0 pb-0"
+      bodyClassName={styles.cardBody}
     >
-      <ul className="divide-y divide-line border-t border-line">
+      <ul className={styles.providerList}>
         <ProviderRow id="openrouter" connection={connection} />
       </ul>
-      <div className="border-y border-line bg-sunken/40">
+      <div className={styles.directBox}>
         <button
           type="button"
           aria-expanded={showDirect}
           onClick={() => setShowDirect((v) => !v)}
-          className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+          className={styles.directToggle}
         >
           <span>{t("ai.useADirectApiKey")}</span>
           <Icon
             name={showDirect ? "chevronDown" : "chevronRight"}
             size="sm"
-            className="shrink-0 text-ink-3"
+            className={styles.directChevron}
           />
         </button>
         {showDirect && (
-          <ul className="divide-y divide-line border-t border-line bg-surface">
+          <ul className={styles.providerListSurface}>
             {directIds.map((id) => (
               <ProviderRow key={id} id={id} connection={connection} />
             ))}
           </ul>
         )}
       </div>
-      <div className="grid gap-5 px-5 py-4 text-sm text-ink-2 md:grid-cols-2">
+      <div className={styles.infoGrid}>
         <section>
-          <h3 className="font-medium text-ink">{t("ai.withoutAKeyCopyAnd")}</h3>
-          <p className="mt-1">{t("ai.theAssistantAlsoWorksBy")}</p>
+          <h3 className={styles.infoTitle}>{t("ai.withoutAKeyCopyAnd")}</h3>
+          <p className={styles.infoBody}>{t("ai.theAssistantAlsoWorksBy")}</p>
         </section>
         <section>
-          <h3 className="font-medium text-ink">{t("ai.yourKeys")}</h3>
-          <ul className="mt-1 list-disc space-y-1 pl-4">
+          <h3 className={styles.infoTitle}>{t("ai.yourKeys")}</h3>
+          <ul className={styles.infoList}>
             <li>{t("ai.aKeyOnlyLeavesThis")}</li>
             <li>{t("ai.sharedComputerTickForThis")}</li>
             <li>
@@ -347,7 +343,7 @@ export default function AiSettings() {
                 href="https://openrouter.ai/settings/keys"
                 target="_blank"
                 rel="noreferrer"
-                className="text-accent underline-offset-2 hover:underline"
+                className={styles.accentLink}
               >
                 openrouter.ai/settings/keys
               </a>

@@ -3,6 +3,7 @@
  * a structured JSON prompt and importing proposed edits + offer summary) and
  * on any workspace page (copying the sanitized job-search state + request).
  */
+import { cn } from "@carnet/core/cn";
 import { type ReactNode, useState } from "react";
 import { Icon } from "~/components/icons";
 import { copyText, toast } from "~/components/overlays";
@@ -20,6 +21,7 @@ import type { BatchRecord } from "./chat";
 import { Starters } from "./composer";
 import { contextBlock, contextParts, workspaceParts } from "./context";
 import { proposeBatch } from "./edits";
+import styles from "./flows.module.css";
 import { OfferLists } from "./offer-card";
 import { pasteRequest, readOffer, readPasted, unifiedStarters } from "./prompt";
 
@@ -84,10 +86,8 @@ export function PasteMode({
 
   if (!editor) {
     return (
-      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-        <p className="text-sm text-ink-2">
-          {t("ai.withChatgptClaudeGeminiOr")}
-        </p>
+      <div className={styles.pasteScroll}>
+        <p className={styles.mutedSm}>{t("ai.withChatgptClaudeGeminiOr")}</p>
         <Starters
           list={choices}
           onPick={(message) => {
@@ -105,10 +105,10 @@ export function PasteMode({
           maxLength={2000}
           aria-label={t("ai.yourRequest")}
           placeholder={choices[0]?.message}
-          className="w-full"
+          className={styles.fullWidth}
         />
         <Button
-          className="self-start"
+          className={styles.selfStart}
           icon={copied ? "check" : "copy"}
           onClick={copy}
         >
@@ -117,7 +117,7 @@ export function PasteMode({
         {onBack && (
           <Button
             variant="ghost"
-            className="self-start"
+            className={styles.selfStart}
             icon="arrowLeft"
             onClick={onBack}
           >
@@ -157,12 +157,10 @@ export function PasteMode({
   };
 
   const step = (n: number, title: ReactNode, body?: ReactNode) => (
-    <li className="flex gap-3">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent">
-        {n}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">{title}</p>
+    <li className={styles.stepRow}>
+      <span className={styles.stepNum}>{n}</span>
+      <div className={styles.stepBody}>
+        <p className={styles.stepTitle}>{title}</p>
         {body}
       </div>
     </li>
@@ -171,14 +169,14 @@ export function PasteMode({
   const pendingIds = new Set(editor.proposals.map((p) => p.id));
 
   return (
-    <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
-      <p className="text-sm text-ink-2">{t("ai.withChatgptClaudeGeminiOr2")}</p>
-      <ol className="flex flex-col gap-5">
+    <div className={styles.pasteScrollEditor}>
+      <p className={styles.mutedSm}>{t("ai.withChatgptClaudeGeminiOr2")}</p>
+      <ol className={styles.steps}>
         {step(
           1,
           t("ai.yourRequest"),
           <>
-            <div className="mt-2">
+            <div className={styles.mt2}>
               <Starters list={choices} onPick={setRequest} selected={request} />
             </div>
             <Textarea
@@ -187,10 +185,10 @@ export function PasteMode({
               maxLength={2000}
               aria-label={t("ai.yourRequest")}
               placeholder={choices[0]?.message}
-              className="mt-2 w-full"
+              className={styles.mt2Full}
             />
             <Button
-              className="mt-2"
+              className={styles.mt2}
               icon={copied ? "check" : "copy"}
               onClick={copy}
             >
@@ -213,16 +211,16 @@ export function PasteMode({
               spellCheck={false}
               aria-label={t("ai.theAisAnswer")}
               placeholder='{ "message": "…", "edits": [ … ] }'
-              className="mt-2 w-full resize-y rounded-md border border-line bg-surface px-2.5 py-2 font-mono text-sm shadow-sm focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
+              className={cn(styles.jsonArea, styles.jsonAreaSpaced)}
             />
             {error && (
-              <p className="mt-2 flex items-start gap-2 rounded-md bg-red-soft px-3 py-2 text-sm text-red">
-                <Icon name="warning" size="sm" className="mt-0.5 shrink-0" />
+              <p className={cn(styles.errorBox, styles.errorBoxSpaced)}>
+                <Icon name="warning" size="sm" className={styles.errorIcon} />
                 {error}
               </p>
             )}
             <Button
-              className="mt-2"
+              className={styles.mt2}
               variant="primary"
               icon="sparkles"
               disabled={!answer.trim() || editor.proposals.length > 0}
@@ -234,7 +232,7 @@ export function PasteMode({
         )}
       </ol>
       {result && (
-        <div className="flex flex-col gap-2">
+        <div className={styles.resultStack}>
           {result.message && <Prose text={result.message} />}
           <BatchCard
             batch={result.batch}
@@ -245,14 +243,14 @@ export function PasteMode({
             onAcceptAll={editor.onAcceptAll}
           />
           {result.offer && application && (
-            <div className="rounded-lg border border-line p-3 text-sm">
-              <p className="mb-2 font-medium">
+            <div className={styles.pasteOfferCard}>
+              <p className={styles.pasteOfferTitle}>
                 {t("ai.theAiAlsoSummarisedThe")}
               </p>
               <OfferLists offer={result.offer} />
               <Button
                 size="sm"
-                className="mt-2"
+                className={styles.mt2}
                 icon="check"
                 onClick={() => {
                   saveOffer(application.id, {
@@ -272,7 +270,7 @@ export function PasteMode({
       {onBack && (
         <Button
           variant="ghost"
-          className="self-start"
+          className={styles.selfStart}
           icon="arrowLeft"
           onClick={onBack}
         >

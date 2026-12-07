@@ -4,6 +4,7 @@
  * create a brand-new section / entry / skill group that updates BOTH the
  * master profile and the current CV at once (zero round-trip to /profile).
  */
+import { cn } from "@carnet/core/cn";
 import {
   availableIds,
   cvEdit,
@@ -49,6 +50,7 @@ import {
 import { getStore } from "~/lib/store";
 import type { CvDoc, Lang } from "~/lib/types";
 import { PeriodFields } from "~/pages/profile/fields";
+import styles from "./popovers.module.css";
 
 export function AddContentDialog({
   open,
@@ -292,14 +294,14 @@ export function AddContentDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-5">
+      <div className={styles.dialogStack}>
         {hasHidden && (
-          <div className="flex flex-col gap-2.5 rounded-lg border border-line bg-sunken/50 p-3.5">
-            <div className="text-xs font-semibold tracking-wide text-ink-2 uppercase">
+          <div className={styles.hiddenBox}>
+            <div className={styles.hiddenHeading}>
               {t("editor.hiddenFromYourProfile")}
             </div>
             {hiddenSections.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className={styles.chipGroup}>
                 {hiddenSections.map((s) => (
                   <button
                     key={s.id}
@@ -310,16 +312,16 @@ export function AddContentDialog({
                       );
                       toast(t("editor.shown", { label: s.label }));
                     }}
-                    className="flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-sm text-ink transition-colors hover:border-accent hover:bg-accent-soft/50"
+                    className={styles.hiddenChip}
                   >
-                    <Icon name="plus" size="xs" className="text-accent" />
+                    <Icon name="plus" size="xs" className={styles.accentIcon} />
                     {s.label}
                   </button>
                 ))}
               </div>
             )}
             {hiddenItems.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className={styles.chipGroup}>
                 {hiddenItems.map((item) => (
                   <button
                     key={`${item.sectionId}:${item.itemId}`}
@@ -336,11 +338,11 @@ export function AddContentDialog({
                       );
                       toast(t("editor.shown", { label: item.label }));
                     }}
-                    className="flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-sm text-ink-2 transition-colors hover:border-accent hover:bg-accent-soft/50 hover:text-ink"
+                    className={cn(styles.hiddenChip, styles.hiddenItemChip)}
                   >
-                    <Icon name="plus" size="xs" className="text-accent" />
-                    <span className="max-w-52 truncate">{item.label}</span>
-                    <span className="text-xs text-ink-3">
+                    <Icon name="plus" size="xs" className={styles.accentIcon} />
+                    <span className={styles.hiddenItemLabel}>{item.label}</span>
+                    <span className={styles.hiddenItemSection}>
                       · {item.sectionTitle}
                     </span>
                   </button>
@@ -355,7 +357,7 @@ export function AddContentDialog({
             label={t("editor.whatToCreate")}
             value={mode}
             onChange={setMode}
-            className="self-start"
+            className={styles.selfStart}
             options={[
               ...(itemSections.length > 0
                 ? [
@@ -375,7 +377,7 @@ export function AddContentDialog({
 
         {mode === "entry" && targetSection && (
           <form
-            className="flex flex-col gap-3.5"
+            className={styles.entryForm}
             onSubmit={(e) => {
               e.preventDefault();
               if (canCreateEntry) createEntry();
@@ -398,7 +400,7 @@ export function AddContentDialog({
 
             {targetSection.kind === "entries" ? (
               <>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className={styles.twoCol}>
                   <Field label={t("editor.title")}>
                     <Input
                       autoFocus
@@ -415,7 +417,7 @@ export function AddContentDialog({
                   </Field>
                 </div>
                 <PeriodFields value={period} onChange={setPeriod} optional />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className={styles.twoCol}>
                   <Field label={t("common.city")} optional>
                     <Input
                       value={city}
@@ -457,21 +459,25 @@ export function AddContentDialog({
         )}
 
         {mode === "section" && (
-          <div className="flex flex-col gap-4">
+          <div className={styles.sectionMode}>
             {availablePresets.length > 0 && (
               <div>
-                <div className="mb-2 text-xs font-medium tracking-wide text-ink-3 uppercase">
+                <div className={cn(styles.eyebrow, styles.eyebrowMbMd)}>
                   {t("profile.commonSections")}
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className={styles.chipGroup}>
                   {availablePresets.map((preset) => (
                     <button
                       key={preset.id}
                       type="button"
                       onClick={() => createSection(preset)}
-                      className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-medium transition-colors hover:border-accent hover:bg-accent-soft/50"
+                      className={styles.presetBtn}
                     >
-                      <Icon name="plus" size="xs" className="text-accent" />
+                      <Icon
+                        name="plus"
+                        size="xs"
+                        className={styles.accentIcon}
+                      />
                       {t(preset.name)}
                     </button>
                   ))}
@@ -480,13 +486,13 @@ export function AddContentDialog({
             )}
 
             <form
-              className="flex flex-col gap-3 border-t border-line pt-3"
+              className={styles.customSectionForm}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (customTitle.trim()) createSection();
               }}
             >
-              <div className="text-xs font-medium tracking-wide text-ink-3 uppercase">
+              <div className={styles.eyebrow}>
                 {t("editor.orACustomSection")}
               </div>
               <Field label={t("profile.sectionTitle")}>
