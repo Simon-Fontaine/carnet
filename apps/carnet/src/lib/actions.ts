@@ -741,6 +741,29 @@ export async function uploadFile(input: {
   });
 }
 
+/** Promote an existing attachment into the reusable library (Documents › Reusable attachments). */
+export function addToLibrary(fileId: string): FileRecord | null {
+  return mutate((store) => {
+    const source = store.files.find((f) => f.id === fileId);
+    if (!source?.sha || isLibraryFile(source)) return null;
+    if (store.files.some((f) => isLibraryFile(f) && f.sha === source.sha))
+      return null;
+    const record: FileRecord = {
+      id: newId(),
+      owner: { kind: "library" },
+      label: source.label,
+      name: source.name,
+      sha: source.sha,
+      size: source.size,
+      mime: source.mime,
+      date: "",
+      createdAt: now(),
+    };
+    store.files.push(record);
+    return record;
+  });
+}
+
 export function renameFile(id: string, label: string) {
   mutate((store) => {
     const owner = store.profile.name;

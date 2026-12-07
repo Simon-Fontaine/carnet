@@ -22,6 +22,7 @@ import { Icon, type IconName } from "./icons";
 import { NewApplicationDialog, openNewApplication } from "./new-application";
 import { Notices } from "./notices";
 import { MenuItem, MenuSeparator, Popover } from "./overlays";
+import { openQuickJump } from "./quick-jump";
 import { Tour } from "./tour";
 import { buttonClass, IconButton, Segmented, Spinner } from "./ui";
 
@@ -314,15 +315,22 @@ export function LanguageSwitch() {
   );
 }
 
-/** Theme, language, privacy, source code and credit: the end of a menu. */
-function DisplayItems({ close }: { close: () => void }) {
+/** Privacy, about, source code and credit: inside the compact info popover and mobile menu. */
+function AboutLinks({ close }: { close: () => void }) {
   return (
     <>
-      <div className="flex items-center justify-between gap-3 px-2.5 py-1.5">
-        <ThemeSwitch />
-        <LanguageSwitch />
-      </div>
-      <MenuSeparator />
+      <p className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-ink-3">
+        <Icon name="lock" size="xs" className="shrink-0" />
+        {t("shell.yourDataStaysOnYour")}
+      </p>
+      <Link
+        href="/about"
+        onClick={close}
+        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base hover:bg-hover"
+      >
+        <Icon name="info" size="sm" className="text-ink-3" />
+        {t("shell.aboutCarnet")}
+      </Link>
       <Link
         href="/privacy"
         onClick={close}
@@ -344,6 +352,20 @@ function DisplayItems({ close }: { close: () => void }) {
       <div className="px-2.5 pt-1 pb-1.5">
         <Credit />
       </div>
+    </>
+  );
+}
+
+/** Theme, language, about, privacy, source code and credit: the end of a menu. */
+function DisplayItems({ close }: { close: () => void }) {
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3 px-2.5 py-1.5">
+        <ThemeSwitch />
+        <LanguageSwitch />
+      </div>
+      <MenuSeparator />
+      <AboutLinks close={close} />
     </>
   );
 }
@@ -516,13 +538,28 @@ export function Shell({ children }: { children: ReactNode }) {
           type="button"
           onClick={openNewApplication}
           title={t("common.newApplication")}
-          className={buttonClass("primary", "md", "mb-5 h-9")}
+          className={buttonClass("primary", "md", "mb-3 h-9")}
         >
           <Icon name="plus" />
           <span className="hidden lg:inline">{t("common.newApplication")}</span>
           <span className="sr-only lg:hidden">
             {t("common.newApplication")}
           </span>
+        </button>
+        <button
+          type="button"
+          onClick={openQuickJump}
+          title={t("quickJump.title")}
+          className="mb-4 flex h-8 items-center justify-center gap-2 rounded-md border border-line bg-surface px-2 text-sm text-ink-3 shadow-sm transition-colors hover:border-line-strong hover:text-ink lg:justify-start"
+        >
+          <Icon name="search" size="sm" className="shrink-0" />
+          <span className="hidden flex-1 truncate text-left lg:inline">
+            {t("quickJump.search")}
+          </span>
+          <span className="sr-only lg:hidden">{t("quickJump.title")}</span>
+          <kbd className="hidden rounded-xs border border-line bg-sunken px-1 font-mono text-2xs text-ink-3 lg:inline">
+            Ctrl K
+          </kbd>
         </button>
         <nav
           aria-label={t("shell.navigation")}
@@ -566,43 +603,40 @@ export function Shell({ children }: { children: ReactNode }) {
               )}
             </Popover>
           </div>
-          {/* Preferences, then the privacy promise (it opens the privacy
-              page) and one quiet line for the licence and the credit. */}
-          <div className="mt-2 hidden flex-col gap-4 border-t border-line pt-4 lg:flex">
-            <div className="flex items-center justify-between gap-2">
-              <ThemeSwitch />
-              <LanguageSwitch />
-            </div>
-            <div className="flex flex-col gap-1.5 px-1 text-xs whitespace-nowrap">
-              <Link
-                href="/privacy"
-                title={t("nav.privacy")}
-                className="flex items-center gap-1.5 text-ink-2 underline-offset-2 hover:text-ink hover:underline"
-              >
-                <Icon name="lock" size="sm" className="shrink-0 text-ink-3" />
-                {t("shell.yourDataStaysOnYour")}
-              </Link>
-              <p className="flex items-center gap-1.5 text-ink-3">
-                <a
-                  href="https://github.com/Simon-Fontaine/carnet"
-                  target="_blank"
-                  rel="noreferrer"
-                  title={t("privacy.source.heading")}
-                  className="underline-offset-2 hover:text-ink-2 hover:underline"
-                >
-                  AGPL-3.0
-                </a>
-                <span aria-hidden="true">·</span>
-                <Credit />
-              </p>
-            </div>
+          {/* Preferences and a compact info popover for About, Privacy, AGPL and credit. */}
+          <div className="mt-2 hidden items-center justify-between gap-1.5 border-t border-line pt-3 lg:flex">
+            <ThemeSwitch />
+            <LanguageSwitch />
+            <Popover
+              side="top"
+              align="end"
+              button={(props) => (
+                <IconButton
+                  icon="info"
+                  label={t("shell.aboutAndPrivacy")}
+                  {...props}
+                />
+              )}
+            >
+              {(close) => (
+                <div className="flex min-w-56 flex-col">
+                  <AboutLinks close={close} />
+                </div>
+              )}
+            </Popover>
           </div>
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col" inert={covered}>
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-bg/95 px-4 backdrop-blur md:hidden print:hidden">
           <Logo withName />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <IconButton
+              icon="search"
+              label={t("quickJump.title")}
+              onClick={openQuickJump}
+              className="size-9"
+            />
             <IconButton
               icon="sparkles"
               label={t("nav.assistant")}

@@ -151,7 +151,7 @@ export function AccentPicker({
               )}
               style={{ background: hex }}
             />
-            {onRemove && hex !== chosen && favourites.length > 1 && (
+            {onRemove && favourites.length > 1 && (
               <button
                 type="button"
                 aria-label={t("accent.removeFromFavouritesNamed", {

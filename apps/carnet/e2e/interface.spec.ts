@@ -271,18 +271,43 @@ test.describe("phone", () => {
 
     await page.evaluate(() => localStorage.setItem("carnet-theme", "light"));
     await page.goto(`/editor/${draft(demo, "cv").id}`);
-    await expect(
-      page.getByText("Pour le modifier, utilisez un écran plus large."),
-    ).toBeVisible();
+    await settled(page);
     await expect(page.locator(".paper").first()).toBeVisible();
-    await expect(
-      page.locator("[contenteditable]"),
-      "nothing to edit on a phone",
-    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "PDF" })).toBeVisible();
+    expect(
+      await page.locator("[contenteditable]").count(),
+      "editing enabled on phone",
+    ).toBeGreaterThan(0);
     await expect(
       page.getByRole("button", { name: /Ajouter une section/ }),
-    ).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "PDF" })).toBeVisible();
+    ).toBeVisible();
+    const editorOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect
+      .soft(editorOverflow, "no sideways scrolling in mobile editor")
+      .toBeLessThanOrEqual(1);
+    await page.screenshot({
+      path: test.info().outputPath("phone-light-editor.png"),
+    });
+
+    // Open Offer context drawer on phone and verify dark mode too
+    await page.getByRole("button", { name: "Annonce", exact: true }).click();
+    await expect(page.locator('aside[aria-label="Annonce"]')).toBeVisible();
+    await page.screenshot({
+      path: test.info().outputPath("phone-light-editor-offer.png"),
+    });
+    await page
+      .locator('aside[aria-label="Annonce"]')
+      .getByRole("button", { name: "Fermer" })
+      .click();
+
+    await page.evaluate(() => localStorage.setItem("carnet-theme", "dark"));
+    await page.reload();
+    await settled(page);
+    await page.screenshot({
+      path: test.info().outputPath("phone-dark-editor.png"),
+    });
   });
 });
 
@@ -348,7 +373,7 @@ test.describe("desktop light and dark", () => {
     // Light mode captures for side-by-side comparison
     await page.goto("/");
     await settled(page);
-    await page.getByRole("radio", { name: "Clair" }).click();
+    await page.getByRole("radio", { name: "Clair" }).first().click();
     await expect.poll(themeColor).toBe("#fbf9f5");
     for (const [name, path] of [
       ["applications", "/applications"],
@@ -361,6 +386,118 @@ test.describe("desktop light and dark", () => {
         path: test.info().outputPath(`desktop-light-${name}.png`),
       });
     }
+  });
+
+  test("Phase 4 UX flows: editor switcher & offer panel, Quick-Jump, URL filters, search, sidebar info, multi-open profile", async ({
+    page,
+  }) => {
+    const demo = await startDemo(page);
+
+    await test.step("compact sidebar info popover", async () => {
+      await page
+        .getByRole("button", { name: "À propos et confidentialité" })
+        .click();
+      const popover = page.locator("[popover]:popover-open");
+      await expect(popover).toBeVisible();
+      await expect(
+        popover.getByRole("link", { name: "À propos de Carnet" }),
+      ).toBeVisible();
+      await expect(
+        popover.getByRole("link", { name: "Confidentialité" }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: test.info().outputPath("desktop-light-sidebar-info.png"),
+        animations: "disabled",
+      });
+      await page.keyboard.press("Escape");
+      await expect(popover).toHaveCount(0);
+    });
+
+    await test.step("Ctrl+K Quick-Jump palette (accent-insensitive search)", async () => {
+      await page.keyboard.press("Control+k");
+      const dialog = page.getByRole("dialog", { name: "Accès rapide" });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("combobox").fill("neolis");
+      await expect(
+        dialog.getByRole("option", { name: /^Agence Néolis/ }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: test.info().outputPath("desktop-light-quick-jump.png"),
+        animations: "disabled",
+      });
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/applications\//);
+    });
+
+    await test.step("URL-synced /applications filters survive back navigation", async () => {
+      await page.goto("/applications");
+      await settled(page);
+      await page.getByRole("radio", { name: /Toutes/ }).click();
+      await page.getByRole("searchbox", { name: "Rechercher" }).fill("Néolis");
+      await expect(page).toHaveURL(/tab=all/);
+      await expect(page).toHaveURL(/q=N/);
+      await page.getByRole("link", { name: /Agence Néolis/ }).click();
+      await expect(page).toHaveURL(/\/applications\//);
+      await page.goBack();
+      await settled(page);
+      await expect(page).toHaveURL(/tab=all/);
+      await expect(
+        page.getByRole("searchbox", { name: "Rechercher" }),
+      ).toHaveValue("Néolis");
+    });
+
+    await test.step("search on /documents and /activities", async () => {
+      await page.goto("/documents");
+      await settled(page);
+      const docSearch = page.getByRole("searchbox", { name: "Rechercher…" });
+      await docSearch.fill("zzznomatch");
+      await expect(page.getByText(/Rien pour/)).toBeVisible();
+      await docSearch.fill("");
+
+      await page.goto("/activities");
+      await settled(page);
+      const actSearch = page.getByRole("searchbox", { name: "Rechercher…" });
+      await actSearch.fill("Namur");
+      await expect(
+        page.getByText("Salon de l'emploi", { exact: true }),
+      ).toBeVisible();
+      await actSearch.fill("");
+    });
+
+    await test.step("in-editor CV | Letter switcher, Offer panel, and page-fit badge", async () => {
+      const cv = draft(demo, "cv");
+      await page.goto(`/editor/${cv.id}`);
+      await settled(page);
+      const header = page.locator("header").first();
+      await expect(header.getByText("1 page")).toBeVisible();
+      await header
+        .getByRole("button", { name: "Annonce", exact: true })
+        .click();
+      const offerAside = page.locator('aside[aria-label="Annonce"]');
+      await expect(offerAside).toBeVisible();
+      await page.screenshot({
+        path: test.info().outputPath("desktop-light-editor-offer.png"),
+      });
+      // Switch directly to the linked Letter
+      const switcher = header.getByRole("group", {
+        name: "Changer de document",
+      });
+      await switcher.getByRole("button", { name: "Lettre" }).click();
+      await settled(page);
+      await expect(page.locator(".paper-letter").first()).toBeVisible();
+    });
+
+    await test.step("profile multi-open cards and row-by-row skill items", async () => {
+      await page.goto("/profile");
+      await settled(page);
+      const cards = page.locator(
+        "#s-experience [data-item] button[aria-expanded]",
+      );
+      await cards.nth(0).click();
+      await cards.nth(1).click();
+      await expect(cards.nth(0)).toHaveAttribute("aria-expanded", "true");
+      await expect(cards.nth(1)).toHaveAttribute("aria-expanded", "true");
+    });
   });
 });
 

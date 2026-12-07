@@ -9,6 +9,7 @@ import { Consent } from "~/components/consent";
 import { ErrorBoundary, LoadRecovery } from "~/components/error-boundary";
 import { NotFound } from "~/components/not-found";
 import { Toaster } from "~/components/overlays";
+import { QuickJump } from "~/components/quick-jump";
 import { Shell } from "~/components/shell";
 import { Spinner } from "~/components/ui";
 import { t, useUiLang } from "~/i18n";
@@ -236,6 +237,7 @@ export function App() {
             {page}
           </div>
         )}
+        {started && <QuickJump />}
         <Toaster />
         <Consent />
       </div>

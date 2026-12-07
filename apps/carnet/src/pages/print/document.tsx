@@ -44,6 +44,7 @@ export default function PrintDocument({ id }: { id: string }) {
             ? t("print.editor")
             : t("common.application")
       }
+      autoPrint={params.get("auto") === "1"}
     >
       <Pages version={JSON.stringify(cv ?? letter)}>
         {cv ? (

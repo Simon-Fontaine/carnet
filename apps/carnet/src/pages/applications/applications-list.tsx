@@ -1,5 +1,5 @@
 import { cn } from "@carnet/core/cn";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Icon } from "~/components/icons";
 import { openNewApplication } from "~/components/new-application";
 import { Badge, Button, Empty, FilterChip, Segmented } from "~/components/ui";
@@ -12,7 +12,7 @@ import {
   shownStatuses,
 } from "~/lib/types";
 import { kindInfo, statusInfo } from "~/lib/vocab";
-import { Link } from "~/router";
+import { Link, navigate, useSearchParams } from "~/router";
 
 export interface ApplicationRow {
   id: string;
@@ -36,10 +36,44 @@ type Filter = "open" | "closed" | "all";
 const columns =
   "grid grid-cols-[minmax(0,2.2fr)_8.5rem_minmax(0,1.5fr)_minmax(0,1.3fr)] gap-4";
 
+function readTab(raw: string | null): Filter {
+  return raw === "closed" || raw === "all" ? raw : "open";
+}
+
+function readStatus(raw: string | null): ShownStatus | "" {
+  return raw && shownStatuses.includes(raw as ShownStatus)
+    ? (raw as ShownStatus)
+    : "";
+}
+
 export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
-  const [filter, setFilter] = useState<Filter>("open");
-  const [statusFilter, setStatusFilter] = useState<ShownStatus | "">("");
-  const [query, setQuery] = useState("");
+  const params = useSearchParams();
+  const filter = readTab(params.get("tab"));
+  const statusFilter = readStatus(params.get("status"));
+  const query = params.get("q") ?? "";
+
+  const setParams = (patch: {
+    tab?: Filter;
+    status?: ShownStatus | "";
+    q?: string;
+  }) => {
+    const nextTab = patch.tab ?? filter;
+    const nextStatus = patch.status !== undefined ? patch.status : statusFilter;
+    const nextQ = patch.q !== undefined ? patch.q : query;
+    const next = new URLSearchParams();
+    if (nextTab !== "open") next.set("tab", nextTab);
+    if (nextStatus) next.set("status", nextStatus);
+    if (nextQ) next.set("q", nextQ);
+    const qs = next.toString();
+    navigate(qs ? `/applications?${qs}` : "/applications", {
+      replace: true,
+      scroll: false,
+    });
+  };
+  const setFilter = (next: Filter) => setParams({ tab: next, status: "" });
+  const setStatusFilter = (next: ShownStatus | "") =>
+    setParams({ status: next });
+  const setQuery = (next: string) => setParams({ q: next });
   const counts = {
     open: rows.filter((r) => r.open).length,
     closed: rows.filter((r) => !r.open).length,
@@ -94,10 +128,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
         <Segmented
           label={t("applications.applicationFilter")}
           value={filter}
-          onChange={(next) => {
-            setFilter(next);
-            setStatusFilter("");
-          }}
+          onChange={setFilter}
           options={[
             {
               value: "open",
@@ -176,20 +207,14 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => {
-                      setFilter("all");
-                      setStatusFilter("");
-                    }}
+                    onClick={() => setParams({ tab: "all", status: "" })}
                   >
                     {tPlural("applications.showMatchesInAll", allMatches)}
                   </Button>
                 )}
                 <Button
                   size="sm"
-                  onClick={() => {
-                    setQuery("");
-                    setStatusFilter("");
-                  }}
+                  onClick={() => setParams({ q: "", status: "" })}
                 >
                   {t("applications.clearFilters")}
                 </Button>

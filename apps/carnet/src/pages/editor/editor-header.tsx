@@ -15,7 +15,7 @@ import {
   undoToast,
 } from "~/components/overlays";
 import { Button, ButtonLink, IconButton, Select } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, tPlural } from "~/i18n";
 import {
   deleteDoc,
   duplicateDoc,
@@ -25,28 +25,137 @@ import {
 } from "~/lib/actions";
 import { describe } from "~/lib/dates";
 import { openFile } from "~/lib/files";
+import type { Pagination } from "~/lib/paginate";
 import { useStore } from "~/lib/store";
 import { type Doc, fileDocumentId, isSentFile, type Lang } from "~/lib/types";
 import { navigate, useSearchParams } from "~/router";
 
-/** The editor's top bar: back, panels, name, language, history, actions, print. */
+/** Compact CV | Letter pill pair when the document belongs to an application. */
+function DocKindSwitcher({
+  doc,
+  readOnly,
+  siblings,
+  onSwitch,
+  onCreate,
+  className,
+}: {
+  doc: Doc;
+  readOnly: boolean;
+  siblings: { cv: Doc | null; letter: Doc | null };
+  onSwitch: (id: string) => void;
+  onCreate: (kind: "cv" | "letter") => void;
+  className?: string;
+}) {
+  const showCv = doc.kind === "cv" || Boolean(siblings.cv) || !readOnly;
+  const showLetter =
+    doc.kind === "letter" || Boolean(siblings.letter) || !readOnly;
+  if (!showCv || !showLetter) return null;
+
+  const pick = (kind: "cv" | "letter") => {
+    if (doc.kind === kind) return;
+    const target = kind === "cv" ? siblings.cv : siblings.letter;
+    if (target) onSwitch(target.id);
+    else if (!readOnly) onCreate(kind);
+  };
+
+  const itemClass = (active: boolean, missing: boolean) =>
+    cn(
+      "inline-flex h-6 items-center gap-1 rounded-xs px-2 text-xs font-medium transition-colors",
+      active
+        ? "bg-surface text-ink shadow-sm"
+        : missing
+          ? "text-ink-3 hover:text-ink"
+          : "text-ink-2 hover:text-ink",
+    );
+
+  return (
+    <fieldset
+      aria-label={t("editor.switchDocument")}
+      className={cn(
+        "inline-flex shrink-0 items-center rounded-md border border-line bg-sunken p-0.5",
+        className,
+      )}
+    >
+      <button
+        type="button"
+        aria-current={doc.kind === "cv" ? "page" : undefined}
+        title={
+          doc.kind !== "cv" && !siblings.cv ? t("editor.createCv") : undefined
+        }
+        onClick={() => pick("cv")}
+        className={itemClass(doc.kind === "cv", !siblings.cv)}
+      >
+        {doc.kind !== "cv" && !siblings.cv && <Icon name="plus" size="xs" />}
+        CV
+      </button>
+      <button
+        type="button"
+        aria-current={doc.kind === "letter" ? "page" : undefined}
+        title={
+          doc.kind !== "letter" && !siblings.letter
+            ? t("editor.createLetter")
+            : undefined
+        }
+        onClick={() => pick("letter")}
+        className={itemClass(doc.kind === "letter", !siblings.letter)}
+      >
+        {doc.kind !== "letter" && !siblings.letter && (
+          <Icon name="plus" size="xs" />
+        )}
+        {t("documents.letter")}
+      </button>
+    </fieldset>
+  );
+}
+
+function PageFitBadge({
+  pagination,
+  className,
+}: {
+  pagination: Pagination;
+  className?: string;
+}) {
+  const warn = pagination.pages > 1 || pagination.over;
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-xs whitespace-nowrap tabular-nums",
+        warn ? "bg-amber-soft font-medium text-amber" : "bg-sunken text-ink-3",
+        className,
+      )}
+    >
+      {warn && <Icon name="warning" size="xs" />}
+      {tPlural("editor.pageCount", pagination.pages)}
+    </span>
+  );
+}
+
+/** The editor's top bar: back, panels, switcher, name, page-fit, language, history, actions, print. */
 export function EditorHeader({
   doc,
   readOnly,
-  phone,
   reviewing,
+  pagination,
+  siblings,
+  onSwitchDoc,
+  onCreateCounterpart,
   onLang,
   history,
   save,
   contentOpen,
+  leftTab,
   onContent,
+  onLeftTab,
   assistantOpen,
   onAssistant,
 }: {
   doc: Doc;
   readOnly: boolean;
-  phone: boolean;
   reviewing: boolean;
+  pagination: Pagination;
+  siblings: { cv: Doc | null; letter: Doc | null };
+  onSwitchDoc: (id: string) => void;
+  onCreateCounterpart: (kind: "cv" | "letter") => void;
   onLang: (lang: Lang) => void;
   history: {
     undo: () => void;
@@ -57,7 +166,9 @@ export function EditorHeader({
   /** Writes what is being typed, before the document is copied or left. */
   save: () => void;
   contentOpen: boolean;
+  leftTab: "content" | "offer";
   onContent: (open: boolean) => void;
+  onLeftTab: (tab: "content" | "offer") => void;
   assistantOpen: boolean;
   onAssistant: (open: boolean) => void;
 }) {
@@ -101,19 +212,32 @@ export function EditorHeader({
         Number(b.status === "preparing") - Number(a.status === "preparing") ||
         b.updatedAt.localeCompare(a.updatedAt),
     );
-  const print = () => {
+  const print = (auto = false) => {
     save();
-    navigate(`/print/${doc.id}`);
+    navigate(`/print/${doc.id}${auto ? "?auto=1" : ""}`);
   };
+
+  const toggleLeft = (tab: "content" | "offer") => {
+    if (contentOpen && leftTab === tab) {
+      onContent(false);
+    } else {
+      onLeftTab(tab);
+      onContent(true);
+    }
+  };
+
+  const showMobileStrip = Boolean(
+    application || pagination.pages > 1 || pagination.over,
+  );
 
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 sm:gap-3 sm:px-4">
+      <header className="flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-surface px-2 sm:gap-2.5 sm:px-4">
         <ButtonLink
           href={back.href}
           variant="ghost"
           icon="arrowLeft"
-          className="max-w-44 min-w-0"
+          className="max-w-44 min-w-0 max-sm:px-2"
         >
           <span className="truncate max-sm:sr-only">{back.label}</span>
         </ButtonLink>
@@ -121,20 +245,48 @@ export function EditorHeader({
           <Button
             icon="sliders"
             variant="secondary"
-            aria-pressed={contentOpen}
-            onClick={() => onContent(!contentOpen)}
+            aria-pressed={contentOpen && leftTab === "content"}
+            onClick={() => toggleLeft("content")}
             className={cn(
-              "max-sm:hidden",
-              contentOpen && "border-accent bg-accent-soft",
+              "max-sm:px-2",
+              contentOpen &&
+                leftTab === "content" &&
+                "border-accent bg-accent-soft",
             )}
           >
-            {t("editor.content")}
+            <span className="max-sm:sr-only">{t("editor.content")}</span>
           </Button>
+        )}
+        {application && (
+          <Button
+            icon="applications"
+            variant="secondary"
+            aria-pressed={contentOpen && leftTab === "offer"}
+            onClick={() => toggleLeft("offer")}
+            className={cn(
+              "max-md:hidden",
+              contentOpen &&
+                leftTab === "offer" &&
+                "border-accent bg-accent-soft",
+            )}
+          >
+            {t("editor.offer")}
+          </Button>
+        )}
+        {application && (
+          <DocKindSwitcher
+            doc={doc}
+            readOnly={readOnly}
+            siblings={siblings}
+            onSwitch={onSwitchDoc}
+            onCreate={onCreateCounterpart}
+            className="max-md:hidden"
+          />
         )}
         <span className="h-5 w-px bg-line max-sm:hidden" />
         <input
           value={title}
-          disabled={readOnly || phone}
+          disabled={readOnly}
           aria-label={t("editor.documentName")}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={rename}
@@ -145,6 +297,7 @@ export function EditorHeader({
         />
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <PageFitBadge pagination={pagination} className="max-lg:hidden" />
           <LangPicker
             compact
             label={t("editor.documentLanguage")}
@@ -182,6 +335,56 @@ export function EditorHeader({
           >
             {(close) => (
               <>
+                {!readOnly && (
+                  <div className="sm:hidden">
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                      <LangPicker
+                        compact
+                        align="start"
+                        label={t("editor.documentLanguage")}
+                        value={doc.lang}
+                        options={profileLanguages(store.profile)}
+                        disabled={reviewing}
+                        onChange={(next) => {
+                          close();
+                          onLang(next);
+                        }}
+                      />
+                      <div className="flex items-center">
+                        <IconButton
+                          icon="undo"
+                          size="sm"
+                          label={t("editor.undoCtrlZ")}
+                          onClick={() => {
+                            close();
+                            history.undo();
+                          }}
+                          disabled={!history.canUndo || reviewing}
+                        />
+                        <IconButton
+                          icon="redo"
+                          size="sm"
+                          label={t("editor.redoCtrlY")}
+                          onClick={() => {
+                            close();
+                            history.redo();
+                          }}
+                          disabled={!history.canRedo || reviewing}
+                        />
+                      </div>
+                    </div>
+                    <MenuSeparator />
+                  </div>
+                )}
+                <MenuItem
+                  icon="print"
+                  onSelect={() => {
+                    close();
+                    print(true);
+                  }}
+                >
+                  {t("editor.quickPrint")}
+                </MenuItem>
                 <MenuItem
                   icon="copy"
                   hint={readOnly ? t("editor.anEditableCopy") : undefined}
@@ -231,19 +434,52 @@ export function EditorHeader({
               aria-pressed={assistantOpen}
               onClick={() => onAssistant(!assistantOpen)}
               className={cn(
-                "max-sm:hidden",
+                "max-sm:px-2",
                 assistantOpen && "border-accent bg-accent-soft",
               )}
             >
-              {t("nav.assistant")}
+              <span className="max-sm:sr-only">{t("nav.assistant")}</span>
             </Button>
           )}
-          <Button variant="primary" icon="print" onClick={print}>
+          <Button variant="primary" icon="print" onClick={() => print(false)}>
             <span className="max-sm:hidden">{t("common.printPdf")}</span>
             <span className="sm:hidden">PDF</span>
           </Button>
         </div>
       </header>
+
+      {showMobileStrip && (
+        <div className="flex items-center justify-between gap-2 border-b border-line bg-bg/70 px-3 py-1.5 md:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            {application && (
+              <DocKindSwitcher
+                doc={doc}
+                readOnly={readOnly}
+                siblings={siblings}
+                onSwitch={onSwitchDoc}
+                onCreate={onCreateCounterpart}
+              />
+            )}
+            {application && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="applications"
+                aria-pressed={contentOpen && leftTab === "offer"}
+                onClick={() => toggleLeft("offer")}
+                className={
+                  contentOpen && leftTab === "offer"
+                    ? "bg-accent-soft text-accent"
+                    : undefined
+                }
+              >
+                {t("editor.offer")}
+              </Button>
+            )}
+          </div>
+          <PageFitBadge pagination={pagination} />
+        </div>
+      )}
 
       <LinkDialog
         key={linking ? "open" : "closed"}

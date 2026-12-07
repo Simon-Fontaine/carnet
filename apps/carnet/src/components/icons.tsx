@@ -96,6 +96,11 @@ const Clock: Glyph = [
   { d: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", stroke: true },
   { d: "M12 7v5l3 2", stroke: true },
 ];
+const Info: Glyph = [
+  { d: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", stroke: true },
+  { d: "M12 11v5", stroke: true },
+  { d: "M12 8h.01", stroke: true },
+];
 const Stop: Glyph = [
   {
     d: "M7 9a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9Z",
@@ -156,6 +161,7 @@ const glyphs = {
   chevronRight: ChevronRight,
   calendar: Calendar,
   clock: Clock,
+  info: Info,
   pin: MapPin,
   folder: Folder,
   sheet: Grid,

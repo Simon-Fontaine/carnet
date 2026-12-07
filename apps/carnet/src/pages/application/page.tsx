@@ -4,12 +4,7 @@ import { DocThumb } from "~/components/thumb";
 import { t } from "~/i18n";
 import { daysWithoutAnswer, shownStatus } from "~/lib/insights";
 import { useStore } from "~/lib/store";
-import {
-  fileApplicationId,
-  fileDocumentId,
-  isLibraryFile,
-  isSentFile,
-} from "~/lib/types";
+import { fileApplicationId, fileDocumentId, isLibraryFile } from "~/lib/types";
 import {
   ApplicationView,
   type Attachment,
@@ -66,10 +61,10 @@ export default function ApplicationPage({ id }: { id: string }) {
     if (!f.sha && !isLibraryFile(f))
       waitingByLabel[f.label] = (waitingByLabel[f.label] ?? 0) + 1;
 
-  // Attachments already used elsewhere (a diploma, a reference letter…), once each.
+  // Reusable library attachments (same list managed in Documents).
   const library = new Map<string, Attachment>();
   for (const f of store.files)
-    if (f.sha && !fileDocumentId(f) && (isLibraryFile(f) || isSentFile(f)))
+    if (f.sha && isLibraryFile(f))
       library.set(f.sha, {
         label: f.label,
         sha: f.sha,

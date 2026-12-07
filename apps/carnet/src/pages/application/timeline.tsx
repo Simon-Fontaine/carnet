@@ -64,8 +64,7 @@ function EventForm({
   const [draft, setDraft] = useState(initial);
   const info = eventInfo[draft.kind];
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const isScheduled = (kind: EventKind) =>
-    Boolean(eventInfo[kind].scheduled || kind === "invitation");
+  const isScheduled = (kind: EventKind) => Boolean(eventInfo[kind].scheduled);
   const scheduled = isScheduled(draft.kind);
   const nextStatus =
     !isEditing && currentStatus

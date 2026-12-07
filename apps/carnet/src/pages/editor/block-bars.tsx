@@ -65,23 +65,32 @@ interface Action {
 function BlockBar({
   place,
   pinned,
+  suppressed,
   actions,
 }: {
   place: keyof typeof places;
   /** Shown without hover, while something it opened is open. */
   pinned?: boolean;
+  /** Hidden while TextToolbar is shown for this block so the two never overlap. */
+  suppressed?: boolean;
   actions: Action[];
 }) {
   const { at, reveal } = places[place];
   return (
     <div
       data-editor-ui=""
+      style={{
+        transform: "scale(calc(1 / min(1, var(--paper-scale, 1))))",
+        transformOrigin: "top right",
+      }}
       className={cn(
         "absolute right-0 z-20 transition-opacity duration-150 print:hidden",
         at,
         pinned
           ? "pointer-events-auto opacity-100"
-          : cn("pointer-events-none opacity-0", reveal),
+          : suppressed
+            ? "pointer-events-none opacity-0"
+            : cn("pointer-events-none opacity-0", reveal),
       )}
     >
       <div className={pill}>
@@ -155,6 +164,7 @@ export function blockBars({
   updateLetter,
   details,
   setDetails,
+  suppressedBlock,
   onAdd,
   onReuse,
 }: {
@@ -166,6 +176,8 @@ export function blockBars({
   /** The entry whose details are open. */
   details: Details | null;
   setDetails: (details: Details | null) => void;
+  /** Block currently showing TextToolbar, to prevent overlapping pills. */
+  suppressedBlock?: string | null;
   /** Opens the add dialog on this section. */
   onAdd: (sectionId: string) => void;
   /** Opens the paragraphs of other letters, to reuse one here. */
@@ -206,6 +218,7 @@ export function blockBars({
       return (
         <BlockBar
           place="section"
+          suppressed={suppressedBlock === `section:${sid}`}
           actions={[
             ...moves(
               index,
@@ -243,6 +256,7 @@ export function blockBars({
         <BlockBar
           place="entry"
           pinned={open}
+          suppressed={suppressedBlock === `${sid}:${entryId}`}
           actions={[
             ...moves(
               index,
@@ -307,6 +321,7 @@ export function blockBars({
       return (
         <BlockBar
           place="skill"
+          suppressed={suppressedBlock === `${sid}:${groupId}`}
           actions={[
             ...moves(
               index,

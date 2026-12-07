@@ -26,17 +26,18 @@ import {
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Editable, editableClass, focusField } from "~/components/editable";
 import { Icon } from "~/components/icons";
-import { toast } from "~/components/overlays";
-import { Button, Spinner } from "~/components/ui";
+import { attempt, toast } from "~/components/overlays";
+import { Button, Segmented, Spinner } from "~/components/ui";
 import { t, tPlural } from "~/i18n";
+import { createCv, createLetter } from "~/lib/actions";
 import { cvView, docProfile, letterView } from "~/lib/docs";
 import { subjectFor } from "~/lib/letter";
-import { usePhone } from "~/lib/media";
 import { onePage, type Pagination, same } from "~/lib/paginate";
 import { usePhotoUrl } from "~/lib/photos";
 import { readPref, writePref } from "~/lib/prefs";
 import { newId, useStore } from "~/lib/store";
 import type { CvDoc, Doc, Lang, LetterDoc } from "~/lib/types";
+import { navigate } from "~/router";
 import { AddContentDialog } from "./add-content";
 import { blockBars } from "./block-bars";
 import { Canvas } from "./canvas";
@@ -45,8 +46,9 @@ import { DatePopover } from "./date-popover";
 import { EditorHeader, SentBanner } from "./editor-header";
 import { EntryDetailsPopover } from "./entry-details";
 import { LetterPanel } from "./letter-panel";
+import { OfferPanel } from "./offer-panel";
 import { ProposalControls, ReviewBar, useProposals } from "./proposals";
-import { type Focus, TextToolbar } from "./text-toolbar";
+import { type Focus, hasTextToolbar, TextToolbar } from "./text-toolbar";
 import { useDocument } from "./use-document";
 
 const Assistant = lazy(() => import("~/ai/assistant"));
@@ -57,12 +59,18 @@ export interface ReusableParagraph {
   lang: Lang;
 }
 
-/** A side panel, open or closed as it was last left (a sent copy opens without). */
-function usePanel(key: string, readOnly: boolean) {
-  const [open, setOpen] = useState(() => !readOnly && readPref(key) === "open");
+/** A side panel, open or closed as it was last left on wide screens (sent copies and phones start closed). */
+function usePanel(key: string, startClosed: boolean) {
+  const [open, setOpen] = useState(
+    () =>
+      !startClosed &&
+      (typeof window === "undefined" || window.innerWidth >= 1024) &&
+      readPref(key) === "open",
+  );
   const keep = (next: boolean) => {
     setOpen(next);
-    writePref(key, next ? "open" : "closed");
+    if (typeof window === "undefined" || window.innerWidth >= 1024)
+      writePref(key, next ? "open" : "closed");
   };
   return [open, keep] as const;
 }
@@ -71,8 +79,6 @@ export function Editor({ initial }: { initial: Doc }) {
   const store = useStore();
   const storedDoc = store.documents.find((d) => d.id === initial.id);
   const readOnly = Boolean(storedDoc?.sentAt ?? initial.sentAt);
-  // On a phone the page is a preview: read and print, edit on a wider screen.
-  const phone = usePhone();
   // Lock Ctrl+Z while proposals are under review (wired via ref below).
   const reviewingRef = useRef(false);
   const { doc, update, undo, redo, canUndo, canRedo, save } = useDocument(
@@ -97,10 +103,14 @@ export function Editor({ initial }: { initial: Doc }) {
   const [focus, setFocus] = useState<Focus | null>(null);
   const [pagination, setPagination] = useState<Pagination>(onePage);
   const [leftOpen, keepLeft] = usePanel("carnet-editor-left", readOnly);
+  const [leftTab, setLeftTab] = useState<"content" | "offer">("content");
   const [assistantOpen, keepAssistant] = usePanel(
     "carnet-editor-assistant",
     readOnly,
   );
+  const activeLeftTab: "content" | "offer" =
+    application && (readOnly || leftTab === "offer") ? "offer" : "content";
+  const showLeftDrawer = leftOpen && (activeLeftTab === "offer" || !readOnly);
   const [dateAnchor, setDateAnchor] = useState<HTMLElement | null>(null);
   const [entryDetails, setEntryDetails] = useState<{
     sectionId: string;
@@ -128,6 +138,71 @@ export function Editor({ initial }: { initial: Doc }) {
   useEffect(() => {
     document.title = `${doc.title} · Carnet`;
   }, [doc.title]);
+
+  // Ctrl/Cmd+P prints the clean document directly instead of the editor chrome.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (reviewingRef.current) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey)
+        return;
+      if (event.key.toLowerCase() !== "p") return;
+      event.preventDefault();
+      save();
+      navigate(`/print/${doc.id}?auto=1`);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [doc.id, save]);
+
+  // Sibling CV / Letter for the same linked application (prefer drafts, newest first).
+  const pickSibling = (kind: "cv" | "letter"): Doc | null => {
+    if (!doc.applicationId) return null;
+    if (doc.kind === kind) return doc;
+    return (
+      store.documents
+        .filter((d) => d.applicationId === doc.applicationId && d.kind === kind)
+        .sort(
+          (a, b) =>
+            Number(Boolean(a.sentAt)) - Number(Boolean(b.sentAt)) ||
+            b.updatedAt.localeCompare(a.updatedAt),
+        )[0] ?? null
+    );
+  };
+  const siblings = {
+    cv: pickSibling("cv"),
+    letter: pickSibling("letter"),
+  };
+  const switchDoc = (id: string) => {
+    save();
+    navigate(`/editor/${id}`);
+  };
+  const createCounterpart = (kind: "cv" | "letter") => {
+    if (!doc.applicationId) return;
+    save();
+    attempt(() => {
+      if (kind === "letter") {
+        navigate(
+          `/editor/${createLetter({ applicationId: doc.applicationId, lang })}`,
+        );
+        return;
+      }
+      const template = store.documents
+        .filter((d) => d.kind === "cv")
+        .sort(
+          (a, b) =>
+            Number(Boolean(a.applicationId)) -
+              Number(Boolean(b.applicationId)) ||
+            b.updatedAt.localeCompare(a.updatedAt),
+        )[0];
+      navigate(
+        `/editor/${createCv({
+          applicationId: doc.applicationId,
+          fromId: template?.id,
+          lang,
+        })}`,
+      );
+    });
+  };
 
   const updateCv = (change: (d: CvDoc) => CvDoc, coalesce?: string) =>
     update((d) => (d.kind === "cv" ? change(d) : d), coalesce);
@@ -239,8 +314,14 @@ export function Editor({ initial }: { initial: Doc }) {
     return total;
   })();
 
+  const toolbarActive =
+    !readOnly &&
+    !reviewing &&
+    doc.kind === "cv" &&
+    hasTextToolbar(focus, view as CvView, doc);
+
   const editing: PageEditing | undefined =
-    readOnly || reviewing || phone
+    readOnly || reviewing
       ? undefined
       : {
           lang,
@@ -337,9 +418,11 @@ export function Editor({ initial }: { initial: Doc }) {
             updateLetter,
             details: entryDetails,
             setDetails: setEntryDetails,
+            suppressedBlock: toolbarActive ? focus?.block : null,
             onAdd: (sectionId) => setAdding({ open: true, sectionId }),
             onReuse: (paragraphId) => {
               setSelected(`p:${paragraphId}`);
+              setLeftTab("content");
               setLeftOpen(true);
             },
           }),
@@ -384,7 +467,7 @@ export function Editor({ initial }: { initial: Doc }) {
   }
 
   const afterSheet =
-    !readOnly && !reviewing && !phone ? (
+    !readOnly && !reviewing ? (
       doc.kind === "cv" ? (
         <button
           type="button"
@@ -420,7 +503,10 @@ export function Editor({ initial }: { initial: Doc }) {
             size="sm"
             variant="ghost"
             icon="copy"
-            onClick={() => setLeftOpen(true)}
+            onClick={() => {
+              setLeftTab("content");
+              setLeftOpen(true);
+            }}
           >
             {t("editor.reuseAParagraph")}
             {paragraphs.length > 0 && (
@@ -438,22 +524,21 @@ export function Editor({ initial }: { initial: Doc }) {
       <EditorHeader
         doc={doc}
         readOnly={readOnly}
-        phone={phone}
         reviewing={reviewing}
+        pagination={pagination}
+        siblings={siblings}
+        onSwitchDoc={switchDoc}
+        onCreateCounterpart={createCounterpart}
         onLang={switchLang}
         history={{ undo, redo, canUndo, canRedo }}
         save={save}
-        contentOpen={leftOpen}
+        contentOpen={showLeftDrawer}
+        leftTab={activeLeftTab}
         onContent={setLeftOpen}
+        onLeftTab={setLeftTab}
         assistantOpen={assistantOpen}
         onAssistant={setAssistantOpen}
       />
-
-      {phone && !readOnly && (
-        <div className="border-b border-line bg-sunken px-4 py-2 text-center text-sm text-ink-2">
-          {t("editor.onAPhoneTheDocument")}
-        </div>
-      )}
 
       {readOnly && <SentBanner doc={doc} />}
 
@@ -466,9 +551,13 @@ export function Editor({ initial }: { initial: Doc }) {
       )}
 
       <div className="relative flex min-h-0 flex-1">
-        {leftOpen && !readOnly && !phone && (
+        {showLeftDrawer && (
           <aside
-            aria-label={t("editor.content")}
+            aria-label={
+              activeLeftTab === "offer"
+                ? t("editor.offer")
+                : t("editor.content")
+            }
             onKeyDown={(e) => {
               if (
                 e.key === "Escape" &&
@@ -476,35 +565,59 @@ export function Editor({ initial }: { initial: Doc }) {
               )
                 setLeftOpen(false);
             }}
-            className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 max-lg:w-[min(22rem,100vw)] max-lg:shadow-lg"
+            className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 max-lg:w-[min(22rem,100vw)] max-lg:shadow-lg max-sm:w-full"
           >
-            {doc.kind === "cv" ? (
-              <ContentDrawer
-                doc={doc}
-                profile={profile}
-                hasPhoto={Boolean(photoSha)}
-                lang={lang}
-                favourites={store.settings.accents}
-                updateCv={updateCv}
-                readOnly={readOnly || reviewing}
-                selected={selected}
-                setHighlight={setHighlight}
-                onAddContent={() => setAdding({ open: true, sectionId: null })}
-                onClose={() => setLeftOpen(false)}
-              />
-            ) : (
-              <LetterPanel
-                doc={doc}
-                favourites={store.settings.accents}
-                hasPhone={Boolean(profile.contact.phone)}
-                update={updateLetter}
-                readOnly={readOnly || reviewing}
-                application={application}
-                paragraphs={paragraphs}
-                selected={selected}
-                onClose={() => setLeftOpen(false)}
-              />
+            {application && !readOnly && (
+              <div className="shrink-0 border-b border-line px-3 py-2">
+                <Segmented
+                  size="sm"
+                  fullWidth
+                  label={t("editor.panelTabs")}
+                  value={activeLeftTab}
+                  onChange={setLeftTab}
+                  options={[
+                    { value: "content", label: t("editor.content") },
+                    { value: "offer", label: t("editor.offer") },
+                  ]}
+                />
+              </div>
             )}
+            <div className="flex min-h-0 flex-1 flex-col">
+              {activeLeftTab === "offer" && application ? (
+                <OfferPanel
+                  application={application}
+                  onClose={() => setLeftOpen(false)}
+                />
+              ) : doc.kind === "cv" ? (
+                <ContentDrawer
+                  doc={doc}
+                  profile={profile}
+                  hasPhoto={Boolean(photoSha)}
+                  lang={lang}
+                  favourites={store.settings.accents}
+                  updateCv={updateCv}
+                  readOnly={readOnly || reviewing}
+                  selected={selected}
+                  setHighlight={setHighlight}
+                  onAddContent={() =>
+                    setAdding({ open: true, sectionId: null })
+                  }
+                  onClose={() => setLeftOpen(false)}
+                />
+              ) : (
+                <LetterPanel
+                  doc={doc}
+                  favourites={store.settings.accents}
+                  hasPhone={Boolean(profile.contact.phone)}
+                  update={updateLetter}
+                  readOnly={readOnly || reviewing}
+                  application={application}
+                  paragraphs={paragraphs}
+                  selected={selected}
+                  onClose={() => setLeftOpen(false)}
+                />
+              )}
+            </div>
           </aside>
         )}
 
@@ -515,22 +628,18 @@ export function Editor({ initial }: { initial: Doc }) {
           afterSheet={afterSheet}
           overlay={
             <>
-              {focus &&
-                !readOnly &&
-                !reviewing &&
-                !phone &&
-                doc.kind === "cv" && (
-                  <TextToolbar
-                    focus={focus}
-                    container={container}
-                    view={view as CvView}
-                    doc={doc}
-                    profile={profile}
-                    lang={lang}
-                    updateCv={updateCv}
-                    onDone={() => setFocus(null)}
-                  />
-                )}
+              {focus && toolbarActive && (
+                <TextToolbar
+                  focus={focus}
+                  container={container}
+                  view={view as CvView}
+                  doc={doc}
+                  profile={profile}
+                  lang={lang}
+                  updateCv={updateCv}
+                  onDone={() => setFocus(null)}
+                />
+              )}
               {reviewing && (
                 <ProposalControls
                   proposals={proposals}
@@ -562,7 +671,7 @@ export function Editor({ initial }: { initial: Doc }) {
           )}
         </Canvas>
 
-        {assistantOpen && !readOnly && !phone && (
+        {assistantOpen && !readOnly && (
           <aside
             aria-label={t("nav.assistant")}
             onKeyDown={(e) => {
@@ -572,7 +681,7 @@ export function Editor({ initial }: { initial: Doc }) {
               )
                 setAssistantOpen(false);
             }}
-            className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-lg"
+            className="flex w-96 shrink-0 flex-col border-l border-line bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-[min(24rem,100vw)] max-lg:shadow-lg max-sm:w-full"
           >
             <Suspense
               fallback={

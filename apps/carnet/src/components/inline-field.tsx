@@ -23,6 +23,7 @@ const editingBox =
 export function InlineField({
   label,
   value,
+  fallback,
   onSave,
   placeholder = t("common.add"),
   multiline,
@@ -33,6 +34,8 @@ export function InlineField({
 }: {
   label: string;
   value: string;
+  /** Active default value shown when `value` is empty (styled as live fallback, not a blank prompt). */
+  fallback?: string;
   onSave: (value: string) => unknown;
   placeholder?: string;
   multiline?: boolean;
@@ -127,18 +130,18 @@ export function InlineField({
             multiline
               ? "min-h-8 py-1 break-words whitespace-pre-wrap"
               : "flex h-8 items-center",
-            !value && "text-ink-3",
+            !value && (fallback ? "text-ink-2 italic" : "text-ink-3"),
           )}
         >
           {multiline ? (
             value ? (
               (display ?? value)
             ) : (
-              placeholder
+              fallback || placeholder
             )
           ) : (
             <span className="min-w-0 flex-1 truncate">
-              {value ? (display ?? value) : placeholder}
+              {value ? (display ?? value) : fallback || placeholder}
             </span>
           )}
         </button>

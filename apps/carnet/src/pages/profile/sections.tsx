@@ -18,7 +18,7 @@ import {
   type SkillGroup,
   type SkillsSection,
 } from "@carnet/core/profile";
-import { tr } from "@carnet/core/text";
+import { type Lang, tr } from "@carnet/core/text";
 import { type ReactNode, useContext, useId, useState } from "react";
 import { Icon } from "~/components/icons";
 import {
@@ -95,11 +95,13 @@ const untranslatedIn = (
   targets: readonly string[],
 ) => texts.some((text) => missingLangs(text, targets).length > 0);
 
-/** Where texts still lack a language: what to open, and where to look. */
+/** Where texts still lack a language: what to open, which languages are missing, and where to look. */
 export interface Untranslated {
   /** Its place in the page, to go from one to the next. */
   order: number;
   selector: string;
+  /** Languages missing at this place, in profile language order. */
+  missingLangs: Lang[];
   /** The item to open. */
   open?: string;
   /** The section whose title to edit. */
@@ -107,21 +109,31 @@ export interface Untranslated {
 }
 
 /** The texts missing a translation across `targets` (the profile's active languages). */
-export function untranslated(profile: Profile, targets: readonly string[]) {
+export function untranslated(profile: Profile, targets: readonly Lang[]) {
   const places: Untranslated[] = [];
   let count = 0;
   let order = 0;
   const check = (
     texts: (ProfileText | undefined)[],
-    place: Omit<Untranslated, "order">,
+    place: Omit<Untranslated, "order" | "missingLangs">,
   ) => {
     order++;
-    const missing = texts.filter(
-      (text) => missingLangs(text, targets).length > 0,
-    ).length;
+    const langsSet = new Set<Lang>();
+    let missing = 0;
+    for (const text of texts) {
+      const m = missingLangs(text, targets);
+      if (m.length > 0) {
+        missing++;
+        for (const l of m) langsSet.add(l);
+      }
+    }
     if (!missing) return;
     count += missing;
-    places.push({ ...place, order });
+    places.push({
+      ...place,
+      order,
+      missingLangs: targets.filter((l) => langsSet.has(l)),
+    });
   };
   check([profile.headline, profile.summary], { selector: "#identity" });
   check([profile.contact.location?.city, profile.contact.location?.country], {
@@ -293,11 +305,12 @@ function Nothing({ children }: { children: ReactNode }) {
   );
 }
 
-/** What the sections share: where they are and what is open. */
+/** What the sections share: where they are and what is open (multi-open Set). */
 export interface SectionState {
   update: Update;
-  open: string | null;
-  setOpen: (key: string | null) => void;
+  open: ReadonlySet<string>;
+  toggleOpen: (key: string) => void;
+  openItem: (key: string) => void;
   /** The item just added, to focus. */
   fresh: string | null;
   setFresh: (key: string | null) => void;
@@ -418,7 +431,7 @@ function EntriesBody({
   const preset = presetOf(section);
   const sid = section.id;
   const entries = section.entries;
-  const { update, open, setOpen, fresh, setFresh } = state;
+  const { update, open, toggleOpen, fresh, setFresh } = state;
 
   const change = (id: string) => (recipe: (entry: Entry) => void) =>
     update((p) => {
@@ -465,12 +478,12 @@ function EntriesBody({
                 handle={handle}
                 untranslated={
                   writing.languages.length > 1 &&
-                  untranslatedIn(entryTexts(entry), writing.shown)
+                  untranslatedIn(entryTexts(entry), writing.languages)
                 }
-                open={open === key}
+                open={open.has(key)}
                 onToggle={() => {
                   setFresh(null);
-                  setOpen(open === key ? null : key);
+                  toggleOpen(key);
                 }}
               >
                 <EntryFields
@@ -514,7 +527,7 @@ function SkillsBody({
   };
   const sid = section.id;
   const groups = section.groups;
-  const { update, open, setOpen, fresh, setFresh } = state;
+  const { update, open, toggleOpen, fresh, setFresh } = state;
 
   const change = (id: string, recipe: (group: SkillGroup) => void) =>
     update((p) => {
@@ -559,12 +572,12 @@ function SkillsBody({
                 handle={handle}
                 untranslated={
                   writing.languages.length > 1 &&
-                  untranslatedIn(groupTexts(group), writing.shown)
+                  untranslatedIn(groupTexts(group), writing.languages)
                 }
-                open={open === key}
+                open={open.has(key)}
                 onToggle={() => {
                   setFresh(null);
-                  setOpen(open === key ? null : key);
+                  toggleOpen(key);
                 }}
               >
                 <TextField
@@ -605,6 +618,7 @@ export function SectionBlock({
   section,
   index,
   count,
+  handle,
   state,
   renaming,
   setRenaming,
@@ -612,6 +626,7 @@ export function SectionBlock({
   section: Section;
   index: number;
   count: number;
+  handle?: HandleProps;
   state: SectionState;
   renaming: boolean;
   setRenaming: (on: boolean) => void;
@@ -619,7 +634,7 @@ export function SectionBlock({
   const writing = useContext(WritingContext);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const shown = shownIn(writing);
-  const { update, setOpen, setFresh } = state;
+  const { update, openItem, setFresh } = state;
   const sid = section.id;
   const preset = presetOf(section);
   const title = shown(section.title);
@@ -662,7 +677,7 @@ export function SectionBlock({
       if (s?.kind === "skills") s.groups.push({ id, name: "", items: [] });
     });
     setFresh(`${sid}:${id}`);
-    setOpen(`${sid}:${id}`);
+    openItem(`${sid}:${id}`);
   };
   const full =
     section.kind === "entries"
@@ -677,17 +692,28 @@ export function SectionBlock({
       className="scroll-mt-24 outline-none"
     >
       <div className="mb-3 flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id={`h-${sid}`} className="truncate text-md font-semibold">
-            {title || t("profile.untitledSection")}
-          </h2>
-          <p className="text-sm text-ink-3">
-            {section.kind === "entries"
-              ? t("profile.aListOfDatedItems")
-              : section.kind === "skills"
-                ? t("profile.groupsOfItemsOneLine")
-                : t("profile.aParagraph")}
-          </p>
+        <div className="flex min-w-0 items-start gap-1.5">
+          {handle && count > 1 && (
+            <span
+              {...handle}
+              title={t("profile.dragToReorder")}
+              className="mt-0.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-50 transition-opacity hover:bg-hover hover:text-ink hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
+            >
+              <Icon name="grip" size="sm" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h2 id={`h-${sid}`} className="truncate text-md font-semibold">
+              {title || t("profile.untitledSection")}
+            </h2>
+            <p className="text-sm text-ink-3">
+              {section.kind === "entries"
+                ? t("profile.aListOfDatedItems")
+                : section.kind === "skills"
+                  ? t("profile.groupsOfItemsOneLine")
+                  : t("profile.aParagraph")}
+            </p>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {section.kind !== "text" && (

@@ -8,9 +8,16 @@
 import { cn } from "@carnet/core/cn";
 import { useRef, useState, useTransition } from "react";
 import { locale, t, tPlural } from "~/i18n";
-import { deleteFile, renameFile, restoreFile, uploadFile } from "~/lib/actions";
+import {
+  addToLibrary,
+  deleteFile,
+  renameFile,
+  restoreFile,
+  uploadFile,
+} from "~/lib/actions";
 import { downloadFile, openFile } from "~/lib/files";
-import { type FileRecord, fileDocumentId } from "~/lib/types";
+import { useStore } from "~/lib/store";
+import { type FileRecord, fileDocumentId, isLibraryFile } from "~/lib/types";
 import { Icon } from "./icons";
 import {
   attempt,
@@ -102,10 +109,16 @@ function RenameDialog({
 }
 
 function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
+  const store = useStore();
   const input = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const [renaming, setRenaming] = useState(false);
   const toAdd = !file.sha;
+  const canSaveToLibrary =
+    !toAdd &&
+    !isLibraryFile(file) &&
+    !fileDocumentId(file) &&
+    !store.files.some((f) => isLibraryFile(f) && f.sha === file.sha);
 
   return (
     <li className="group flex items-center gap-3 py-2">
@@ -187,6 +200,23 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
                 }}
               >
                 {t("fileList.download")}
+              </MenuItem>
+            )}
+            {canSaveToLibrary && (
+              <MenuItem
+                icon="folder"
+                onSelect={() => {
+                  close();
+                  attempt(() => {
+                    const added = addToLibrary(file.id);
+                    if (added)
+                      undoToast(t("fileList.addedToReusableAttachments"), () =>
+                        deleteFile(added.id),
+                      );
+                  });
+                }}
+              >
+                {t("fileList.keepForFutureSends")}
               </MenuItem>
             )}
             {!fileDocumentId(file) && (

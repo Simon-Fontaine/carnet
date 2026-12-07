@@ -29,8 +29,8 @@ function AccentCard() {
         onPick={(hex, final) => {
           if (!final) return;
           attempt(() => {
-            if (accents.includes(hex)) updateSettings({ defaultAccent: hex });
-            else addAccent(hex);
+            if (!accents.includes(hex)) addAccent(hex);
+            updateSettings({ defaultAccent: hex });
           });
         }}
         onRemove={removeAccent}

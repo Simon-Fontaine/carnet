@@ -182,12 +182,20 @@ test("colours: favourites, a default, each document its own", async ({
     await expect
       .poll(async () => (await settings()).accents)
       .toContain("#225577");
+    await expect
+      .poll(async () => (await settings()).defaultAccent)
+      .toBe("#225577");
     await group.getByRole("radio", { name: "#225577" }).hover();
     await card
       .getByRole("button", { name: "Retirer #225577 des favoris" })
       .click();
     await expect.poll(async () => (await settings()).accents).toHaveLength(6);
     expect((await settings()).accents).not.toContain("#225577");
+
+    await group.getByRole("radio", { name: "Bordeaux" }).click();
+    await expect
+      .poll(async () => (await settings()).defaultAccent)
+      .toBe("#8c2f39");
 
     await group.getByLabel("Autre couleur").fill("#f5e050");
     await expect(

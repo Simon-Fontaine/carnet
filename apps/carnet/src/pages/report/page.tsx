@@ -2,6 +2,8 @@
  * "Relevé de recherche d'emploi": applications and other activities over a
  * period, ready for any employment service or adviser.
  */
+import { profileLanguages } from "@carnet/core/profile";
+import { tr } from "@carnet/core/text";
 import {
   useEffect,
   useLayoutEffect,
@@ -15,7 +17,7 @@ import { toastError } from "~/components/overlays";
 import { ReportDocument } from "~/components/report";
 import { Page } from "~/components/shell";
 import { Button, ButtonLink, PageHeader } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, uiLang } from "~/i18n";
 import { updateReportSettings } from "~/lib/actions";
 import { short } from "~/lib/dates";
 import { downloadBlob } from "~/lib/files";
@@ -225,12 +227,18 @@ export default function ReportPage() {
               <InlineField
                 label={t("report.name")}
                 value={settings.name}
-                placeholder={store.profile.name || t("report.firstLast")}
+                fallback={store.profile.name}
+                placeholder={t("report.firstLast")}
                 onSave={save("name")}
               />
               <InlineField
                 label={t("report.lineUnderTheName")}
                 value={settings.subtitle}
+                fallback={tr(
+                  store.profile.headline,
+                  uiLang(),
+                  profileLanguages(store.profile),
+                )}
                 placeholder={t("report.degreeJobSought")}
                 onSave={save("subtitle")}
               />

@@ -163,6 +163,7 @@ const eventSpec: Record<
     tone: "violet",
     placeholder: "vocab.event.invitation.placeholder",
     status: "in_process",
+    scheduled: true,
   },
   interview: {
     label: "vocab.event.interview.label",

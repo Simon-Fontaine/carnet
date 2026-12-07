@@ -28,7 +28,7 @@ import { Icon } from "~/components/icons";
 import { undoToast } from "~/components/overlays";
 import { SortableList } from "~/components/sortable";
 import { Button, Checkbox, IconButton, OptionalMark } from "~/components/ui";
-import { type Lang, t, tPlural, uiLang } from "~/i18n";
+import { type Lang, t, uiLang } from "~/i18n";
 
 /** The language(s) actively maintained in the profile, and the 1–2 currently shown. */
 export interface Writing {
@@ -530,16 +530,9 @@ export function TagsField({
   );
 }
 
-const lines = (text: string) =>
-  text
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
 /**
- * A skill group's items, one per line. Side by side, line 3 in the first
- * language pairs with line 3 in the second language, preserving every other
- * language in the profile.
+ * A skill group's items, edited row by row so every item keeps all its
+ * languages cleanly paired and drag-reorderable without line mismatches.
  */
 export function ItemsField({
   label,
@@ -550,120 +543,126 @@ export function ItemsField({
   value: ProfileText[];
   onChange: (value: ProfileText[]) => void;
 }) {
-  const writing = useContext(WritingContext);
-  const id = useId();
-  const groupRef = useRef<HTMLDivElement>(null);
-  const langs = writing.shown;
-  const multi = writing.languages.length > 1;
-  const side = langs.length > 1;
-  const buildMap = () => {
-    const out: Record<string, string> = {};
-    for (const l of langs)
-      out[l] = value.map((item) => tr(item, l, writing.languages)).join("\n");
-    return out;
-  };
-  const [texts, setTexts] = useState<Record<string, string>>(buildMap);
-  const [error, setError] = useState("");
-  const shownKey = langs.join(",");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: sync when items or visible languages change
-  useEffect(() => {
-    setTexts(buildMap());
-    setError("");
-  }, [value, shownKey]);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const counterRef = useRef(0);
+  const [keys, setKeys] = useState<string[]>(() =>
+    value.map(() => `i-${++counterRef.current}`),
+  );
+  const [focusKey, setFocusKey] = useState<string | null>(null);
 
-  const commit = () => {
-    let next: ProfileText[];
-    if (langs.length === 2) {
-      const [firstLang, secondLang] = langs;
-      const a = lines(texts[firstLang] ?? "");
-      const b = lines(texts[secondLang] ?? "");
-      if (a.length !== b.length) {
-        const ui = uiLang();
-        const aName = langName(firstLang, ui);
-        const bName = langName(secondLang, ui);
-        return setError(
-          tPlural("profile.linesMismatch", a.length, {
-            aName,
-            bCount: b.length,
-            bName,
-          }),
-        );
+  // Keep stable React row keys aligned if value changes externally (undo, AI, import).
+  useEffect(() => {
+    setKeys((prev) => {
+      if (prev.length === value.length) return prev;
+      if (prev.length < value.length) {
+        return [
+          ...prev,
+          ...Array.from(
+            { length: value.length - prev.length },
+            () => `i-${++counterRef.current}`,
+          ),
+        ];
       }
-      const sameLength = a.length === value.length;
-      next = a.map((itemA, i) => {
-        const itemB = b[i];
-        const base = sameLength ? value[i] : undefined;
-        let updated = writeText(base, firstLang, itemA, writing.languages);
-        updated = writeText(updated, secondLang, itemB, writing.languages);
-        return updated ?? itemA;
-      });
-    } else {
-      const active = langs[0];
-      // Preserve multilingual entries by matching existing text first, then index only when count matches.
-      const pool = new Map<string, ProfileText[]>();
-      for (const old of value) {
-        const key = tr(old, active, writing.languages);
-        pool.set(key, [...(pool.get(key) ?? []), old]);
-      }
-      const nextLines = lines(texts[active] ?? "");
-      const sameLength = nextLines.length === value.length;
-      next = nextLines.map((item, i) => {
-        const matched = pool.get(item)?.shift();
-        if (matched !== undefined) return matched;
-        const old = sameLength ? value[i] : undefined;
-        if (old === undefined) return item;
-        return writeText(old, active, item, writing.languages) ?? item;
-      });
-    }
-    if (next.length > 60) return setError(t("profile.n60AtMost"));
-    setError("");
-    if (JSON.stringify(next) !== JSON.stringify(value)) onChange(next);
+      return prev.slice(0, value.length);
+    });
+  }, [value.length]);
+
+  const rows = value.map((text, index) => ({
+    key: keys[index] ?? `i-fallback-${index}`,
+    index,
+    text,
+  }));
+
+  const add = () => {
+    if (value.length >= 60) return;
+    const key = `i-${++counterRef.current}`;
+    setKeys((prev) => [...prev, key]);
+    setFocusKey(key);
+    onChange([...value, ""]);
   };
 
   return (
-    <div ref={groupRef}>
-      <FieldLabel htmlFor={`${id}-${langs[0]}`} hint={t("profile.onePerLine")}>
-        {label}
-      </FieldLabel>
-      <div className={cn("grid gap-2", side && "sm:grid-cols-2")}>
-        {langs.map((lang) => {
-          const missing =
-            multi &&
-            value.some((item) => isMissingLang(item, lang, writing.languages));
-          return (
-            <div key={lang} className="relative">
-              <textarea
-                id={`${id}-${lang}`}
-                lang={lang}
-                spellCheck
-                value={texts[lang] ?? ""}
-                aria-label={multi ? sideLabel(label, lang, missing) : undefined}
-                data-missing={missing || undefined}
-                aria-invalid={Boolean(error) || undefined}
-                onChange={(e) => {
-                  setTexts({ ...texts, [lang]: e.target.value });
-                  if (error) setError("");
+    <div>
+      <FieldLabel>{label}</FieldLabel>
+      <div className="flex flex-col gap-1.5">
+        <SortableList
+          items={rows}
+          getId={(row) => row.key}
+          onMove={(from, to) => {
+            setKeys((prev) => move(prev, from, to));
+            onChange(move(value, from, to));
+          }}
+        >
+          {(row, handle) => (
+            <div className="group/row flex items-start gap-1.5 pb-1.5">
+              <span
+                {...handle}
+                title={t("profile.dragToReorder")}
+                className="mt-1 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-50 group-hover/row:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 active:cursor-grabbing"
+              >
+                <Icon name="grip" size="sm" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <TextField
+                  label={`${label} ${row.index + 1}`}
+                  hideLabel
+                  maxLength={200}
+                  autoFocus={focusKey === row.key}
+                  value={row.text}
+                  onChange={(nextText) =>
+                    onChange(
+                      value.map((x, i) =>
+                        i === row.index ? (nextText ?? "") : x,
+                      ),
+                    )
+                  }
+                />
+              </div>
+              <IconButton
+                icon="trash"
+                label={t("profile.deleteThisItem")}
+                size="sm"
+                className="mt-0.5 pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100"
+                onClick={() => {
+                  const removed = row.text;
+                  const removedAt = row.index;
+                  const removedKey = row.key;
+                  setKeys((prev) => prev.filter((_, i) => i !== removedAt));
+                  onChange(value.filter((_, i) => i !== removedAt));
+                  undoToast(t("profile.itemDeletedFromTheProfile"), () => {
+                    const current = valueRef.current;
+                    if (current.length >= 60) return;
+                    const next = [...current];
+                    const pos = Math.min(removedAt, next.length);
+                    next.splice(pos, 0, removed);
+                    setKeys((prev) => {
+                      const nextKeys = [...prev];
+                      nextKeys.splice(
+                        Math.min(removedAt, nextKeys.length),
+                        0,
+                        removedKey,
+                      );
+                      return nextKeys;
+                    });
+                    onChange(next);
+                  });
                 }}
-                onBlur={(e) => {
-                  if (
-                    !groupRef.current?.contains(e.relatedTarget as Node | null)
-                  )
-                    commit();
-                }}
-                className={cn(
-                  areaBox,
-                  "min-h-20",
-                  multi && "pr-8",
-                  missing && missingBox,
-                  error && "border-red",
-                )}
               />
-              {multi && <LangTag lang={lang} missing={missing} multiline />}
             </div>
-          );
-        })}
+          )}
+        </SortableList>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon="plus"
+          disabled={value.length >= 60}
+          className="self-start"
+          onClick={add}
+        >
+          {t("common.add")}
+        </Button>
       </div>
-      {error && <p className="mt-1 text-sm text-red">{error}</p>}
     </div>
   );
 }

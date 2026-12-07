@@ -349,6 +349,12 @@ function ActivityRow({
   );
 }
 
+const fold = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
 type ActivityFilter = "all" | "upcoming" | "outcome" | ActivityKind;
 
 export function ActivitiesView({
@@ -364,12 +370,14 @@ export function ActivitiesView({
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [query, setQuery] = useState("");
   const hash = useHash();
 
   // /activities#id opens that activity (links from Aujourd'hui).
   useEffect(() => {
     if (hash) {
       setFilter("all");
+      setQuery("");
       setOpen(hash);
     }
   }, [hash]);
@@ -388,14 +396,23 @@ export function ActivitiesView({
     [activities],
   );
 
+  const q = fold(query.trim());
   const visible = useMemo(() => {
-    if (filter === "all") return activities;
-    if (filter === "upcoming")
-      return activities.filter((a) => startOf(a.date) >= now);
-    if (filter === "outcome")
-      return activities.filter((a) => needsOutcome(a, now));
-    return activities.filter((a) => a.kind === filter);
-  }, [activities, filter, now]);
+    const byTab =
+      filter === "all"
+        ? activities
+        : filter === "upcoming"
+          ? activities.filter((a) => startOf(a.date) >= now)
+          : filter === "outcome"
+            ? activities.filter((a) => needsOutcome(a, now))
+            : activities.filter((a) => a.kind === filter);
+    if (!q) return byTab;
+    return byTab.filter((a) =>
+      fold(
+        `${a.title} ${a.organisation} ${a.place} ${a.detail} ${a.outcome} ${activityInfo[a.kind].label}`,
+      ).includes(q),
+    );
+  }, [activities, filter, now, q]);
 
   const months = new Map<string, Activity[]>();
   for (const activity of visible) {
@@ -422,50 +439,67 @@ export function ActivitiesView({
         }}
       />
       {activities.length > 0 && (
-        <div className="mb-5 flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-          <FilterChip
-            pressed={filter === "all"}
-            onClick={() => setFilter("all")}
-            count={activities.length}
-          >
-            {t("activities.all")}
-          </FilterChip>
-          {upcomingCount > 0 && (
+        <div className="mb-5 flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             <FilterChip
-              pressed={filter === "upcoming"}
-              onClick={() =>
-                setFilter(filter === "upcoming" ? "all" : "upcoming")
-              }
-              tone="blue"
-              count={upcomingCount}
+              pressed={filter === "all"}
+              onClick={() => setFilter("all")}
+              count={activities.length}
             >
-              {t("activities.upcoming")}
+              {t("activities.all")}
             </FilterChip>
-          )}
-          {outcomeCount > 0 && (
-            <FilterChip
-              pressed={filter === "outcome"}
-              onClick={() =>
-                setFilter(filter === "outcome" ? "all" : "outcome")
-              }
-              tone="amber"
-              count={outcomeCount}
-            >
-              {t("common.outcomeToNote")}
-            </FilterChip>
-          )}
-          {usedKinds.length > 1 &&
-            usedKinds.map((kind) => (
+            {upcomingCount > 0 && (
               <FilterChip
-                key={kind}
-                pressed={filter === kind}
-                onClick={() => setFilter(filter === kind ? "all" : kind)}
-                tone={activityInfo[kind].tone}
-                count={activities.filter((a) => a.kind === kind).length}
+                pressed={filter === "upcoming"}
+                onClick={() =>
+                  setFilter(filter === "upcoming" ? "all" : "upcoming")
+                }
+                tone="blue"
+                count={upcomingCount}
               >
-                {activityInfo[kind].label}
+                {t("activities.upcoming")}
               </FilterChip>
-            ))}
+            )}
+            {outcomeCount > 0 && (
+              <FilterChip
+                pressed={filter === "outcome"}
+                onClick={() =>
+                  setFilter(filter === "outcome" ? "all" : "outcome")
+                }
+                tone="amber"
+                count={outcomeCount}
+              >
+                {t("common.outcomeToNote")}
+              </FilterChip>
+            )}
+            {usedKinds.length > 1 &&
+              usedKinds.map((kind) => (
+                <FilterChip
+                  key={kind}
+                  pressed={filter === kind}
+                  onClick={() => setFilter(filter === kind ? "all" : kind)}
+                  tone={activityInfo[kind].tone}
+                  count={activities.filter((a) => a.kind === kind).length}
+                >
+                  {activityInfo[kind].label}
+                </FilterChip>
+              ))}
+          </div>
+          <label className="relative w-full shrink-0 sm:w-56">
+            <span className="sr-only">{t("activities.search")}</span>
+            <Icon
+              name="search"
+              size="sm"
+              className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("activities.search")}
+              className="h-8 w-full rounded-md border border-line bg-surface pr-2.5 pl-8 text-base shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
+            />
+          </label>
         </div>
       )}
       {activities.length === 0 ? (
@@ -475,9 +509,19 @@ export function ActivitiesView({
       ) : visible.length === 0 ? (
         <Empty
           icon="search"
-          title={t("activities.noActivitiesInThisFilter")}
+          title={
+            q
+              ? t("activities.nothingFor", { query: query.trim() })
+              : t("activities.noActivitiesInThisFilter")
+          }
           action={
-            <Button size="sm" onClick={() => setFilter("all")}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setFilter("all");
+                setQuery("");
+              }}
+            >
               {t("activities.showAll")}
             </Button>
           }

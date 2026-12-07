@@ -4,6 +4,7 @@
  * make the profile invalid is refused (the fields check what is typed, so
  * this hardly happens).
  */
+import { move } from "@carnet/core/cv";
 import { ascii } from "@carnet/core/names";
 import {
   type Link,
@@ -26,6 +27,7 @@ import {
 } from "~/components/overlays";
 import { RestoreButton } from "~/components/restore";
 import { Page } from "~/components/shell";
+import { SortableList } from "~/components/sortable";
 import {
   Button,
   Card,
@@ -454,9 +456,25 @@ export default function ProfilePage() {
   const store = useStore();
   const profile = store.profile;
   const { writing, choose: setShown } = useWriting(profile);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [fresh, setFresh] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+
+  const toggleOpen = (key: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const openItem = (key: string) =>
+    setOpen((prev) => {
+      if (prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
 
   const addLanguage = (code: Lang) => {
     const next = [...new Set([...writing.languages, code])];
@@ -497,7 +515,14 @@ export default function ProfilePage() {
         : tr(s.text, writing.shown[0], writing.languages).trim() !== "",
   );
   const shown = shownIn(writing);
-  const state: SectionState = { update, open, setOpen, fresh, setFresh };
+  const state: SectionState = {
+    update,
+    open,
+    toggleOpen,
+    openItem,
+    fresh,
+    setFresh,
+  };
   const contact = profile.contact;
   // ?import=1: back from OpenRouter's sign-in during an import.
   const [importing, setImporting] = useState(
@@ -511,29 +536,46 @@ export default function ProfilePage() {
     undoToast(t("profile.profileReplacedByYourCvs"), () => saveProfile(before));
   };
 
-  // Multi-language: what is left to translate across the shown languages.
+  // Multi-language: what is left to translate across ALL profile languages.
   const missing =
-    writing.languages.length > 1 ? untranslated(profile, writing.shown) : null;
+    writing.languages.length > 1
+      ? untranslated(profile, writing.languages)
+      : null;
   const [visited, setVisited] = useState(0);
   const nextMissing = () => {
     const places = missing?.places ?? [];
     const place = places.find((p) => p.order > visited) ?? places[0];
     if (!place) return;
     setVisited(place.order);
+    // Ensure a language that needs translation at this spot is visible on screen.
+    const visibleMissing = place.missingLangs.some((l) =>
+      writing.shown.includes(l),
+    );
+    if (!visibleMissing && place.missingLangs[0]) {
+      const targetLang = place.missingLangs[0];
+      const baseLang = writing.shown[0];
+      setShown(
+        baseLang && baseLang !== targetLang
+          ? [baseLang, targetLang]
+          : [targetLang],
+      );
+    }
     if (place.rename) setRenaming(place.rename);
     if (place.open) {
       setFresh(null);
-      setOpen(place.open);
+      openItem(place.open);
     }
-    requestAnimationFrame(() => {
-      const root = document.querySelector<HTMLElement>(place.selector);
-      const field = root?.querySelector<HTMLElement>("[data-missing]");
-      (field ?? root)?.scrollIntoView({
-        behavior: scrollBehavior(),
-        block: "center",
-      });
-      field?.focus({ preventScroll: true });
-    });
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const root = document.querySelector<HTMLElement>(place.selector);
+        const field = root?.querySelector<HTMLElement>("[data-missing]");
+        (field ?? root)?.scrollIntoView({
+          behavior: scrollBehavior(),
+          block: "center",
+        });
+        field?.focus({ preventScroll: true });
+      }),
+    );
   };
 
   const parts: [string, string][] = [
@@ -906,17 +948,27 @@ export default function ProfilePage() {
               </div>
             </Card>
 
-            {profile.sections.map((section, index) => (
-              <SectionBlock
-                key={section.id}
-                section={section}
-                index={index}
-                count={profile.sections.length}
-                state={state}
-                renaming={renaming === section.id}
-                setRenaming={(on) => setRenaming(on ? section.id : null)}
-              />
-            ))}
+            <SortableList
+              items={profile.sections}
+              getId={(s) => s.id}
+              onMove={(from, to) =>
+                update((p) => {
+                  p.sections = move(p.sections, from, to);
+                })
+              }
+            >
+              {(section, handle) => (
+                <SectionBlock
+                  section={section}
+                  index={profile.sections.indexOf(section)}
+                  count={profile.sections.length}
+                  handle={handle}
+                  state={state}
+                  renaming={renaming === section.id}
+                  setRenaming={(on) => setRenaming(on ? section.id : null)}
+                />
+              )}
+            </SortableList>
 
             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
               <AddSection

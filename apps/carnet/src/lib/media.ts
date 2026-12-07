@@ -13,9 +13,6 @@ export function useMedia(query: string): boolean {
   return useSyncExternalStore(subscribe, () => matchMedia(query).matches);
 }
 
-/** A phone held upright: narrower than Tailwind's `sm` (40rem). */
-export const usePhone = () => useMedia("(width < 40rem)");
-
 /** Respect `prefers-reduced-motion` on imperative JS scrolling. */
 export const prefersReducedMotion = () =>
   typeof matchMedia === "function" &&

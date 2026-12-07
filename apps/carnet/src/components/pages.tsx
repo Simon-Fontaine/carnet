@@ -41,10 +41,13 @@ export function Pages({
       <div
         ref={flow}
         className="absolute top-0 left-0 origin-top-left print:static print:transform-none"
-        style={{
-          width: A4_W,
-          transform: scale === 1 ? undefined : `scale(${scale})`,
-        }}
+        style={
+          {
+            width: A4_W,
+            transform: scale === 1 ? undefined : `scale(${scale})`,
+            "--paper-scale": scale,
+          } as CSSProperties
+        }
       >
         {Array.from({ length: pages }, (_, page) => (
           <div

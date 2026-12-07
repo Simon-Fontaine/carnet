@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Icon } from "~/components/icons";
 import {
   attempt,
@@ -201,9 +201,21 @@ function TemplateCard({
   );
 }
 
+const fold = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+const kindName = (kind: "cv" | "letter") =>
+  kind === "cv" ? "CV" : t("documents.letter");
+
 export default function DocumentsPage() {
   const store = useStore();
-  const templates = store.documents
+  const [query, setQuery] = useState("");
+  const q = fold(query.trim());
+
+  const allTemplates = store.documents
     .filter((d) => !d.applicationId)
     .sort((a, b) =>
       a.kind !== b.kind
@@ -212,7 +224,7 @@ export default function DocumentsPage() {
           : 1
         : b.updatedAt.localeCompare(a.updatedAt),
     );
-  const byApplication = store.applications
+  const allByApplication = store.applications
     .map((application) => ({
       application,
       docs: store.documents
@@ -228,9 +240,44 @@ export default function DocumentsPage() {
         sortKey(a.application.appliedOn),
       );
     });
-  const library = store.files.filter(isLibraryFile);
-  const kindName = (kind: "cv" | "letter") =>
-    kind === "cv" ? "CV" : t("documents.letter");
+  const allLibrary = store.files.filter(isLibraryFile);
+
+  const templates = useMemo(
+    () =>
+      !q
+        ? allTemplates
+        : allTemplates.filter((d) =>
+            fold(`${d.title} ${kindName(d.kind)} ${d.lang}`).includes(q),
+          ),
+    [allTemplates, q],
+  );
+  const byApplication = useMemo(
+    () =>
+      !q
+        ? allByApplication
+        : allByApplication.filter(({ application, docs }) =>
+            fold(
+              `${application.company} ${application.position} ${docs.map((d) => `${d.title} ${kindName(d.kind)} ${d.lang}`).join(" ")}`,
+            ).includes(q),
+          ),
+    [allByApplication, q],
+  );
+  const library = useMemo(
+    () =>
+      !q
+        ? allLibrary
+        : allLibrary.filter((f) => fold(`${f.label} ${f.name}`).includes(q)),
+    [allLibrary, q],
+  );
+  const hasAny =
+    allTemplates.length > 0 ||
+    allByApplication.length > 0 ||
+    allLibrary.length > 0;
+  const noMatches =
+    Boolean(q) &&
+    templates.length === 0 &&
+    byApplication.length === 0 &&
+    library.length === 0;
 
   return (
     <Page>
@@ -258,115 +305,153 @@ export default function DocumentsPage() {
         }
       />
 
-      <section className="mb-12">
-        <h2 className="mb-3 text-md font-semibold">
-          {t("documents.templates")}
-        </h2>
-        {templates.length === 0 ? (
-          <Empty
-            icon="documents"
-            title={t("documents.noTemplateYet")}
-            action={
-              <Button
-                variant="primary"
-                icon="plus"
-                onClick={() =>
-                  attempt(() =>
-                    navigate(
-                      `/editor/${createCv({
-                        lang: uiLang(),
-                        title: t("documents.mainCv"),
-                      })}`,
-                    ),
-                  )
-                }
-              >
-                {t("documents.createMyFirstCv")}
-              </Button>
-            }
-          >
-            {t("documents.createAFirstCvFrom")}
-          </Empty>
-        ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-5 sm:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]">
-            {templates.map((doc) => (
-              <TemplateCard
-                key={doc.id}
-                doc={doc}
-                store={store}
-                kindLabel={kindName(doc.kind)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+      {hasAny && (
+        <div className="mb-6 flex justify-end">
+          <label className="relative w-full sm:w-64">
+            <span className="sr-only">{t("documents.search")}</span>
+            <Icon
+              name="search"
+              size="sm"
+              className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("documents.search")}
+              className="h-8 w-full rounded-md border border-line bg-surface pr-2.5 pl-8 text-base shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
+            />
+          </label>
+        </div>
+      )}
 
-      <section className="mb-12">
-        <h2 className="mb-3 text-md font-semibold">
-          {t("documents.byApplication")}
-        </h2>
-        {byApplication.length === 0 ? (
-          <Empty compact title={t("documents.cvsAndLettersMadeFrom")} />
-        ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
-            {byApplication.map(({ application, docs }) => (
-              <li
-                key={application.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
-              >
-                <Link
-                  href={`/applications/${application.id}`}
-                  className="min-w-0 flex-1 basis-48"
-                >
-                  <div className="truncate font-medium hover:text-accent">
-                    {application.company}
-                  </div>
-                  <div className="truncate text-sm text-ink-2">
-                    {application.position}
-                  </div>
-                </Link>
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  {docs.map((doc) => (
-                    <Link
-                      key={doc.id}
-                      href={`/editor/${doc.id}?from=documents`}
-                      className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm transition-colors hover:border-line-strong hover:bg-bg"
+      {noMatches ? (
+        <Empty
+          icon="search"
+          title={t("documents.nothingFor", { query: query.trim() })}
+          action={
+            <Button size="sm" onClick={() => setQuery("")}>
+              {t("common.clear")}
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          {(!q || templates.length > 0) && (
+            <section className="mb-12">
+              <h2 className="mb-3 text-md font-semibold">
+                {t("documents.templates")}
+              </h2>
+              {templates.length === 0 ? (
+                <Empty
+                  icon="documents"
+                  title={t("documents.noTemplateYet")}
+                  action={
+                    <Button
+                      variant="primary"
+                      icon="plus"
+                      onClick={() =>
+                        attempt(() =>
+                          navigate(
+                            `/editor/${createCv({
+                              lang: uiLang(),
+                              title: t("documents.mainCv"),
+                            })}`,
+                          ),
+                        )
+                      }
                     >
-                      <Icon
-                        name={doc.sentAt ? "lock" : "pen"}
-                        size="sm"
-                        className="text-ink-3"
-                      />
-                      {kindName(doc.kind)}
-                      <span className="text-ink-3">
-                        {doc.lang.toUpperCase()}
-                      </span>
-                    </Link>
+                      {t("documents.createMyFirstCv")}
+                    </Button>
+                  }
+                >
+                  {t("documents.createAFirstCvFrom")}
+                </Empty>
+              ) : (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-5 sm:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]">
+                  {templates.map((doc) => (
+                    <TemplateCard
+                      key={doc.id}
+                      doc={doc}
+                      store={store}
+                      kindLabel={kindName(doc.kind)}
+                    />
                   ))}
                 </div>
-                <div className="shrink-0 text-sm text-ink-3 tabular-nums sm:w-32 sm:text-right">
-                  {application.appliedOn
-                    ? t("documents.sentOn", {
-                        appliedOn: compact(application.appliedOn),
-                      })
-                    : t("documents.edited", {
-                        d: relative(
-                          (
-                            docs
-                              .map((d) => d.updatedAt)
-                              .sort()
-                              .at(-1) ?? application.updatedAt
-                          ).slice(0, 10),
-                        ),
-                      })}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+              )}
+            </section>
+          )}
 
-      <LibrarySection files={library} />
+          {(!q || byApplication.length > 0) && (
+            <section className="mb-12">
+              <h2 className="mb-3 text-md font-semibold">
+                {t("documents.byApplication")}
+              </h2>
+              {byApplication.length === 0 ? (
+                <Empty compact title={t("documents.cvsAndLettersMadeFrom")} />
+              ) : (
+                <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+                  {byApplication.map(({ application, docs }) => (
+                    <li
+                      key={application.id}
+                      className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
+                    >
+                      <Link
+                        href={`/applications/${application.id}`}
+                        className="min-w-0 flex-1 basis-48"
+                      >
+                        <div className="truncate font-medium hover:text-accent">
+                          {application.company}
+                        </div>
+                        <div className="truncate text-sm text-ink-2">
+                          {application.position}
+                        </div>
+                      </Link>
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        {docs.map((doc) => (
+                          <Link
+                            key={doc.id}
+                            href={`/editor/${doc.id}?from=documents`}
+                            className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm transition-colors hover:border-line-strong hover:bg-bg"
+                          >
+                            <Icon
+                              name={doc.sentAt ? "lock" : "pen"}
+                              size="sm"
+                              className="text-ink-3"
+                            />
+                            {kindName(doc.kind)}
+                            <span className="text-ink-3">
+                              {doc.lang.toUpperCase()}
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                      <div className="shrink-0 text-sm text-ink-3 tabular-nums sm:w-32 sm:text-right">
+                        {application.appliedOn
+                          ? t("documents.sentOn", {
+                              appliedOn: compact(application.appliedOn),
+                            })
+                          : t("documents.edited", {
+                              d: relative(
+                                (
+                                  docs
+                                    .map((d) => d.updatedAt)
+                                    .sort()
+                                    .at(-1) ?? application.updatedAt
+                                ).slice(0, 10),
+                              ),
+                            })}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {(!q || library.length > 0) && <LibrarySection files={library} />}
+        </>
+      )}
     </Page>
   );
 }

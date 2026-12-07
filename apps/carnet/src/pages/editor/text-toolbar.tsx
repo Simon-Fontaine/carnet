@@ -17,13 +17,29 @@ import { toastError, undoToast } from "~/components/overlays";
 import { t } from "~/i18n";
 import { adoptBullet, adoptWordings, saveProfile } from "~/lib/actions";
 import { getStore } from "~/lib/store";
-import type { CvDoc, Lang, Profile } from "~/lib/types";
+import type { CvDoc, Doc, Lang, Profile } from "~/lib/types";
 
 /** The text being edited on the page, and its block. */
 export interface Focus {
   field: Field;
   block: string;
   el: HTMLElement;
+}
+
+/** Whether TextToolbar has actions to display for the currently focused CV field. */
+export function hasTextToolbar(
+  focus: Focus | null,
+  view: CvView | null,
+  doc: Doc,
+): boolean {
+  if (!focus || !view || doc.kind !== "cv") return false;
+  const field = fieldByKey(view, focus.field.key) ?? focus.field;
+  const bullet = /:b:(.+)$/.exec(field.key)?.[1];
+  const local = Boolean(bullet && isLocal(bullet));
+  const showReset = field.adapted && !local;
+  const canAdopt =
+    !doc.frozen && (field.adapted || (local && field.value.trim() !== ""));
+  return Boolean(showReset || bullet || canAdopt);
 }
 
 const btn =

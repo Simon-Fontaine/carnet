@@ -16,9 +16,11 @@ import {
 } from "~/lib/dates";
 import { attention, isOpen, shownStatus, thisMonth } from "~/lib/insights";
 import { readData } from "~/lib/read-data";
+import { buildReport } from "~/lib/report";
 import { match } from "~/lib/route-match";
 import { emptyStore } from "~/lib/store";
 import { DATA_FORMAT, DATA_VERSION, defaultSettings } from "~/lib/types";
+import { eventInfo } from "~/lib/vocab";
 
 describe("router.match", () => {
   it("extracts decoded route parameters and survives malformed percent-encoding", () => {
@@ -130,6 +132,55 @@ describe("dates & insights", () => {
     const month = thisMonth(store, "2026-10-21");
     assert.equal(month.sent, 1);
     assert.equal(month.activities, 0);
+  });
+
+  it("treats invitations as scheduled upcoming events and falls back report subtitle to profile headline", () => {
+    assert.equal(eventInfo.invitation.scheduled, true);
+    const store = emptyStore("en");
+    store.profile.name = "Alex Example";
+    store.profile.headline = { en: "Product Designer", fr: "Designer produit" };
+    store.applications.push({
+      id: "a2",
+      company: "Studio Example",
+      position: "Designer",
+      location: "Brussels",
+      contact: "",
+      kind: "offer",
+      channel: "linkedin",
+      lang: "en",
+      offerUrl: "",
+      reference: "",
+      description: "",
+      offer: null,
+      status: "in_process",
+      appliedOn: "2026-12-01",
+      next: null,
+      notes: "",
+      events: [
+        {
+          id: "e1",
+          date: "2026-12-10",
+          time: "14:00",
+          place: "Video",
+          kind: "invitation",
+          note: "Design review",
+        },
+      ],
+      createdAt: "2026-12-01T10:00:00.000Z",
+      updatedAt: "2026-12-01T10:00:00.000Z",
+    });
+
+    const att = attention(store, "2026-12-07");
+    assert.equal(att.upcoming.length, 1);
+    assert.equal(att.upcoming[0].date, "2026-12-10");
+
+    const report = buildReport(store, "2026-11-01", "2026-12-31");
+    assert.equal(report.name, "Alex Example");
+    assert.ok(
+      report.lines.includes(
+        report.lang === "fr" ? "Designer produit" : "Product Designer",
+      ),
+    );
   });
 });
 

@@ -3,7 +3,7 @@
  * first time (and on demand), a word about browsers that print differently,
  * and the document itself, alone on a desk. Only the document is printed.
  */
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { t } from "~/i18n";
 import { setMeta, useMeta } from "~/lib/meta";
 import { browserName, printsLikeChrome, printWhenReady } from "~/lib/print";
@@ -78,6 +78,7 @@ export function PrintFrame({
   back,
   backLabel,
   report = false,
+  autoPrint = false,
   children,
 }: {
   /** What is printed, for the bar ("CV – Agence Néolis"). */
@@ -87,14 +88,24 @@ export function PrintFrame({
   back: string;
   backLabel: string;
   report?: boolean;
+  /** Trigger the browser's print dialog once the page is laid out (`?auto=1`). */
+  autoPrint?: boolean;
   children: ReactNode;
 }) {
   const meta = useMeta();
-  const [guide, setGuide] = useState(!meta.printGuideSeen);
+  const [guide, setGuide] = useState(!meta.printGuideSeen && !autoPrint);
+  const printedRef = useRef(false);
 
   useEffect(() => {
     document.title = fileName.replace(/\.pdf$/i, "");
   }, [fileName]);
+
+  useEffect(() => {
+    if (!autoPrint || printedRef.current) return;
+    printedRef.current = true;
+    setMeta({ printGuideSeen: true });
+    void printWhenReady();
+  }, [autoPrint]);
 
   const print = () => {
     setMeta({ printGuideSeen: true });

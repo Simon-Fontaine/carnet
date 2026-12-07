@@ -4,7 +4,8 @@
  * Facts only, ready for any employment service or adviser.
  */
 import { reportFileName } from "@carnet/core/names";
-import { lowerFirst, NBSP, typeset } from "@carnet/core/text";
+import { profileLanguages } from "@carnet/core/profile";
+import { lowerFirst, NBSP, tr, typeset } from "@carnet/core/text";
 import { type PluralKey, t, tIn, tPlural, tPluralIn, uiLang } from "~/i18n";
 import { addDays, endOf, short, sortKey, startOf, today } from "./dates";
 import { needsOutcome, shownStatus } from "./insights";
@@ -298,8 +299,12 @@ export function buildReport(store: Store, from: string, to: string): Report {
     noResponseDays: store.settings.noResponseDays,
   });
 
+  const subtitle =
+    settings.subtitle.trim() ||
+    tr(store.profile.headline, lang, profileLanguages(store.profile)).trim();
+
   const lines = [
-    settings.subtitle.trim(),
+    subtitle,
     settings.registration.trim()
       ? `${text.registration}${text.colon}${settings.registration.trim()}`
       : "",
