@@ -4,11 +4,7 @@
  * snapshots, and older ZIP backups upgrade cleanly without losing data.
  */
 import { isSafeLink } from "@carnet/core/format";
-import {
-  migrateProfile,
-  type Profile,
-  storedProfileSchema,
-} from "@carnet/core/profile";
+import { type Profile, storedProfileSchema } from "@carnet/core/profile";
 import { t } from "~/i18n";
 import { sha256 } from "./files";
 import { parsePhotoDataUrl } from "./photos";
@@ -103,32 +99,28 @@ export async function migrateData(raw: unknown): Promise<DataMigrationResult> {
     return { data: raw, extractedBlobs, notes };
   }
 
-  // Already on v2: still migrate the embedded profile and hoist any stray inline photo.
+  // Already on v2: still hoist any stray inline photo out of the profile.
   if (version === DATA_VERSION) {
-    if (isObject(raw.profile)) {
-      const prof = migrateProfile(raw.profile).data;
-      if (isObject(prof) && typeof prof.photo === "string" && prof.photo) {
-        const photoSha =
-          (typeof raw.photoSha === "string" && raw.photoSha) ||
-          (await extractPhotoBlob(prof.photo, extractedBlobs));
-        return {
-          data: {
-            ...raw,
-            profile: stripInlinePhoto(prof),
-            photoSha,
-          },
-          extractedBlobs,
-          notes,
-        };
-      }
+    const prof = raw.profile;
+    if (isObject(prof) && typeof prof.photo === "string" && prof.photo) {
+      const photoSha =
+        (typeof raw.photoSha === "string" && raw.photoSha) ||
+        (await extractPhotoBlob(prof.photo, extractedBlobs));
+      return {
+        data: {
+          ...raw,
+          profile: stripInlinePhoto(prof),
+          photoSha,
+        },
+        extractedBlobs,
+        notes,
+      };
     }
     return { data: raw, extractedBlobs, notes };
   }
 
   // v1 → v2 migration.
-  const rawProfile = isObject(raw.profile)
-    ? migrateProfile(raw.profile).data
-    : raw.profile;
+  const rawProfile = raw.profile;
   const photoSha = isObject(rawProfile)
     ? await extractPhotoBlob(rawProfile.photo, extractedBlobs)
     : "";
@@ -198,7 +190,7 @@ export async function migrateData(raw: unknown): Promise<DataMigrationResult> {
       template: { id: string; version: number };
     } | null = null;
     if (isObject(item.frozen) && isObject(item.frozen.profile)) {
-      const fpRaw = migrateProfile(item.frozen.profile).data;
+      const fpRaw = item.frozen.profile;
       const fpPhotoSha = isObject(fpRaw)
         ? await extractPhotoBlob(fpRaw.photo, extractedBlobs)
         : "";

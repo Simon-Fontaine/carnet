@@ -3,7 +3,6 @@
  * The format itself is in schema.ts.
  */
 import type { z } from "zod";
-import { migrateProfile } from "./migrate.ts";
 import {
   type Entry,
   PROFILE_FORMAT,
@@ -22,7 +21,6 @@ import {
   type UiLang,
 } from "./text.ts";
 
-export { migrateProfile } from "./migrate.ts";
 export * from "./schema.ts";
 
 export type ParseResult =
@@ -176,8 +174,7 @@ export function parseProfile(value: unknown, lang: UiLang = "en"): ParseResult {
       ],
       newerVersion: newer,
     };
-  const { data } = migrateProfile(value);
-  const result = profileSchema.safeParse(data, {
+  const result = profileSchema.safeParse(value, {
     error: issueMessages(lang),
   });
   if (!result.success)
