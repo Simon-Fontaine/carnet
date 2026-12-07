@@ -23,16 +23,25 @@ import {
   LetterPaper,
   type PageEditing,
 } from "@carnet/core/paper";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Editable, editableClass, focusField } from "~/components/editable";
 import { Icon } from "~/components/icons";
 import { attempt, toast } from "~/components/overlays";
+import { ResizeHandle } from "~/components/resize-handle";
 import { Button, Segmented, Spinner } from "~/components/ui";
 import { t, tPlural } from "~/i18n";
 import { createCv, createLetter } from "~/lib/actions";
 import { cvView, docProfile, letterView } from "~/lib/docs";
 import { subjectFor } from "~/lib/letter";
 import { onePage, type Pagination, same } from "~/lib/paginate";
+import { useResizablePanel } from "~/lib/panel";
 import { usePhotoUrl } from "~/lib/photos";
 import { readPref, writePref } from "~/lib/prefs";
 import { newId, useStore } from "~/lib/store";
@@ -135,6 +144,25 @@ export function Editor({ initial }: { initial: Doc }) {
     keepAssistant(next);
     if (next && window.innerWidth < 1024 && leftOpen) keepLeft(false);
   };
+
+  const leftPanel = useResizablePanel({
+    key: "carnet-panel-editor-left-w",
+    defaultWidth: 320,
+    min: 240,
+    max: 520,
+    maxViewportRatio: 0.42,
+    collapseThreshold: 150,
+    onExternalCollapse: () => setLeftOpen(false),
+  });
+  const assistantPanel = useResizablePanel({
+    key: "carnet-panel-assistant-w",
+    defaultWidth: 384,
+    min: 300,
+    max: 640,
+    maxViewportRatio: 0.5,
+    collapseThreshold: 180,
+    onExternalCollapse: () => setAssistantOpen(false),
+  });
 
   useEffect(() => {
     document.title = `${doc.title} · Carnet`;
@@ -557,6 +585,8 @@ export function Editor({ initial }: { initial: Doc }) {
                 ? t("editor.offer")
                 : t("editor.content")
             }
+            data-resizing={leftPanel.resizing ? "" : undefined}
+            style={{ "--left-w": `${leftPanel.width}px` } as CSSProperties}
             onKeyDown={(e) => {
               if (
                 e.key === "Escape" &&
@@ -566,6 +596,12 @@ export function Editor({ initial }: { initial: Doc }) {
             }}
             className={styles.leftDrawer}
           >
+            <ResizeHandle
+              bindings={leftPanel.bindHandle("right")}
+              label={t("editor.resizeLeftPanel")}
+              title={t("shell.resizeHint")}
+              className={styles.drawerHandle}
+            />
             {application && !readOnly && (
               <div className={styles.leftTabsWrap}>
                 <Segmented
@@ -673,6 +709,10 @@ export function Editor({ initial }: { initial: Doc }) {
         {assistantOpen && !readOnly && (
           <aside
             aria-label={t("nav.assistant")}
+            data-resizing={assistantPanel.resizing ? "" : undefined}
+            style={
+              { "--assistant-w": `${assistantPanel.width}px` } as CSSProperties
+            }
             onKeyDown={(e) => {
               if (
                 e.key === "Escape" &&
@@ -682,6 +722,12 @@ export function Editor({ initial }: { initial: Doc }) {
             }}
             className={styles.assistantDrawer}
           >
+            <ResizeHandle
+              bindings={assistantPanel.bindHandle("left")}
+              label={t("shell.resizeAssistant")}
+              title={t("shell.resizeHint")}
+              className={styles.drawerHandle}
+            />
             <Suspense
               fallback={
                 <div className={styles.assistantLoading}>

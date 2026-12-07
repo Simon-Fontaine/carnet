@@ -63,6 +63,7 @@ test("Anthropic: offer, proposals, decisions, history, paste mode", async ({
       .getByRole("button", { name: /Utiliser une clé API directe/ })
       .click();
     const openai = providerRow(page, "OpenAI");
+    await openai.getByRole("button", { name: "Connecter" }).click();
     await openai
       .getByLabel("Clé API OpenAI")
       .fill(`sk-ant-api03-${"y".repeat(40)}`);
@@ -78,6 +79,9 @@ test("Anthropic: offer, proposals, decisions, history, paste mode", async ({
       openai.getByText("ressemble à une clé Google Gemini"),
     ).toBeVisible();
     const anthropic = providerRow(page, "Anthropic (Claude)");
+    await anthropic.getByRole("button", { name: "Connecter" }).click();
+    // Single-provider expansion: opening Anthropic collapses OpenAI's form.
+    await expect(openai.getByLabel("Clé API OpenAI")).toHaveCount(0);
     await anthropic
       .getByLabel("Clé API Anthropic (Claude)")
       .fill(`sk-ant-api03-${"x".repeat(40)}`);
@@ -299,6 +303,7 @@ for (const { provider, name, key, replayed } of [
       .getByRole("button", { name: /Utiliser une clé API directe/ })
       .click();
     const row = providerRow(page, name);
+    await row.getByRole("button", { name: "Connecter" }).click();
     await row.getByLabel(`Clé API ${name}`).fill(key);
     await row.getByRole("button", { name: "Enregistrer" }).click();
     await expect(row.getByText("Utilisé")).toBeVisible();
@@ -356,6 +361,7 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
     .getByRole("button", { name: /Utiliser une clé API directe/ })
     .click();
   const row = providerRow(page, "Anthropic (Claude)");
+  await row.getByRole("button", { name: "Connecter" }).click();
   await row
     .getByLabel("Clé API Anthropic (Claude)")
     .fill(`sk-ant-api03-${"x".repeat(40)}`);

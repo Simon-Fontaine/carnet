@@ -472,18 +472,18 @@ export function DetailsCard({ application }: { application: Application }) {
     updateApplication(application.id, { [field]: value });
   return (
     <Card title={t("application.details")} bodyClassName={styles.detailsBody}>
-      <InlineField
-        label={t("report.doc.col.company")}
-        value={application.company}
-        onSave={save("company")}
-      />
-      <InlineField
-        label={t("report.doc.col.position")}
-        value={application.position}
-        onSave={save("position")}
-        placeholder={t("application.theOffersExactTitle")}
-      />
-      <div className={styles.detailsTwoCol}>
+      <div className={styles.detailsGrid}>
+        <InlineField
+          label={t("report.doc.col.company")}
+          value={application.company}
+          onSave={save("company")}
+        />
+        <InlineField
+          label={t("report.doc.col.position")}
+          value={application.position}
+          onSave={save("position")}
+          placeholder={t("application.theOffersExactTitle")}
+        />
         <InlineField
           label={t("common.place")}
           value={application.location}
@@ -499,59 +499,63 @@ export function DetailsCard({ application }: { application: Application }) {
           }))}
           onSave={(lang) => updateApplication(application.id, { lang })}
         />
-      </div>
-      <InlineSelect
-        label={t("report.doc.col.kind")}
-        value={application.kind}
-        options={(Object.keys(kindInfo) as Application["kind"][]).map((k) => ({
-          value: k,
-          label: kindInfo[k].label,
-        }))}
-        onSave={(kind) => updateApplication(application.id, { kind })}
-      />
-      <InlineSelect
-        label={t("report.doc.col.channel")}
-        value={application.channel}
-        options={[
-          { value: "", label: t("application.notSpecified") },
-          ...(application.channel && !channels.includes(application.channel)
-            ? [{ value: application.channel, label: application.channel }]
-            : []),
-          ...channels.map((c) => ({ value: c, label: channelLabel(c) })),
-        ]}
-        onSave={(channel) => updateApplication(application.id, { channel })}
-      />
-      <InlineField
-        label={t("report.doc.col.contact")}
-        value={application.contact}
-        onSave={save("contact")}
-        placeholder={t("application.eGMsSmithHr")}
-      />
-      <InlineField
-        label={t("report.doc.col.reference")}
-        value={application.reference}
-        onSave={save("reference")}
-        placeholder={t("application.theOffersNumber")}
-      />
-      <InlineField
-        label={t("application.linkToTheOffer")}
-        type="url"
-        value={application.offerUrl}
-        onSave={save("offerUrl")}
-        placeholder="https://…"
-        display={
-          <span className={styles.urlDisplay}>
-            {application.offerUrl.replace(/^https?:\/\/(www\.)?/, "")}
-          </span>
-        }
-      />
-      {application.appliedOn && (
-        <InlineDate
-          label={t("common.sentOn")}
-          value={application.appliedOn}
-          onSave={save("appliedOn")}
+        <InlineSelect
+          label={t("report.doc.col.kind")}
+          value={application.kind}
+          options={(Object.keys(kindInfo) as Application["kind"][]).map(
+            (k) => ({
+              value: k,
+              label: kindInfo[k].label,
+            }),
+          )}
+          onSave={(kind) => updateApplication(application.id, { kind })}
         />
-      )}
+        <InlineSelect
+          label={t("report.doc.col.channel")}
+          value={application.channel}
+          options={[
+            { value: "", label: t("application.notSpecified") },
+            ...(application.channel && !channels.includes(application.channel)
+              ? [{ value: application.channel, label: application.channel }]
+              : []),
+            ...channels.map((c) => ({ value: c, label: channelLabel(c) })),
+          ]}
+          onSave={(channel) => updateApplication(application.id, { channel })}
+        />
+        <InlineField
+          label={t("report.doc.col.contact")}
+          value={application.contact}
+          onSave={save("contact")}
+          placeholder={t("application.eGMsSmithHr")}
+        />
+        <InlineField
+          label={t("report.doc.col.reference")}
+          value={application.reference}
+          onSave={save("reference")}
+          placeholder={t("application.theOffersNumber")}
+        />
+        <div className={styles.detailsSpan}>
+          <InlineField
+            label={t("application.linkToTheOffer")}
+            type="url"
+            value={application.offerUrl}
+            onSave={save("offerUrl")}
+            placeholder="https://…"
+            display={
+              <span className={styles.urlDisplay}>
+                {application.offerUrl.replace(/^https?:\/\/(www\.)?/, "")}
+              </span>
+            }
+          />
+        </div>
+        {application.appliedOn && (
+          <InlineDate
+            label={t("common.sentOn")}
+            value={application.appliedOn}
+            onSave={save("appliedOn")}
+          />
+        )}
+      </div>
     </Card>
   );
 }

@@ -294,9 +294,23 @@
   }
 
   /* AI settings (settings.tsx) */
+  .settingsAnchor {
+    scroll-margin-top: 1.5rem;
+  }
+
+  .cardTitleRow {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
   .cardBody {
-    padding-inline: 0;
-    padding-bottom: 0;
+    padding: 0;
+  }
+
+  .activeSection {
+    border-top: 1px solid var(--line);
   }
 
   .providerList {
@@ -324,30 +338,44 @@
   }
 
   .providerRowUsed {
-    background-color: color-mix(in oklch, var(--accent-soft) 40%, transparent);
+    background-color: color-mix(in oklch, var(--accent-soft) 32%, transparent);
   }
 
   .providerTop {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
+    justify-content: space-between;
     gap: 0.5rem 0.75rem;
   }
 
   .providerInfo {
     min-width: 0;
-    flex: 1 1 18rem;
+    flex: 1 1 16rem;
+  }
+
+  .providerHead {
+    min-width: 0;
   }
 
   .providerTitleRow {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.375rem 0.5rem;
   }
 
   .providerTitle {
     font-weight: 500;
+  }
+
+  .storageChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    color: var(--ink-3);
   }
 
   .providerBlurb {
@@ -358,9 +386,8 @@
   }
 
   .providerNote {
-    margin-top: 0.375rem;
-    font-size: var(--text-sm);
-    line-height: var(--leading-sm);
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
     color: var(--ink-3);
   }
 
@@ -370,17 +397,25 @@
     gap: 0.5rem;
   }
 
-  .keyHint {
+  .modelRow {
     display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    font-size: var(--text-sm);
-    line-height: var(--leading-sm);
-    color: var(--ink-3);
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 0.875rem;
   }
 
   .modelField {
-    max-width: 28rem;
+    min-width: 14rem;
+    max-width: 24rem;
+    flex: 1 1 16rem;
+  }
+
+  .modelCostHint {
+    padding-bottom: 0.4375rem;
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
   }
 
   .keyForm {
@@ -422,7 +457,7 @@
   .orStack {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.625rem;
   }
 
   .orRow {
@@ -453,7 +488,7 @@
   }
 
   .directBox {
-    border-block: 1px solid var(--line);
+    border-top: 1px solid var(--line);
     background-color: color-mix(in oklch, var(--sunken) 40%, transparent);
   }
 
@@ -486,30 +521,15 @@
     color: var(--ink-3);
   }
 
-  .infoGrid {
-    display: grid;
-    gap: 1.25rem;
-    padding: 1rem 1.25rem;
-    font-size: var(--text-sm);
-    line-height: var(--leading-sm);
-    color: var(--ink-2);
-
-    @media (width >= 48rem) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  .infoTitle {
-    font-weight: 500;
-    color: var(--ink);
-  }
-
-  .infoBody {
-    margin-top: 0.25rem;
+  .pasteFooter {
+    border-top: 1px solid var(--line);
+    padding: 0.75rem 1.25rem;
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    color: var(--ink-3);
   }
 
   .infoList {
-    margin-top: 0.25rem;
     list-style-type: disc;
     padding-left: 1rem;
 

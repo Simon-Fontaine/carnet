@@ -166,6 +166,9 @@ for (const lang of ["fr", "en"] as const) {
         }),
       });
       await row
+        .getByRole("button", { name: say("Connecter", "Connect") })
+        .click();
+      await row
         .getByLabel(
           say("Clé API Anthropic (Claude)", "Anthropic (Claude) API key"),
         )

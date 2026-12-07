@@ -87,6 +87,13 @@
   }
 }
 
+/* Lock cursor and prevent accidental text selection while dragging a panel divider. */
+html[data-resizing-panel],
+html[data-resizing-panel] * {
+  cursor: col-resize;
+  user-select: none;
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;

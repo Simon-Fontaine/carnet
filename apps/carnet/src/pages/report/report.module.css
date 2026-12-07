@@ -8,14 +8,63 @@
     gap: 2rem;
 
     @media (min-width: 80rem) {
-      grid-template-columns: 18rem minmax(0, 1fr);
+      grid-template-columns: var(--report-sidebar-w, 18rem) minmax(0, 1fr);
+
+      &[data-collapsed] {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
   }
 
   .sidebar {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 1.75rem;
+
+    @media (min-width: 80rem) {
+      .layout[data-collapsed] & {
+        display: none;
+      }
+    }
+  }
+
+  .sidebarHandle {
+    display: none;
+
+    @media (min-width: 80rem) {
+      display: block;
+      right: calc(-1rem - 5px);
+    }
+  }
+
+  .showOptionsBtn {
+    display: none;
+
+    @media (min-width: 80rem) {
+      display: inline-flex;
+    }
+  }
+
+  .sectionHeader {
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+
+    & .sectionTitle {
+      margin-bottom: 0;
+    }
+  }
+
+  .hideOptionsBtn {
+    display: none;
+    color: var(--ink-3);
+
+    @media (min-width: 80rem) {
+      display: inline-flex;
+    }
   }
 
   .headerSection {

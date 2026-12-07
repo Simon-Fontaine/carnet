@@ -5,6 +5,7 @@
 import { profileLanguages } from "@carnet/core/profile";
 import { tr } from "@carnet/core/text";
 import {
+  type CSSProperties,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -15,13 +16,15 @@ import { Icon } from "~/components/icons";
 import { InlineDate, InlineField } from "~/components/inline-field";
 import { toastError } from "~/components/overlays";
 import { ReportDocument } from "~/components/report";
+import { ResizeHandle } from "~/components/resize-handle";
 import { Page } from "~/components/shell";
-import { Button, ButtonLink, PageHeader } from "~/components/ui";
+import { Button, ButtonLink, IconButton, PageHeader } from "~/components/ui";
 import { t, uiLang } from "~/i18n";
 import { updateReportSettings } from "~/lib/actions";
 import { short } from "~/lib/dates";
 import { downloadBlob } from "~/lib/files";
 import { scrollBehavior } from "~/lib/media";
+import { useResizablePanel } from "~/lib/panel";
 import {
   buildReport,
   type Report,
@@ -171,15 +174,27 @@ export default function ReportPage() {
   const [pending, start] = useTransition();
   const save = (field: keyof typeof settings) => (value: string) =>
     updateReportSettings({ [field]: value });
+  const sidebar = useResizablePanel({
+    key: "carnet-panel-report",
+    defaultWidth: 288,
+    min: 220,
+    max: 420,
+    maxViewportRatio: 0.38,
+    collapseThreshold: 140,
+    persistCollapsed: true,
+  });
 
   const hash = useHash();
   // /report#header (from "Avant d'imprimer") opens on the header.
   useEffect(() => {
-    if (hash === "header")
+    if (hash !== "header") return;
+    sidebar.setCollapsed(false);
+    requestAnimationFrame(() => {
       document
         .getElementById("header")
         ?.scrollIntoView({ block: "start", behavior: scrollBehavior() });
-  }, [hash]);
+    });
+  }, [hash, sidebar.setCollapsed]);
 
   return (
     <Page>
@@ -188,6 +203,16 @@ export default function ReportPage() {
         description={t("report.proofOfYourActiveJob")}
         actions={
           <>
+            {sidebar.collapsed && (
+              <Button
+                icon="panelLeft"
+                variant="ghost"
+                onClick={() => sidebar.setCollapsed(false)}
+                className={styles.showOptionsBtn}
+              >
+                {t("report.showOptions")}
+              </Button>
+            )}
             <Button
               icon="sheet"
               busy={pending}
@@ -214,10 +239,34 @@ export default function ReportPage() {
         }
       />
 
-      <div className={styles.layout}>
-        <aside className={styles.sidebar}>
+      <div
+        className={styles.layout}
+        data-collapsed={sidebar.collapsed ? "" : undefined}
+        style={{ "--report-sidebar-w": `${sidebar.width}px` } as CSSProperties}
+      >
+        <aside
+          aria-label={t("report.options")}
+          data-resizing={sidebar.resizing ? "" : undefined}
+          className={styles.sidebar}
+        >
+          <ResizeHandle
+            bindings={sidebar.bindHandle("right")}
+            label={t("report.resizeOptions")}
+            title={t("shell.resizeHint")}
+            className={styles.sidebarHandle}
+          />
           <section id="header" className={styles.headerSection}>
-            <h2 className={styles.sectionTitle}>{t("report.header")}</h2>
+            <div className={styles.sectionHeader}>
+              <h2 className={styles.sectionTitle}>{t("report.header")}</h2>
+              <IconButton
+                icon="panelLeft"
+                size="sm"
+                label={t("report.hideOptions")}
+                aria-expanded={!sidebar.collapsed}
+                onClick={sidebar.toggleCollapsed}
+                className={styles.hideOptionsBtn}
+              />
+            </div>
             <div className={styles.headerCard}>
               <InlineField
                 label={t("report.name")}

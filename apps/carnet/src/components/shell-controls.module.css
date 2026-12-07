@@ -142,4 +142,8 @@
       display: inline;
     }
   }
+
+  .logoNameCollapsed {
+    display: none;
+  }
 }

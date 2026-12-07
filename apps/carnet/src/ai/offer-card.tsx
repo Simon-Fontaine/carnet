@@ -9,6 +9,7 @@ import { attempt, toast, undoToast } from "~/components/overlays";
 import { Button, Card, IconButton, Spinner, Textarea } from "~/components/ui";
 import { t, useUiLang } from "~/i18n";
 import { saveOffer } from "~/lib/actions";
+import { useMedia } from "~/lib/media";
 import { now } from "~/lib/store";
 import type { Application, OfferSummary } from "~/lib/types";
 import { activities } from "./answer";
@@ -20,37 +21,98 @@ import type { Activity } from "./llm";
 import { readOffer } from "./prompt";
 import { costOf, formatCost, providers, type Usage } from "./providers";
 
-export function OfferLists({ offer }: { offer: OfferSummary }) {
-  const rows: [string, string[]][] = [
-    [t("ai.missions"), offer.missions],
-    [t("ai.askedFor"), offer.requirements],
-    [t("ai.keywords"), offer.keywords],
-  ];
+function offerMeta(offer: OfferSummary): string {
+  return [
+    offer.contract,
+    offer.language && t("ai.language", { language: offer.language }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function OfferLists({
+  offer,
+  collapsible = false,
+  showMeta = true,
+}: {
+  offer: OfferSummary;
+  /** Compact long summaries (especially on phones) with an expand toggle. */
+  collapsible?: boolean;
+  /** Show contract & language footer (hidden when the wrapping card displays them). */
+  showMeta?: boolean;
+}) {
+  const narrow = useMedia("(width < 48rem)");
+  const [expanded, setExpanded] = useState(false);
+
+  const bulletGroups: [string, string[]][] = (
+    [
+      [t("ai.missions"), offer.missions],
+      [t("ai.askedFor"), offer.requirements],
+    ] as [string, string[]][]
+  ).filter(([, items]) => items.length > 0);
+
+  const totalBullets = offer.missions.length + offer.requirements.length;
+  const limit = narrow ? 2 : 5;
+  const canCollapse = collapsible && totalBullets > limit;
+  const isCompact = canCollapse && !expanded;
+
+  let remaining = isCompact ? (narrow ? 2 : 4) : Number.POSITIVE_INFINITY;
+  const visibleGroups: [string, string[]][] = [];
+  for (const [label, items] of bulletGroups) {
+    if (remaining <= 0) break;
+    const shown = items.slice(0, remaining);
+    remaining -= shown.length;
+    if (shown.length) visibleGroups.push([label, shown]);
+  }
+  const shownBullets = visibleGroups.reduce(
+    (sum, [, items]) => sum + items.length,
+    0,
+  );
+  const hiddenCount = totalBullets - shownBullets;
+
   return (
     <dl className={styles.offerDl}>
-      {rows
-        .filter(([, items]) => items.length)
-        .map(([label, items]) => (
-          <div key={label}>
-            <dt className={styles.offerDt}>{label}</dt>
-            <dd>
-              <ul className={styles.offerUl}>
-                {items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </dd>
-          </div>
-        ))}
-      {(offer.contract || offer.language) && (
-        <div className={styles.offerMeta}>
-          {[
-            offer.contract,
-            offer.language && t("ai.language", { language: offer.language }),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+      {offer.keywords.length > 0 && (
+        <div>
+          <dt className={styles.offerDt}>{t("ai.keywords")}</dt>
+          <dd className={styles.offerKeywords}>
+            {offer.keywords.map((kw) => (
+              <span key={kw} className={styles.offerKeyword}>
+                {kw}
+              </span>
+            ))}
+          </dd>
         </div>
+      )}
+      {visibleGroups.map(([label, items]) => (
+        <div key={label}>
+          <dt className={styles.offerDt}>{label}</dt>
+          <dd>
+            <ul className={styles.offerUl}>
+              {items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      ))}
+      {canCollapse && (
+        <div>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className={styles.offerMoreBtn}
+          >
+            <Icon name={expanded ? "chevronDown" : "chevronRight"} size="xs" />
+            {expanded
+              ? t("application.showLess")
+              : t("application.showFullSummary", { count: hiddenCount })}
+          </button>
+        </div>
+      )}
+      {showMeta && offerMeta(offer) && (
+        <div className={styles.offerMeta}>{offerMeta(offer)}</div>
       )}
     </dl>
   );
@@ -147,7 +209,11 @@ export function OfferCard({
               expanded ? styles.offerExpandedStack : styles.offerCollapsedStack
             }
           >
-            <OfferLists offer={application.offer} />
+            <OfferLists
+              offer={application.offer}
+              collapsible={expanded}
+              showMeta={!expanded}
+            />
             {!noticed ? (
               <Notice target={target} />
             ) : (
@@ -325,10 +391,12 @@ export function ApplicationOfferCard({
       (application.kind === "offer" || Boolean(application.offerUrl)));
   if (!canShow) return null;
 
+  const meta = application.offer ? offerMeta(application.offer) : "";
+
   return (
     <Card
       title={t("application.offerSummary")}
-      description={application.offer?.contract || undefined}
+      description={meta || undefined}
       actions={
         application.offer ? (
           <IconButton
@@ -351,7 +419,9 @@ export function ApplicationOfferCard({
       {target ? (
         <OfferCard application={application} target={target} expanded />
       ) : (
-        application.offer && <OfferLists offer={application.offer} />
+        application.offer && (
+          <OfferLists offer={application.offer} collapsible showMeta={false} />
+        )
       )}
     </Card>
   );

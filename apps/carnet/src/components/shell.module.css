@@ -47,19 +47,60 @@
     border-right: 1px solid var(--line);
     background-color: var(--sunken);
     padding: 1rem 0.625rem;
+    transition: width 160ms var(--ease-out);
 
     @media (min-width: 48rem) {
       display: flex;
     }
 
     @media (min-width: 64rem) {
-      width: 15rem;
+      width: var(--sidebar-w, 15rem);
       padding-inline: 0.75rem;
+
+      &[data-collapsed] {
+        width: 4rem;
+        padding-inline: 0.625rem;
+      }
+    }
+
+    &[data-resizing] {
+      transition: none;
     }
   }
 
-  .logoWrap {
+  .sidebarHeader {
     margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+
+    @media (min-width: 64rem) {
+      justify-content: space-between;
+    }
+
+    .sidebar[data-collapsed] & {
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+  }
+
+  .collapseBtn {
+    display: none;
+    color: var(--ink-3);
+
+    @media (min-width: 64rem) {
+      display: inline-flex;
+    }
+  }
+
+  .sidebarHandle {
+    display: none;
+
+    @media (min-width: 64rem) {
+      display: block;
+    }
   }
 
   .newAppBtn {
@@ -88,6 +129,10 @@
 
     @media (min-width: 64rem) {
       justify-content: flex-start;
+
+      .sidebar[data-collapsed] & {
+        justify-content: center;
+      }
     }
 
     @media (hover: hover) {
@@ -112,6 +157,10 @@
 
     @media (min-width: 64rem) {
       display: inline;
+
+      .sidebar[data-collapsed] & {
+        display: none;
+      }
     }
   }
 
@@ -128,6 +177,10 @@
 
     @media (min-width: 64rem) {
       display: inline;
+
+      .sidebar[data-collapsed] & {
+        display: none;
+      }
     }
   }
 
@@ -156,6 +209,10 @@
 
     @media (min-width: 64rem) {
       justify-content: flex-start;
+
+      .sidebar[data-collapsed] & {
+        justify-content: center;
+      }
     }
 
     @media (hover: hover) {
@@ -204,6 +261,10 @@
 
     @media (min-width: 64rem) {
       display: inline;
+
+      .sidebar[data-collapsed] & {
+        display: none;
+      }
     }
   }
 
@@ -216,6 +277,10 @@
 
     @media (min-width: 64rem) {
       display: inline;
+
+      .sidebar[data-collapsed] & {
+        display: none;
+      }
     }
   }
 
@@ -232,6 +297,10 @@
 
     @media (min-width: 64rem) {
       display: none;
+
+      .sidebar[data-collapsed] & {
+        display: block;
+      }
     }
   }
 
@@ -264,6 +333,10 @@
 
     @media (min-width: 64rem) {
       display: none;
+
+      .sidebar[data-collapsed] & {
+        display: inline;
+      }
     }
   }
 
@@ -286,6 +359,10 @@
 
     @media (min-width: 64rem) {
       display: inline;
+
+      .sidebar[data-collapsed] & {
+        display: none;
+      }
     }
   }
 
@@ -307,6 +384,10 @@
 
     @media (min-width: 64rem) {
       display: none;
+
+      .sidebar[data-collapsed] & {
+        display: flex;
+      }
     }
   }
 
@@ -352,6 +433,10 @@
 
     @media (min-width: 64rem) {
       display: flex;
+
+      .sidebar[data-collapsed] & {
+        display: none;
+      }
     }
   }
 
@@ -444,7 +529,16 @@
       position: sticky;
       z-index: auto;
       height: 100dvh;
+      width: var(--assistant-w, 24rem);
       box-shadow: none;
+    }
+  }
+
+  .assistantHandle {
+    display: none;
+
+    @media (min-width: 80rem) {
+      display: block;
     }
   }
 

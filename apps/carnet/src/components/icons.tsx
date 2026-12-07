@@ -113,6 +113,13 @@ const NewChat: Glyph = [
   },
   { d: "M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5Z", stroke: true },
 ];
+const PanelLeft: Glyph = [
+  {
+    d: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z",
+    stroke: true,
+  },
+  { d: "M9 4v16", stroke: true },
+];
 
 const glyphs = {
   logo: Bookmark,
@@ -149,6 +156,7 @@ const glyphs = {
   x: Cross,
   stop: Stop,
   newChat: NewChat,
+  panelLeft: PanelLeft,
   chat: TextBubble,
   globe: Globe,
   school: GraduationHat,

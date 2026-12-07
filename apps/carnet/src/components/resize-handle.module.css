@@ -1,0 +1,54 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Draggable vertical divider for docked side panels. */
+@layer primitives {
+  .handle {
+    position: absolute;
+    inset-block: 0;
+    z-index: 20;
+    margin: 0;
+    height: auto;
+    width: 10px;
+    border: 0;
+    background: transparent;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+
+    &[data-edge="right"] {
+      right: -5px;
+    }
+
+    &[data-edge="left"] {
+      left: -5px;
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-50%);
+      background-color: transparent;
+      transition: background-color var(--duration-color);
+    }
+
+    @media (hover: hover) {
+      &:hover::after {
+        background-color: var(--line-strong);
+      }
+    }
+
+    &:focus-visible::after,
+    &[data-resizing]::after {
+      background-color: var(--accent);
+    }
+  }
+}
+
+@media print {
+  .handle {
+    display: none;
+  }
+}

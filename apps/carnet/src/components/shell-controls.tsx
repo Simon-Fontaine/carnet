@@ -149,7 +149,13 @@ export function Credit({ className }: { className?: string }) {
   );
 }
 
-export function Logo({ withName }: { withName?: boolean }) {
+export function Logo({
+  withName,
+  collapsed,
+}: {
+  withName?: boolean;
+  collapsed?: boolean;
+}) {
   return (
     <Link href="/" aria-label="Carnet" className={styles.logo}>
       <span className={styles.logoMark}>
@@ -159,6 +165,7 @@ export function Logo({ withName }: { withName?: boolean }) {
         className={cn(
           styles.logoName,
           !withName && styles.logoNameCompactHidden,
+          collapsed && styles.logoNameCollapsed,
         )}
       >
         Carnet

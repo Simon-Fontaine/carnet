@@ -5,6 +5,7 @@
  */
 import { cn } from "@carnet/core/cn";
 import {
+  type CSSProperties,
   lazy,
   type ReactNode,
   Suspense,
@@ -21,6 +22,7 @@ import {
 } from "~/lib/assistant";
 import { attentionCount, isOpen } from "~/lib/insights";
 import { useMedia } from "~/lib/media";
+import { useResizablePanel } from "~/lib/panel";
 import { useStoreSelector } from "~/lib/store";
 import { Link, usePathname } from "~/router";
 import { Icon, type IconName } from "./icons";
@@ -28,6 +30,7 @@ import { NewApplicationDialog, openNewApplication } from "./new-application";
 import { Notices } from "./notices";
 import { MenuSeparator, Popover } from "./overlays";
 import { openQuickJump } from "./quick-jump";
+import { ResizeHandle } from "./resize-handle";
 import styles from "./shell.module.css";
 import {
   AboutLinks,
@@ -196,6 +199,15 @@ function AssistantButton() {
  */
 function AssistantPanel() {
   const panel = useRef<HTMLElement>(null);
+  const resize = useResizablePanel({
+    key: "carnet-panel-assistant-w",
+    defaultWidth: 384,
+    min: 300,
+    max: 640,
+    maxViewportRatio: 0.5,
+    collapseThreshold: 180,
+    onExternalCollapse: closeAssistant,
+  });
   useEffect(() => {
     if (!takeFocus()) return;
     const opener = document.activeElement;
@@ -221,6 +233,8 @@ function AssistantPanel() {
         ref={panel}
         tabIndex={-1}
         aria-label={t("nav.assistant")}
+        data-resizing={resize.resizing ? "" : undefined}
+        style={{ "--assistant-w": `${resize.width}px` } as CSSProperties}
         onKeyDown={(e) => {
           // Escape closes a menu inside first.
           if (
@@ -231,6 +245,12 @@ function AssistantPanel() {
         }}
         className={styles.assistantPanel}
       >
+        <ResizeHandle
+          bindings={resize.bindHandle("left")}
+          label={t("shell.resizeAssistant")}
+          title={t("shell.resizeHint")}
+          className={styles.assistantHandle}
+        />
         <Suspense
           fallback={
             <div className={styles.assistantLoading}>
@@ -339,6 +359,15 @@ function MoreMenu({ items, close }: { items: NavItem[]; close: () => void }) {
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const assistant = useAssistant();
+  const sidebar = useResizablePanel({
+    key: "carnet-panel-sidebar",
+    defaultWidth: 240,
+    min: 200,
+    max: 340,
+    maxViewportRatio: 0.3,
+    collapseThreshold: 132,
+    persistCollapsed: true,
+  });
   // On phones the assistant covers the page: what is under it is out of reach.
   const covered = useMedia("(width < 48rem)") && assistant.open;
   const metrics = useStoreSelector(
@@ -364,10 +393,33 @@ export function Shell({ children }: { children: ReactNode }) {
       <a href="#main" className={styles.skipLink}>
         {t("shell.skipToContent")}
       </a>
-      <aside className={styles.sidebar}>
-        <div className={styles.logoWrap}>
-          <Logo />
+      <aside
+        className={styles.sidebar}
+        data-collapsed={sidebar.collapsed ? "" : undefined}
+        data-resizing={sidebar.resizing ? "" : undefined}
+        style={{ "--sidebar-w": `${sidebar.width}px` } as CSSProperties}
+      >
+        <div className={styles.sidebarHeader}>
+          <Logo collapsed={sidebar.collapsed} />
+          <IconButton
+            icon="panelLeft"
+            size="sm"
+            label={
+              sidebar.collapsed
+                ? t("shell.expandSidebar")
+                : t("shell.collapseSidebar")
+            }
+            aria-expanded={!sidebar.collapsed}
+            onClick={sidebar.toggleCollapsed}
+            className={styles.collapseBtn}
+          />
         </div>
+        <ResizeHandle
+          bindings={sidebar.bindHandle("right")}
+          label={t("shell.resizeSidebar")}
+          title={t("shell.resizeHint")}
+          className={styles.sidebarHandle}
+        />
         <button
           type="button"
           onClick={openNewApplication}

@@ -1,10 +1,13 @@
 /**
- * Réglages › Assistant: which AI the assistants talk to. Optional: all of
- * Carnet works without it, and copy and paste needs no key.
+ * Réglages › Assistant: calm, active-first AI provider settings.
+ * Surfaces the active connection and model upfront, expands only one direct
+ * provider's key form at a time, and moves security/copy-paste guidance into
+ * an accessible InfoPopover.
  */
 import { cn } from "@carnet/core/cn";
 import { type FormEvent, useEffect, useState } from "react";
 import { Icon } from "~/components/icons";
+import { InfoPopover } from "~/components/info-popover";
 import { toast, toastError } from "~/components/overlays";
 import {
   Badge,
@@ -29,6 +32,7 @@ import {
 } from "./connection";
 import styles from "./flows.module.css";
 import {
+  modelLabel,
   type ProviderId,
   providerIds,
   providers,
@@ -56,31 +60,34 @@ function ModelChoice({
     info.models[0];
   const price = typicalCost(id, model.id, lang);
   return (
-    <Field
-      label={t("ai.model")}
-      hint={price ? t("ai.perMessage2", { price }) : undefined}
-      className={styles.modelField}
-    >
-      <Select
-        value={model.id}
-        onChange={(e) =>
-          setPrefs({
-            models: { ...connection.prefs.models, [id]: e.target.value },
-          })
-        }
-      >
-        {info.models.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.label}
-            {m.note ? ` (${t(m.note)})` : ""}
-          </option>
-        ))}
-      </Select>
-    </Field>
+    <div className={styles.modelRow}>
+      <Field label={t("ai.model")} className={styles.modelField}>
+        <Select
+          value={model.id}
+          onChange={(e) =>
+            setPrefs({
+              models: { ...connection.prefs.models, [id]: e.target.value },
+            })
+          }
+        >
+          {info.models.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+              {m.note ? ` (${t(m.note)})` : ""}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {price && (
+        <span className={styles.modelCostHint}>
+          {t("ai.perMessage2", { price })}
+        </span>
+      )}
+    </div>
   );
 }
 
-function KeyForm({ id }: { id: ProviderId }) {
+function KeyForm({ id, onSaved }: { id: ProviderId; onSaved?: () => void }) {
   const info = providers[id];
   const [key, setKey] = useState("");
   const [session, setSession] = useState(false);
@@ -99,6 +106,7 @@ function KeyForm({ id }: { id: ProviderId }) {
       await saveKey(id, clean, session ? "session" : "saved");
       setPrefs({ provider: id });
       setKey("");
+      onSaved?.();
       toast(
         checked === "ok"
           ? t("ai.isConnectedTheKeyWorks", { label: info.label })
@@ -166,11 +174,16 @@ function KeyForm({ id }: { id: ProviderId }) {
           </ButtonLink>
         )}
       </div>
+      {id === "gemini" && (
+        <p className={styles.providerNote}>
+          {t("ai.freeTierOutsideTheEuropean")}
+        </p>
+      )}
     </form>
   );
 }
 
-function OpenRouterConnect() {
+function OpenRouterConnect({ onSaved }: { onSaved?: () => void }) {
   const [session, setSession] = useState(false);
   return (
     <div className={styles.orStack}>
@@ -197,14 +210,15 @@ function OpenRouterConnect() {
           {t("ai.orPasteAnExistingOpenrouter")}
         </summary>
         <div className={styles.orFormWrap}>
-          <KeyForm id="openrouter" />
+          <KeyForm id="openrouter" onSaved={onSaved} />
         </div>
       </details>
     </div>
   );
 }
 
-function ProviderRow({
+/** Highlighted active provider block shown at the top once connected. */
+function ActiveProvider({
   id,
   connection,
 }: {
@@ -213,68 +227,132 @@ function ProviderRow({
 }) {
   const info = providers[id];
   const place = connection.places[id];
-  const used = connection.prefs.provider === id && Boolean(place);
   return (
-    <li className={cn(styles.providerRow, used && styles.providerRowUsed)}>
+    <li className={cn(styles.providerRow, styles.providerRowUsed)}>
       <div className={styles.providerTop}>
         <div className={styles.providerInfo}>
           <div className={styles.providerTitleRow}>
             <h3 className={styles.providerTitle}>{info.label}</h3>
-            {used ? (
-              <Badge tone="green">{t("ai.inUse")}</Badge>
-            ) : place ? (
-              <Badge tone="grey">{t("ai.connected")}</Badge>
-            ) : null}
+            <Badge tone="green">{t("ai.inUse")}</Badge>
+            <span className={styles.storageChip}>
+              <Icon name="lock" size="xs" />
+              {place === "session"
+                ? t("ai.keyScopeTab")
+                : t("ai.keyScopeBrowser")}
+            </span>
           </div>
-          <p className={styles.providerBlurb}>{blurbs[id]()}</p>
-          {id === "gemini" && (
-            <p className={styles.providerNote}>
-              {t("ai.freeTierOutsideTheEuropean")}
-            </p>
-          )}
         </div>
-        {place && (
-          <div className={styles.providerActions}>
-            {!used && (
+        <div className={styles.providerActions}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              forgetKey(id)
+                .then(() =>
+                  toast(
+                    t("ai.isDisconnectedFromThisBrowser", {
+                      label: info.label,
+                    }),
+                  ),
+                )
+                .catch(toastError)
+            }
+          >
+            {t("ai.disconnect")}
+          </Button>
+        </div>
+      </div>
+      <ModelChoice id={id} connection={connection} />
+    </li>
+  );
+}
+
+/** Compact provider list item: expands only its own connect form on click. */
+function CompactProviderRow({
+  id,
+  connection,
+  expanded,
+  onToggleExpand,
+  onSaved,
+}: {
+  id: ProviderId;
+  connection: Connection;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  onSaved: () => void;
+}) {
+  const info = providers[id];
+  const place = connection.places[id];
+  const currentModel =
+    info.models.find((m) => m.id === connection.prefs.models[id]) ??
+    info.models[0];
+
+  return (
+    <li className={styles.providerRow}>
+      <div className={styles.providerTop}>
+        <div className={styles.providerInfo}>
+          <div className={styles.providerTitleRow}>
+            <h3 className={styles.providerTitle}>{info.label}</h3>
+            {place && <Badge tone="grey">{t("ai.connected")}</Badge>}
+            {id === "gemini" && !expanded && (
+              <InfoPopover label={t("ai.aboutGeminiFreeTier")} align="start">
+                <p>{t("ai.freeTierOutsideTheEuropean")}</p>
+              </InfoPopover>
+            )}
+          </div>
+          <p className={styles.providerBlurb}>
+            {place
+              ? `${currentModel.label} · ${
+                  place === "session"
+                    ? t("ai.keyScopeTab")
+                    : t("ai.keyScopeBrowser")
+                }`
+              : blurbs[id]()}
+          </p>
+        </div>
+        <div className={styles.providerActions}>
+          {place ? (
+            <>
               <Button size="sm" onClick={() => setPrefs({ provider: id })}>
                 {t("ai.use")}
               </Button>
-            )}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  forgetKey(id)
+                    .then(() =>
+                      toast(
+                        t("ai.isDisconnectedFromThisBrowser", {
+                          label: info.label,
+                        }),
+                      ),
+                    )
+                    .catch(toastError)
+                }
+              >
+                {t("ai.disconnect")}
+              </Button>
+            </>
+          ) : (
             <Button
               size="sm"
-              variant="ghost"
-              onClick={() =>
-                forgetKey(id)
-                  .then(() =>
-                    toast(
-                      t("ai.isDisconnectedFromThisBrowser", {
-                        label: info.label,
-                      }),
-                    ),
-                  )
-                  .catch(toastError)
-              }
+              variant={expanded ? "ghost" : "secondary"}
+              aria-expanded={expanded}
+              onClick={onToggleExpand}
             >
-              {t("ai.disconnect")}
+              {expanded ? t("common.cancel") : t("ai.connectProvider")}
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-      {place ? (
-        <>
-          <p className={styles.keyHint}>
-            <Icon name="lock" size="sm" />
-            {place === "session"
-              ? t("ai.keyKeptForThisTab")
-              : t("ai.keyKeptInThisBrowser")}
-          </p>
-          <ModelChoice id={id} connection={connection} />
-        </>
-      ) : id === "openrouter" ? (
-        <OpenRouterConnect />
-      ) : (
-        <KeyForm id={id} />
-      )}
+      {!place &&
+        expanded &&
+        (id === "openrouter" ? (
+          <OpenRouterConnect onSaved={onSaved} />
+        ) : (
+          <KeyForm id={id} onSaved={onSaved} />
+        ))}
     </li>
   );
 }
@@ -288,52 +366,45 @@ export default function AiSettings() {
       document.getElementById("assistant")?.scrollIntoView({ block: "start" });
   }, []);
 
+  const active = connection.active;
   const directIds = providerIds.filter((id) => id !== "openrouter");
-  const hasDirect = directIds.some((id) => Boolean(connection.places[id]));
-  const [showDirect, setShowDirect] = useState(hasDirect);
-  useEffect(() => {
-    if (hasDirect) setShowDirect(true);
-  }, [hasDirect]);
+  const otherIds = active
+    ? providerIds.filter((id) => id !== active.provider)
+    : directIds;
+  const [showOthers, setShowOthers] = useState(false);
+  const [expandedProvider, setExpandedProvider] = useState<ProviderId | null>(
+    null,
+  );
+
+  const toggleExpand = (id: ProviderId) =>
+    setExpandedProvider((cur) => (cur === id ? null : id));
+
+  const statusBadge = active ? (
+    <Badge tone="green">
+      {providers[active.provider].label} ·{" "}
+      {modelLabel(active.provider, active.model)}
+    </Badge>
+  ) : (
+    <Badge tone="grey">{t("ai.notConnected")}</Badge>
+  );
 
   return (
     <Card
       id="assistant"
-      title={t("ai.aiAssistant")}
-      description={t("ai.optionalCarnetWorksWithoutIt")}
+      title={
+        <span className={styles.cardTitleRow}>
+          <span>{t("ai.aiAssistant")}</span>
+          {statusBadge}
+        </span>
+      }
+      className={styles.settingsAnchor}
       bodyClassName={styles.cardBody}
-    >
-      <ul className={styles.providerList}>
-        <ProviderRow id="openrouter" connection={connection} />
-      </ul>
-      <div className={styles.directBox}>
-        <button
-          type="button"
-          aria-expanded={showDirect}
-          onClick={() => setShowDirect((v) => !v)}
-          className={styles.directToggle}
+      actions={
+        <InfoPopover
+          label={t("ai.aboutKeysAndCopyPaste")}
+          title={t("ai.yourKeys")}
         >
-          <span>{t("ai.useADirectApiKey")}</span>
-          <Icon
-            name={showDirect ? "chevronDown" : "chevronRight"}
-            size="sm"
-            className={styles.directChevron}
-          />
-        </button>
-        {showDirect && (
-          <ul className={styles.providerListSurface}>
-            {directIds.map((id) => (
-              <ProviderRow key={id} id={id} connection={connection} />
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className={styles.infoGrid}>
-        <section>
-          <h3 className={styles.infoTitle}>{t("ai.withoutAKeyCopyAnd")}</h3>
-          <p className={styles.infoBody}>{t("ai.theAssistantAlsoWorksBy")}</p>
-        </section>
-        <section>
-          <h3 className={styles.infoTitle}>{t("ai.yourKeys")}</h3>
+          <p>{t("ai.theAssistantAlsoWorksBy")}</p>
           <ul className={styles.infoList}>
             <li>{t("ai.aKeyOnlyLeavesThis")}</li>
             <li>{t("ai.sharedComputerTickForThis")}</li>
@@ -350,8 +421,63 @@ export default function AiSettings() {
               ).
             </li>
           </ul>
-        </section>
+        </InfoPopover>
+      }
+    >
+      {active ? (
+        <ul className={styles.activeSection}>
+          <ActiveProvider id={active.provider} connection={connection} />
+        </ul>
+      ) : (
+        <ul className={styles.providerList}>
+          <li className={styles.providerRow}>
+            <div className={styles.providerHead}>
+              <h3 className={styles.providerTitle}>
+                {providers.openrouter.label}
+              </h3>
+              <p className={styles.providerBlurb}>{blurbs.openrouter()}</p>
+            </div>
+            <OpenRouterConnect onSaved={() => setExpandedProvider(null)} />
+          </li>
+        </ul>
+      )}
+
+      <div className={styles.directBox}>
+        <button
+          type="button"
+          aria-expanded={showOthers}
+          onClick={() => setShowOthers((v) => !v)}
+          className={styles.directToggle}
+        >
+          <span>
+            {active ? t("ai.otherProviders") : t("ai.useADirectApiKey")}
+          </span>
+          <Icon
+            name={showOthers ? "chevronDown" : "chevronRight"}
+            size="sm"
+            className={styles.directChevron}
+          />
+        </button>
+        {showOthers && (
+          <ul className={styles.providerListSurface}>
+            {otherIds.map((id) => (
+              <CompactProviderRow
+                key={id}
+                id={id}
+                connection={connection}
+                expanded={expandedProvider === id}
+                onToggleExpand={() => toggleExpand(id)}
+                onSaved={() => {
+                  setExpandedProvider(null);
+                  setShowOthers(false);
+                }}
+              />
+            ))}
+          </ul>
+        )}
       </div>
+
+      <p className={styles.pasteFooter}>{t("ai.copyPasteHint")}</p>
     </Card>
   );
 }

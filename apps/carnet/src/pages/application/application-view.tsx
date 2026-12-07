@@ -1,6 +1,7 @@
 import { cn } from "@carnet/core/cn";
 import { lazy, Suspense, useState } from "react";
 import { Icon } from "~/components/icons";
+import { InfoPopover } from "~/components/info-popover";
 import { InlineField } from "~/components/inline-field";
 import {
   attempt,
@@ -309,42 +310,52 @@ export function ApplicationView({
         </div>
       ) : null}
 
-      <div className={styles.layout}>
-        <div className={styles.mainCol}>
-          {preparing ? (
-            <>
-              {documents}
-              {timeline}
-            </>
-          ) : (
-            <>
-              {timeline}
-              {documents}
-            </>
-          )}
-        </div>
-        <aside className={styles.sideCol}>
-          <NextStepCard
-            key={JSON.stringify(application.next)}
-            application={application}
-          />
-          <DetailsCard application={application} />
-          <Suspense fallback={null}>
-            <ApplicationOfferCard application={application} />
-          </Suspense>
-          <Card
-            title={t("common.notes")}
-            description={t("application.forMeOnlyNeverPrinted")}
+      <div className={styles.layoutWrap}>
+        <div className={styles.layout}>
+          <aside
+            aria-label={t("application.referenceSection")}
+            className={styles.sideCol}
           >
-            <InlineField
-              label=""
-              multiline
-              value={application.notes}
-              placeholder={t("application.addANote")}
-              onSave={(notes) => updateApplication(application.id, { notes })}
+            <NextStepCard
+              key={JSON.stringify(application.next)}
+              application={application}
             />
-          </Card>
-        </aside>
+            <Suspense fallback={null}>
+              <ApplicationOfferCard application={application} />
+            </Suspense>
+            <Card
+              title={t("common.notes")}
+              actions={
+                <InfoPopover icon="lock" label={t("application.aboutNotes")}>
+                  <p>{t("application.forMeOnlyNeverPrinted")}</p>
+                </InfoPopover>
+              }
+            >
+              <InlineField
+                label=""
+                multiline
+                value={application.notes}
+                placeholder={t("application.addANote")}
+                onSave={(notes) => updateApplication(application.id, { notes })}
+              />
+            </Card>
+          </aside>
+
+          <div className={styles.mainCol}>
+            {preparing ? (
+              <>
+                {documents}
+                {timeline}
+              </>
+            ) : (
+              <>
+                {timeline}
+                {documents}
+              </>
+            )}
+            <DetailsCard application={application} />
+          </div>
+        </div>
       </div>
 
       <ConfirmDialog
