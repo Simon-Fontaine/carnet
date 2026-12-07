@@ -18,6 +18,7 @@ import { createCv, createLetter, uploadFile } from "~/lib/actions";
 import { useStore } from "~/lib/store";
 import type { FileRecord } from "~/lib/types";
 import { navigate } from "~/router";
+import styles from "./documents.module.css";
 
 /** "en français", "in English", "in Dutch"… */
 const inLang = (lang: Lang) => {
@@ -53,7 +54,7 @@ export function DocumentsActions({
         )}
       >
         {(close) => (
-          <div className="max-h-80 overflow-y-auto">
+          <div className={styles.menuScroll}>
             <MenuItem
               hint={t("documents.forAnApplicationStartFrom")}
               onSelect={() => {
@@ -168,12 +169,12 @@ export function LibrarySection({ files }: { files: readonly FileRecord[] }) {
   const [pending, start] = useTransition();
   return (
     <section>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className={styles.libraryHeader}>
         <div>
-          <h2 className="text-md font-semibold">
+          <h2 className={styles.libraryTitle}>
             {t("documents.reusableAttachments")}
           </h2>
-          <p className="text-sm text-ink-3">
+          <p className={styles.libraryHint}>
             {t("documents.offeredAtEachSendDiploma")}
           </p>
         </div>
@@ -204,7 +205,7 @@ export function LibrarySection({ files }: { files: readonly FileRecord[] }) {
         </Button>
       </div>
       {files.length ? (
-        <div className="rounded-lg border border-line bg-surface px-4 shadow-sm">
+        <div className={styles.libraryCard}>
           <FileList files={files} waitingByLabel={{}} />
         </div>
       ) : (

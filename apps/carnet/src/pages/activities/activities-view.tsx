@@ -39,6 +39,7 @@ import {
 } from "~/lib/types";
 import { activityInfo } from "~/lib/vocab";
 import { useHash } from "~/router";
+import styles from "./activities-view.module.css";
 
 function NewActivity({
   organisations,
@@ -66,13 +67,13 @@ function NewActivity({
   return (
     <>
       {!expanded && (
-        <div className="mb-5 md:hidden">
+        <div className={styles.mobileAddWrap}>
           <Button
             variant="primary"
             icon="plus"
             aria-expanded={false}
             onClick={() => setExpanded(true)}
-            className="w-full justify-center"
+            className={styles.mobileAddBtn}
           >
             {t("activities.newActivity")}
           </Button>
@@ -83,12 +84,9 @@ function NewActivity({
           e.preventDefault();
           if (title.trim()) submit();
         }}
-        className={cn(
-          "mb-8 rounded-lg border border-line bg-surface p-4 shadow-sm",
-          !expanded && "hidden md:block",
-        )}
+        className={cn(styles.newForm, !expanded && styles.newFormCollapsed)}
       >
-        <div className="mb-3 flex items-start justify-between gap-2">
+        <div className={styles.newFormHeader}>
           <Choices
             label={t("activities.typeOfActivity")}
             value={kind}
@@ -104,17 +102,17 @@ function NewActivity({
               type="button"
               aria-label={t("common.close")}
               onClick={() => setExpanded(false)}
-              className="flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-3 transition-colors hover:bg-hover hover:text-ink md:hidden"
+              className={styles.closeBtn}
             >
               <Icon name="x" size="sm" />
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-start gap-2">
+        <div className={styles.newFormRow}>
           <DateField
             value={date}
             onChange={setDate}
-            className="w-full sm:w-36"
+            className={styles.dateInput}
           />
           <Input
             value={organisation}
@@ -122,7 +120,7 @@ function NewActivity({
             placeholder={t("activities.organisationAgencySchool")}
             aria-label={t("report.doc.col.organisation")}
             onChange={(e) => setOrganisation(e.target.value)}
-            className="w-full sm:w-56"
+            className={styles.orgInput}
           />
           <datalist id="known-organisations">
             {organisations.map((o) => (
@@ -134,7 +132,7 @@ function NewActivity({
             placeholder={t("activities.whatIDidInA")}
             aria-label={t("report.doc.col.activity")}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full flex-1 sm:min-w-56"
+            className={styles.titleInput}
           />
           <Button
             type="submit"
@@ -172,30 +170,26 @@ function ActivityRow({
   return (
     <li
       id={activity.id}
-      className={cn("scroll-mt-24 transition-colors", open && "bg-sunken/50")}
+      className={cn(styles.rowItem, open && styles.rowItemOpen)}
     >
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-bg sm:gap-4"
+        className={styles.rowToggle}
       >
-        <div className="w-14 shrink-0 text-sm tabular-nums text-ink-2">
-          {compact(activity.date)}
-        </div>
-        <span
-          className={cn("size-2 shrink-0 rounded-full", dotTones[info.tone])}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="line-clamp-2 font-medium lg:line-clamp-1">
+        <div className={styles.rowDate}>{compact(activity.date)}</div>
+        <span className={cn(styles.dot, dotTones[info.tone])} />
+        <div className={styles.rowMain}>
+          <div className={styles.rowTitle}>
             {activity.title || t("common.untitled")}
           </div>
-          <div className="line-clamp-2 text-sm text-ink-2 lg:line-clamp-1">
+          <div className={styles.rowSub}>
             {info.label}
             {activity.organisation && ` · ${activity.organisation}`}
           </div>
           {(pendingOutcome || future) && (
-            <div className="mt-1 md:hidden">
+            <div className={styles.mobileBadge}>
               {pendingOutcome ? (
                 <Badge tone="amber">{t("common.outcomeToNote")}</Badge>
               ) : (
@@ -204,20 +198,17 @@ function ActivityRow({
             </div>
           )}
         </div>
-        <div className="hidden max-w-64 min-w-0 shrink text-right text-sm md:block">
+        <div className={styles.desktopOutcome}>
           {pendingOutcome ? (
             <Badge tone="amber">{t("common.outcomeToNote")}</Badge>
           ) : future ? (
             <Badge tone="blue">{t("activities.upcoming")}</Badge>
           ) : (
-            <span className="line-clamp-1 text-ink-2">{activity.outcome}</span>
+            <span className={styles.outcomeClamp}>{activity.outcome}</span>
           )}
         </div>
         {files.length > 0 && (
-          <span
-            className="flex items-center gap-0.5 text-sm text-ink-3 tabular-nums"
-            title={t("activities.files")}
-          >
+          <span className={styles.fileCount} title={t("activities.files")}>
             <Icon name="link" size="sm" />
             {files.length}
           </span>
@@ -225,12 +216,12 @@ function ActivityRow({
         <Icon
           name={open ? "chevronDown" : "chevronRight"}
           size="sm"
-          className="text-ink-3"
+          className={styles.chevron}
         />
       </button>
       {open && (
-        <div className="grid grid-cols-1 gap-x-6 gap-y-3 px-4 pt-1 pb-5 md:grid-cols-2 md:pl-26">
-          <div className="grid grid-cols-[1fr_7rem] gap-x-6">
+        <div className={styles.detail}>
+          <div className={styles.dateTimeGrid}>
             <InlineDate
               label={t("common.date")}
               value={activity.date}
@@ -268,7 +259,7 @@ function ActivityRow({
             onSave={save("place")}
             placeholder={t("activities.addressCityOrVideoCall")}
           />
-          <div className="md:col-span-2">
+          <div className={styles.spanFull}>
             <InlineField
               label={t("activities.detail")}
               multiline
@@ -277,7 +268,7 @@ function ActivityRow({
               placeholder={t("activities.theUsefulFactsReferenceProgramme")}
             />
           </div>
-          <div className="md:col-span-2">
+          <div className={styles.spanFull}>
             <InlineField
               label={t("report.doc.col.outcome")}
               multiline
@@ -290,11 +281,9 @@ function ActivityRow({
               }
             />
           </div>
-          <div className="md:col-span-2">
-            <div className="mb-1 flex items-center justify-between">
-              <span className="text-sm text-ink-3">
-                {t("activities.proofs")}
-              </span>
+          <div className={styles.spanFull}>
+            <div className={styles.proofsHeader}>
+              <span className={styles.faintText}>{t("activities.proofs")}</span>
               <AddFileButton
                 activityId={activity.id}
                 date={activity.date}
@@ -304,12 +293,12 @@ function ActivityRow({
             {files.length ? (
               <FileList files={files} waitingByLabel={waitingByLabel} />
             ) : (
-              <p className="text-sm text-ink-3">
+              <p className={styles.faintText}>
                 {t("activities.invitationCertificateEMailAdd")}
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-2">
+          <div className={styles.detailActions}>
             <Button
               size="sm"
               variant="secondary"
@@ -439,8 +428,8 @@ export function ActivitiesView({
         }}
       />
       {activities.length > 0 && (
-        <div className="mb-5 flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <div className={styles.filterBar}>
+          <div className={styles.chips}>
             <FilterChip
               pressed={filter === "all"}
               onClick={() => setFilter("all")}
@@ -485,19 +474,15 @@ export function ActivitiesView({
                 </FilterChip>
               ))}
           </div>
-          <label className="relative w-full shrink-0 sm:w-56">
+          <label className={styles.searchWrap}>
             <span className="sr-only">{t("common.search")}</span>
-            <Icon
-              name="search"
-              size="sm"
-              className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3"
-            />
+            <Icon name="search" size="sm" className={styles.searchIcon} />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("common.search")}
-              className="h-8 w-full rounded-md border border-line bg-surface pr-2.5 pl-8 text-base shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
+              className={styles.searchInput}
             />
           </label>
         </div>
@@ -528,11 +513,9 @@ export function ActivitiesView({
         />
       ) : (
         [...months.entries()].map(([month, items]) => (
-          <section key={month} className="mb-6">
-            <h2 className="mb-2 px-1 text-sm font-semibold text-ink-2">
-              {monthTitle(month)}
-            </h2>
-            <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+          <section key={month} className={styles.monthSection}>
+            <h2 className={styles.monthHeading}>{monthTitle(month)}</h2>
+            <ul className={styles.list}>
               {items.map((activity) => (
                 <ActivityRow
                   key={activity.id}

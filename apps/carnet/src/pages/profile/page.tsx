@@ -35,6 +35,7 @@ import {
   WritingContext,
 } from "./fields";
 import { PhotoField } from "./photo";
+import styles from "./profile.module.css";
 import { AddLanguageMenu, ExportMenu, LinksField } from "./profile-controls";
 import {
   AddSection,
@@ -323,7 +324,7 @@ export default function ProfilePage() {
           }
         />
 
-        <div className="mb-4 lg:hidden">
+        <div className={styles.mobileJump}>
           <Select
             aria-label={t("profile.jumpToASection")}
             value=""
@@ -340,12 +341,12 @@ export default function ProfilePage() {
           </Select>
         </div>
 
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[12rem_minmax(0,1fr)]">
+        <div className={styles.layout}>
           <nav
             aria-label={t("profile.profileParts")}
-            className="hidden lg:block"
+            className={styles.sideNav}
           >
-            <div className="sticky top-6 flex flex-col gap-0.5">
+            <div className={styles.sideNavSticky}>
               {parts.map(([id, label]) => (
                 <a
                   key={id}
@@ -354,7 +355,7 @@ export default function ProfilePage() {
                     e.preventDefault();
                     jump(id);
                   }}
-                  className="rounded-md px-2.5 py-1.5 text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+                  className={styles.sideNavLink}
                 >
                   {label}
                 </a>
@@ -362,37 +363,31 @@ export default function ProfilePage() {
             </div>
           </nav>
 
-          <div className="flex min-w-0 flex-col gap-10">
-            <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface px-4 py-3 shadow-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className="mr-1 text-sm font-medium text-ink-2"
-                  aria-hidden="true"
-                >
+          <div className={styles.contentCol}>
+            <div className={styles.langCard}>
+              <div className={styles.langHeader}>
+                <span className={styles.langHeading} aria-hidden="true">
                   {writing.languages.length > 1
                     ? t("profile.profileLanguages")
                     : t("profile.profileLanguage")}
                 </span>
                 <fieldset
                   aria-label={t("profile.profileLanguages")}
-                  className="flex flex-wrap items-center gap-1.5"
+                  className={styles.langGroup}
                 >
                   {writing.languages.map((code) => {
                     const active =
                       writing.shown.length === 1 && writing.shown[0] === code;
                     return (
-                      <span
-                        key={code}
-                        className="inline-flex items-center overflow-hidden rounded-md border border-line bg-bg"
-                      >
+                      <span key={code} className={styles.langChip}>
                         <button
                           type="button"
                           aria-pressed={active}
                           onClick={() => setShown([code])}
                           className={
                             active
-                              ? "h-7 bg-accent-soft px-2.5 text-sm font-medium text-accent"
-                              : "h-7 px-2.5 text-sm text-ink-2 hover:bg-hover hover:text-ink"
+                              ? styles.langChipBtnActive
+                              : styles.langChipBtn
                           }
                         >
                           {displayLang(code, ui)}
@@ -404,7 +399,7 @@ export default function ProfilePage() {
                               code: displayLang(code, ui),
                             })}
                             onClick={() => removeLanguage(code)}
-                            className="flex h-7 w-6 items-center justify-center text-ink-3 hover:bg-hover hover:text-ink"
+                            className={styles.langChipRemove}
                           >
                             <Icon name="x" size="xs" />
                           </button>
@@ -421,7 +416,7 @@ export default function ProfilePage() {
                       aria-pressed={writing.shown.length === 2}
                       className={
                         writing.shown.length === 2
-                          ? "border-accent bg-accent-soft text-accent"
+                          ? styles.sideBySideActive
                           : undefined
                       }
                       onClick={() =>
@@ -444,7 +439,7 @@ export default function ProfilePage() {
                             : [writing.shown[0]],
                         );
                       }}
-                      className="w-auto"
+                      className={styles.compareSelect}
                     >
                       <option value="">{t("profile.compareWith")}</option>
                       {writing.languages
@@ -462,19 +457,16 @@ export default function ProfilePage() {
                   />
                 </fieldset>
               </div>
-              <p className="text-sm text-ink-3">
+              <p className={styles.faintText}>
                 {writing.languages.length > 1
                   ? t("profile.eachCvTakesTextsIn")
                   : t("profile.aCvInAnotherLanguage")}
               </p>
               {missing &&
                 (missing.count ? (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="flex items-center gap-1.5 text-sm font-medium text-amber">
-                      <span
-                        aria-hidden="true"
-                        className="size-2 rounded-full bg-amber"
-                      />
+                  <div className={styles.missingRow}>
+                    <span className={styles.missingLabel}>
+                      <span aria-hidden="true" className={styles.amberDot} />
                       {tPlural("profile.untranslatedCount", missing.count)}
                     </span>
                     <Button
@@ -487,7 +479,7 @@ export default function ProfilePage() {
                     </Button>
                   </div>
                 ) : (
-                  <p className="flex items-center gap-1.5 text-sm font-medium text-green">
+                  <p className={styles.translatedOk}>
                     <Icon name="check" size="sm" />
                     {t("profile.everythingIsTranslated")}
                   </p>
@@ -499,7 +491,7 @@ export default function ProfilePage() {
               title={t("profile.identity")}
               description={t("profile.atTheTopOfEvery")}
             >
-              <div className="flex flex-col gap-4">
+              <div className={styles.fieldStack}>
                 <PhotoField photoSha={photoSha} />
                 <PlainField
                   label={t("profile.fullName")}
@@ -540,8 +532,8 @@ export default function ProfilePage() {
               title={t("profile.contactDetails")}
               description={t("profile.underYourNameOnYour")}
             >
-              <div className="flex flex-col gap-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className={styles.fieldStack}>
+                <div className={styles.twoCol}>
                   <PlainField
                     label={t("common.email")}
                     type="email"
@@ -568,7 +560,7 @@ export default function ProfilePage() {
                     }
                   />
                 </div>
-                <div className="flex flex-col gap-4">
+                <div className={styles.fieldStack}>
                   <TextField
                     label={t("common.city")}
                     maxLength={80}
@@ -631,7 +623,7 @@ export default function ProfilePage() {
               )}
             </SortableList>
 
-            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
+            <div className={styles.addSectionBar}>
               <AddSection
                 profile={profile}
                 update={update}
@@ -640,7 +632,7 @@ export default function ProfilePage() {
                   setTimeout(() => jump(`s-${id}`), 50);
                 }}
               />
-              <p className="text-sm text-ink-3">
+              <p className={styles.faintText}>
                 {t("profile.aNewSectionStaysHidden")}
               </p>
             </div>

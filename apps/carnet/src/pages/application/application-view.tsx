@@ -28,6 +28,7 @@ import {
 } from "~/lib/types";
 import { kindInfo, statusInfo } from "~/lib/vocab";
 import { Link, navigate } from "~/router";
+import styles from "./application.module.css";
 import {
   type Attachment,
   DetailsCard,
@@ -57,17 +58,13 @@ function StatusMenu({
   return (
     <Popover
       button={(props) => (
-        <button
-          type="button"
-          {...props}
-          className="flex h-8 items-center gap-2 rounded-md border border-line bg-surface px-2.5 shadow-sm transition-colors hover:border-line-strong"
-        >
+        <button type="button" {...props} className={styles.statusBtn}>
           <span
             aria-hidden
-            className={cn("size-2 rounded-full", dotTones[info.tone])}
+            className={cn(styles.statusDot, dotTones[info.tone])}
           />
-          <span className="font-medium">{info.label}</span>
-          <Icon name="chevronDown" size="sm" className="text-ink-3" />
+          <span className={styles.statusLabel}>{info.label}</span>
+          <Icon name="chevronDown" size="sm" className={styles.statusChevron} />
         </button>
       )}
     >
@@ -99,21 +96,17 @@ function StatusMenu({
                 });
               }}
             >
-              <span className="flex items-center gap-2">
+              <span className={styles.statusOption}>
                 <span
                   aria-hidden
                   className={cn(
-                    "size-2 rounded-full",
+                    styles.statusDot,
                     dotTones[statusInfo[status].tone],
                   )}
                 />
                 {statusInfo[status].label}
                 {status === application.status && (
-                  <Icon
-                    name="check"
-                    size="sm"
-                    className="ml-auto text-accent"
-                  />
+                  <Icon name="check" size="sm" className={styles.statusCheck} />
                 )}
               </span>
             </MenuItem>
@@ -185,19 +178,14 @@ export function ApplicationView({
 
   return (
     <Page>
-      <Link
-        href="/applications"
-        className="mb-3 inline-flex items-center gap-1 text-sm text-ink-2 transition-colors hover:text-ink"
-      >
+      <Link href="/applications" className={styles.backLink}>
         <Icon name="arrowLeft" size="sm" />
         {t("nav.applications")}
       </Link>
-      <header className="mb-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold tracking-tight break-words">
-            {application.company}
-          </h1>
-          <p className="mt-1 text-md text-ink-2">
+      <header className={styles.header}>
+        <div className={styles.headerMain}>
+          <h1 className={styles.title}>{application.company}</h1>
+          <p className={styles.subtitle}>
             {[
               application.position,
               application.location,
@@ -213,14 +201,14 @@ export function ApplicationView({
                 href={application.offerUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="ml-3 inline-flex items-center gap-1 text-sm text-accent hover:underline"
+                className={styles.offerLink}
               >
                 {t("application.viewTheAd")}
                 <Icon name="external" size="xs" />
               </a>
             )}
           </p>
-          <div className="mt-3 max-w-2xl text-ink-2">
+          <div className={styles.description}>
             <InlineField
               label=""
               multiline
@@ -232,7 +220,7 @@ export function ApplicationView({
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={styles.headerActions}>
           <StatusMenu application={application} shown={shown} />
           {preparing ? (
             <Button
@@ -310,19 +298,19 @@ export function ApplicationView({
       </header>
 
       {shown.status === "no_response" ? (
-        <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-4 py-2.5 text-ink-2">
+        <div className={styles.closedBanner}>
           <Badge tone={info.tone}>{info.label}</Badge>
           {t("application.noAnswerForDaysAn", { days: shown.days })}
         </div>
       ) : !openStatuses.includes(shown.status) ? (
-        <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-4 py-2.5 text-ink-2">
+        <div className={styles.closedBanner}>
           <Badge tone={info.tone}>{info.label}</Badge>
           {t("application.thisApplicationIsClosedIt")}
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className={styles.layout}>
+        <div className={styles.mainCol}>
           {preparing ? (
             <>
               {documents}
@@ -335,7 +323,7 @@ export function ApplicationView({
             </>
           )}
         </div>
-        <aside className="flex flex-col gap-6">
+        <aside className={styles.sideCol}>
           <NextStepCard
             key={JSON.stringify(application.next)}
             application={application}

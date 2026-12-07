@@ -29,6 +29,7 @@ import { undoToast } from "~/components/overlays";
 import { SortableList } from "~/components/sortable";
 import { Button, Checkbox, IconButton, OptionalMark } from "~/components/ui";
 import { type Lang, t, uiLang } from "~/i18n";
+import styles from "./fields.module.css";
 
 /** The language(s) actively maintained in the profile, and the 1–2 currently shown. */
 export interface Writing {
@@ -41,13 +42,8 @@ export const WritingContext = createContext<Writing>({
   shown: ["fr"],
 });
 
-const box =
-  "w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:bg-sunken disabled:text-ink-3";
-const lineBox = cn(box, "h-8");
-const areaBox = cn(
-  box,
-  "min-h-16 resize-none py-1.5 leading-relaxed field-sizing-content",
-);
+const lineBox = cn(styles.box, styles.lineBox);
+const areaBox = cn(styles.box, styles.areaBox);
 
 const inLangLabel = (lang: Lang) => {
   const ui = uiLang();
@@ -129,16 +125,11 @@ export function FieldLabel({
   children: ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "mb-1 flex flex-wrap items-baseline gap-x-2",
-        hidden && "sr-only",
-      )}
-    >
-      <label htmlFor={htmlFor} className="text-sm font-medium text-ink-2">
+    <div className={cn(styles.fieldHeader, hidden && "sr-only")}>
+      <label htmlFor={htmlFor} className={styles.fieldLabel}>
         {children}
       </label>
-      {hint && <span className="text-sm text-ink-3">{hint}</span>}
+      {hint && <span className={styles.fieldHint}>{hint}</span>}
     </div>
   );
 }
@@ -156,9 +147,9 @@ function LangTag({
     <span
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute right-2 text-2xs font-semibold",
-        multiline ? "top-2" : "top-1/2 -translate-y-1/2",
-        missing ? "text-amber" : "text-ink-3",
+        styles.langTag,
+        multiline ? styles.langTagMulti : styles.langTagLine,
+        missing && styles.langTagMissing,
       )}
     >
       {lang.toUpperCase()}
@@ -167,7 +158,6 @@ function LangTag({
 }
 
 /** Side by side, the field still to translate is tinted, and says so. */
-const missingBox = "border-amber/50 bg-amber-soft/60";
 const sideLabel = (label: string, lang: Lang, missing: boolean) =>
   `${label} (${inLangLabel(lang)}${missing ? t("profile.toTranslate") : ""})`;
 
@@ -242,7 +232,7 @@ export function TextField({
       <FieldLabel htmlFor={`${id}-${langs[0]}`} hint={hint} hidden={hideLabel}>
         {label}
       </FieldLabel>
-      <div className={cn("grid gap-2", side && "sm:grid-cols-2")}>
+      <div className={cn(styles.langGrid, side && styles.langGridSide)}>
         {langs.map((lang) => {
           const fallback =
             typeof draft === "object"
@@ -271,9 +261,12 @@ export function TextField({
               change(writeText(draft, lang, e.target.value, writing.languages)),
             onBlur: flush,
           };
-          const className = cn(multi && "pr-8", missing && missingBox);
+          const className = cn(
+            multi && styles.withLangTag,
+            missing && styles.missingBox,
+          );
           return (
-            <div key={lang} className="relative">
+            <div key={lang} className={styles.inputWrap}>
               {multiline ? (
                 <textarea {...props} className={cn(areaBox, className)} />
               ) : (
@@ -393,10 +386,10 @@ export function UrlField({
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && commit()}
-        className={cn(lineBox, error && "border-red")}
+        className={cn(lineBox, error && styles.errorBorder)}
       />
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-sm text-red">
+        <p id={`${id}-error`} className={styles.errorText}>
           {t("profile.aWebAddressLikeHttps")}
         </p>
       )}
@@ -419,10 +412,10 @@ export function PeriodFields({
   const endId = useId();
   const present = value?.end === "present";
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className={styles.periodGrid}>
       <div>
-        <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
-          <label htmlFor={startId} className="text-sm font-medium text-ink-2">
+        <div className={styles.periodHeader}>
+          <label htmlFor={startId} className={styles.fieldLabel}>
             {t("profile.start")}
             {optional && <OptionalMark />}
           </label>
@@ -441,8 +434,8 @@ export function PeriodFields({
         />
       </div>
       <div>
-        <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
-          <label htmlFor={endId} className="text-sm font-medium text-ink-2">
+        <div className={styles.periodHeader}>
+          <label htmlFor={endId} className={styles.fieldLabel}>
             {t("profile.end")}
             <OptionalMark />
           </label>
@@ -458,7 +451,7 @@ export function PeriodFields({
               )
             }
             label={
-              <span className="whitespace-nowrap text-xs text-ink-2">
+              <span className={styles.ongoingLabel}>
                 {t("profile.ongoing")}
               </span>
             }
@@ -523,9 +516,9 @@ export function TagsField({
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && commit()}
-        className={cn(lineBox, error && "border-red")}
+        className={cn(lineBox, error && styles.errorBorder)}
       />
-      {error && <p className="mt-1 text-sm text-red">{error}</p>}
+      {error && <p className={styles.errorText}>{error}</p>}
     </div>
   );
 }
@@ -585,7 +578,7 @@ export function ItemsField({
   return (
     <div>
       <FieldLabel>{label}</FieldLabel>
-      <div className="flex flex-col gap-1.5">
+      <div className={styles.listStack}>
         <SortableList
           items={rows}
           getId={(row) => row.key}
@@ -595,15 +588,15 @@ export function ItemsField({
           }}
         >
           {(row, handle) => (
-            <div className="group/row flex items-start gap-1.5 pb-1.5">
+            <div className={styles.sortableRow}>
               <span
                 {...handle}
                 title={t("profile.dragToReorder")}
-                className="mt-1 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-50 group-hover/row:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 active:cursor-grabbing"
+                className={styles.grip}
               >
                 <Icon name="grip" size="sm" />
               </span>
-              <div className="min-w-0 flex-1">
+              <div className={styles.rowField}>
                 <TextField
                   label={`${label} ${row.index + 1}`}
                   hideLabel
@@ -623,7 +616,7 @@ export function ItemsField({
                 icon="trash"
                 label={t("profile.deleteThisItem")}
                 size="sm"
-                className="mt-0.5 pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100"
+                className={styles.rowDelete}
                 onClick={() => {
                   const removed = row.text;
                   const removedAt = row.index;
@@ -657,7 +650,7 @@ export function ItemsField({
           variant="ghost"
           icon="plus"
           disabled={value.length >= 60}
-          className="self-start"
+          className={styles.selfStart}
           onClick={add}
         >
           {t("common.add")}
@@ -684,22 +677,22 @@ export function BulletsField({
       <FieldLabel hint={t("profile.eachCvPicksItsOwn")}>
         {t("profile.points")}
       </FieldLabel>
-      <div className="flex flex-col gap-2">
+      <div className={styles.listStackMd}>
         <SortableList
           items={items}
           getId={(h) => h.id}
           onMove={(a, b) => set(move(items, a, b))}
         >
           {(h, handle) => (
-            <div className="group/row flex items-start gap-1.5 pb-2">
+            <div className={cn(styles.sortableRow, styles.sortableRowMd)}>
               <span
                 {...handle}
                 title={t("profile.dragToReorder")}
-                className="mt-1 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-50 group-hover/row:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 active:cursor-grabbing"
+                className={styles.grip}
               >
                 <Icon name="grip" size="sm" />
               </span>
-              <div className="min-w-0 flex-1">
+              <div className={styles.rowField}>
                 <TextField
                   label={`${t("profile.point")} ${items.indexOf(h) + 1}`}
                   hideLabel
@@ -718,7 +711,7 @@ export function BulletsField({
                 icon="trash"
                 label={t("profile.deleteThisPoint")}
                 size="sm"
-                className="mt-0.5 pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100"
+                className={styles.rowDelete}
                 onClick={() => {
                   const index = items.findIndex((x) => x.id === h.id);
                   set(items.filter((x) => x.id !== h.id));
@@ -738,7 +731,7 @@ export function BulletsField({
           size="sm"
           variant="ghost"
           icon="plus"
-          className="self-start"
+          className={styles.selfStart}
           disabled={items.length >= 30}
           onClick={() =>
             set([...items, { id: newId(items.map((x) => x.id)), text: "" }])

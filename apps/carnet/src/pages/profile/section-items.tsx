@@ -33,6 +33,7 @@ import {
   type Writing,
   WritingContext,
 } from "./fields";
+import styles from "./profile.module.css";
 
 /** Change the profile: `change` receives a copy to change in place. */
 export type Update = (change: (profile: Profile) => void) => void;
@@ -122,16 +123,13 @@ function ItemCard({
   return (
     <div
       data-item={id}
-      className={cn(
-        "rounded-lg border bg-surface transition-shadow",
-        open ? "border-line-strong shadow-md" : "border-line shadow-sm",
-      )}
+      className={cn(styles.itemCard, open && styles.itemCardOpen)}
     >
-      <div className="group/row flex items-center gap-2 px-3 py-2">
+      <div className={styles.itemHeader}>
         <span
           {...handle}
           title={t("profile.dragToReorder")}
-          className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-50 group-hover/row:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 active:cursor-grabbing"
+          className={styles.itemGrip}
         >
           <Icon name="grip" size="sm" />
         </span>
@@ -140,39 +138,32 @@ function ItemCard({
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={body}
-          className="flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left"
+          className={styles.itemToggle}
         >
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">
+          <span className={styles.itemText}>
+            <span className={styles.itemTitle}>
               {title || (
-                <em className="font-normal text-ink-3">
-                  {t("common.untitled")}
-                </em>
+                <em className={styles.itemUntitled}>{t("common.untitled")}</em>
               )}
             </span>
             {subtitle && (
-              <span className="block truncate text-sm text-ink-3">
-                {subtitle}
-              </span>
+              <span className={styles.itemSubtitle}>{subtitle}</span>
             )}
           </span>
           {untranslated && (
-            <span className="shrink-0 rounded-full bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">
+            <span className={styles.untranslatedPill}>
               {t("profile.toTranslate2")}
             </span>
           )}
           <Icon
             name={open ? "chevronDown" : "chevronRight"}
             size="sm"
-            className="shrink-0 text-ink-3"
+            className={styles.itemChevron}
           />
         </button>
       </div>
       {open && (
-        <div
-          id={body}
-          className="flex flex-col gap-4 border-t border-line px-4 py-4"
-        >
+        <div id={body} className={styles.itemBody}>
           {children}
         </div>
       )}
@@ -193,7 +184,7 @@ function CardFooter({
   onRemove: () => void;
 }) {
   return (
-    <div className="flex items-center gap-1 border-t border-line pt-3">
+    <div className={styles.cardFooter}>
       <IconButton
         icon="moveUp"
         size="sm"
@@ -212,7 +203,7 @@ function CardFooter({
         size="sm"
         variant="danger"
         icon="trash"
-        className="ml-auto"
+        className={styles.mlAuto}
         onClick={onRemove}
       >
         {t("common.delete")}
@@ -233,11 +224,7 @@ function periodLabel(period: Period | undefined) {
 }
 
 function Nothing({ children }: { children: ReactNode }) {
-  return (
-    <p className="rounded-lg border border-dashed border-line px-4 py-5 text-center text-sm text-ink-3">
-      {children}
-    </p>
-  );
+  return <p className={styles.nothing}>{children}</p>;
 }
 
 function findEntries(profile: Profile, id: string) {
@@ -280,7 +267,7 @@ function EntryFields({
         value={entry.subtitle}
         onChange={(subtitle) => change((e) => assign(e, "subtitle", subtitle))}
       />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className={styles.twoCol}>
         <UrlField
           label={t("profile.link")}
           hint={t("profile.onTheOrganisationsName")}
@@ -299,7 +286,7 @@ function EntryFields({
         value={entry.period}
         onChange={(period) => change((e) => assign(e, "period", period))}
       />
-      <div className="flex flex-col gap-4">
+      <div className={styles.fieldStack}>
         <TextField
           label={t("common.city")}
           maxLength={80}
@@ -383,7 +370,7 @@ export function EntriesBody({
   };
 
   return (
-    <div className="flex flex-col">
+    <div className={styles.itemsCol}>
       {entries.length === 0 && (
         <Nothing>{t("profile.nothingYetAddTheMost")}</Nothing>
       )}
@@ -392,7 +379,7 @@ export function EntriesBody({
           const key = `${sid}:${entry.id}`;
           const index = entries.indexOf(entry);
           return (
-            <div className="pb-2">
+            <div className={styles.itemSlot}>
               <ItemCard
                 id={key}
                 title={shown(entry.title)}
@@ -479,7 +466,7 @@ export function SkillsBody({
   };
 
   return (
-    <div className="flex flex-col">
+    <div className={styles.itemsCol}>
       {groups.length === 0 && (
         <Nothing>{t("profile.nothingYetOnTheCv")}</Nothing>
       )}
@@ -488,7 +475,7 @@ export function SkillsBody({
           const key = `${sid}:${group.id}`;
           const index = groups.indexOf(group);
           return (
-            <div className="pb-2">
+            <div className={styles.itemSlot}>
               <ItemCard
                 id={key}
                 title={shown(group.name)}

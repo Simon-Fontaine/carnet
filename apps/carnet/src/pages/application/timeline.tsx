@@ -17,6 +17,7 @@ import {
 import { compact, describe, sortKey, startOf, today } from "~/lib/dates";
 import type { AppEvent, Application, EventKind, Status } from "~/lib/types";
 import { channelLabel, eventInfo, statusInfo } from "~/lib/vocab";
+import styles from "./timeline.module.css";
 
 const order: EventKind[] = [
   "acknowledged",
@@ -75,7 +76,7 @@ function EventForm({
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className={styles.form}
       onSubmit={(e) => {
         e.preventDefault();
         if (emptyNote) return;
@@ -96,26 +97,26 @@ function EventForm({
           tone: eventInfo[kind].tone,
         }))}
       />
-      <div className="flex flex-wrap items-start gap-2">
+      <div className={styles.formFields}>
         <DateField
           value={draft.date}
           onChange={(date) => set({ date })}
           prefer={scheduled ? "near" : "past"}
-          className="w-36"
+          className={styles.dateField}
         />
         {scheduled && (
           <>
             <TimeField
               value={draft.time}
               onChange={(time) => set({ time })}
-              className="w-28"
+              className={styles.timeField}
             />
             <Input
               value={draft.place}
               onChange={(e) => set({ place: e.target.value })}
               placeholder={t("application.placeOrVideoCall")}
               aria-label={t("common.place")}
-              className="w-44"
+              className={styles.placeField}
             />
           </>
         )}
@@ -124,11 +125,11 @@ function EventForm({
           value={draft.note}
           onChange={(e) => set({ note: e.target.value })}
           placeholder={info.placeholder}
-          className="min-w-48 flex-1"
+          className={styles.noteField}
         />
       </div>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-ink-3">
+      <div className={styles.formFooter}>
+        <p className={styles.formHint}>
           {nextStatus
             ? t("application.theStatusWillBecome", {
                 label: statusInfo[nextStatus].label,
@@ -137,7 +138,7 @@ function EventForm({
               ? t("application.writeAFewWordsFor")
               : ""}
         </p>
-        <div className="flex gap-2">
+        <div className={styles.formButtons}>
           {onCancel && (
             <Button variant="ghost" size="sm" onClick={onCancel}>
               {t("common.cancel")}
@@ -169,14 +170,9 @@ function EventRow({
   const upcoming = startOf(event.date) > today();
   if (editing)
     return (
-      <li className="relative pb-5 pl-7">
-        <span
-          className={cn(
-            "absolute top-1.5 left-0 size-2.5 rounded-full ring-4 ring-surface",
-            dotTones[info.tone],
-          )}
-        />
-        <div className="rounded-lg border border-line bg-bg p-3">
+      <li className={styles.item}>
+        <span className={cn(styles.dot, dotTones[info.tone])} />
+        <div className={styles.formBox}>
           <EventForm
             initial={event}
             isEditing
@@ -191,19 +187,14 @@ function EventRow({
       </li>
     );
   return (
-    <li className="group relative pb-5 pl-7">
-      <span
-        className={cn(
-          "absolute top-1.5 left-0 size-2.5 rounded-full ring-4 ring-surface",
-          dotTones[info.tone],
-        )}
-      />
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+    <li className={styles.item}>
+      <span className={cn(styles.dot, dotTones[info.tone])} />
+      <div className={styles.eventRow}>
+        <div className={styles.eventBody}>
           {/* The note is the sentence; the kind is a quiet tag. */}
-          <p className="font-medium">{event.note || info.label}</p>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-ink-3">
-            <span className="tabular-nums" title={describe(event.date)}>
+          <p className={styles.eventTitle}>{event.note || info.label}</p>
+          <div className={styles.eventMeta}>
+            <span className={styles.tabular} title={describe(event.date)}>
               {compact(event.date)}
               {event.time &&
                 t("application.atTime", {
@@ -216,19 +207,18 @@ function EventRow({
             {event.note && <span>· {info.label}</span>}
             {event.place && (
               <span>
-                ·{" "}
-                <Icon name="pin" size="xs" className="mr-0.5 -mt-0.5 inline" />
+                · <Icon name="pin" size="xs" className={styles.pinIcon} />
                 {event.place}
               </span>
             )}
             {upcoming && (
-              <span className="font-medium text-accent">
+              <span className={styles.upcoming}>
                 · {t("application.upcoming")}
               </span>
             )}
           </div>
         </div>
-        <div className="flex transition-opacity focus-within:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100">
+        <div className={styles.eventActions}>
           <IconButton
             icon="pen"
             label={t("common.edit")}
@@ -272,38 +262,35 @@ export function Timeline({
 
   return (
     <div>
-      <ol className="relative">
-        <span
-          className="absolute top-2 bottom-6 left-[4.5px] w-px bg-line"
-          aria-hidden="true"
-        />
+      <ol className={styles.list}>
+        <span className={styles.rail} aria-hidden="true" />
         {application.appliedOn ? (
-          <li className="relative pb-5 pl-7">
-            <span className="absolute top-1.5 left-0 size-2.5 rounded-full bg-accent ring-4 ring-surface" />
-            <div className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-medium">
+          <li className={styles.item}>
+            <span className={cn(styles.dot, styles.dotSent)} />
+            <div className={styles.sentHead}>
+              <span className={styles.eventTitle}>
                 {t("application.applicationSent")}
               </span>
               <span
-                className="text-sm text-ink-3 tabular-nums"
+                className={styles.sentDate}
                 title={describe(application.appliedOn)}
               >
                 {compact(application.appliedOn)}
               </span>
             </div>
             {application.channel && (
-              <p className="mt-0.5 text-ink-2">
+              <p className={styles.subNote}>
                 {t("common.through")} {channelLabel(application.channel)}
               </p>
             )}
           </li>
         ) : (
-          <li className="relative pb-5 pl-7">
-            <span className="absolute top-1.5 left-0 size-2.5 rounded-full border-2 border-amber bg-surface ring-4 ring-surface" />
-            <span className="font-medium">
+          <li className={styles.item}>
+            <span className={cn(styles.dot, styles.dotPreparing)} />
+            <span className={styles.eventTitle}>
               {t("application.beingPrepared")}
             </span>
-            <p className="mt-0.5 text-ink-2">
+            <p className={styles.subNote}>
               {t("application.prepareTheCvAndThe")}
             </p>
           </li>
@@ -313,7 +300,7 @@ export function Timeline({
         ))}
       </ol>
       {composerOpen ? (
-        <div className="rounded-lg border border-line bg-bg p-3">
+        <div className={styles.formBox}>
           <EventForm
             key={key}
             autoFocus
@@ -345,7 +332,7 @@ export function Timeline({
         <button
           type="button"
           onClick={() => setComposerOpen(true)}
-          className="flex w-full items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-2.5 text-left text-ink-2 transition-colors hover:border-accent hover:bg-accent-soft/40 hover:text-ink"
+          className={styles.addBtn}
         >
           <Icon name="plus" />
           {t("application.addToTheTimelineAn")}

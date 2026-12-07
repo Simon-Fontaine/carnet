@@ -4,6 +4,7 @@ import { DateField } from "~/components/date-field";
 import { t } from "~/i18n";
 import { addDays, short, today } from "~/lib/dates";
 import { navigate } from "~/router";
+import styles from "./report.module.css";
 
 export function PeriodPicker({
   from,
@@ -49,10 +50,8 @@ export function PeriodPicker({
   ];
   return (
     <section>
-      <h2 className="mb-2 text-sm font-semibold text-ink-2">
-        {t("report.period")}
-      </h2>
-      <div className="flex flex-col gap-1">
+      <h2 className={styles.sectionTitle}>{t("report.period")}</h2>
+      <div className={styles.presets}>
         {presets.map((p) => {
           const active = p.from === from && p.to === to;
           return (
@@ -61,24 +60,16 @@ export function PeriodPicker({
               type="button"
               aria-pressed={active}
               onClick={() => go(p.from, p.to)}
-              className={cn(
-                "rounded-md px-2.5 py-1.5 text-left transition-colors pointer-coarse:py-2",
-                active
-                  ? "bg-surface font-medium shadow-sm"
-                  : "text-ink-2 hover:bg-hover hover:text-ink",
-              )}
+              className={cn(styles.preset, active && styles.presetActive)}
             >
               {p.label}
             </button>
           );
         })}
       </div>
-      <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-1">
+      <div className={styles.dateInputs}>
         <div>
-          <label
-            htmlFor={`${ids}-from`}
-            className="mb-1 block text-xs font-medium text-ink-3"
-          >
+          <label htmlFor={`${ids}-from`} className={styles.dateLabel}>
             {t("report.from")}
           </label>
           <DateField
@@ -89,10 +80,7 @@ export function PeriodPicker({
           />
         </div>
         <div>
-          <label
-            htmlFor={`${ids}-to`}
-            className="mb-1 block text-xs font-medium text-ink-3"
-          >
+          <label htmlFor={`${ids}-to`} className={styles.dateLabel}>
             {t("report.to")}
           </label>
           <DateField

@@ -13,6 +13,7 @@ import {
   setProfilePhoto,
 } from "~/lib/actions";
 import { usePhotoUrl } from "~/lib/photos";
+import styles from "./profile.module.css";
 
 const SIDE = 360;
 const LIMIT = 450_000;
@@ -72,20 +73,20 @@ export function PhotoField({ photoSha }: { photoSha: string }) {
   };
 
   return (
-    <div className="flex items-center gap-4">
-      <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-sunken text-center text-xs text-ink-3">
+    <div className={styles.photoRow}>
+      <div className={styles.photoBox}>
         {url ? (
           <img
             src={url}
             alt={t("profile.yourPhoto")}
-            className="size-full object-cover"
+            className={styles.photoImg}
           />
         ) : (
           t("profile.noPhoto")
         )}
       </div>
-      <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex flex-wrap gap-2">
+      <div className={styles.photoControls}>
+        <div className={styles.photoButtons}>
           <input
             ref={input}
             type="file"
@@ -121,7 +122,7 @@ export function PhotoField({ photoSha }: { photoSha: string }) {
             </Button>
           )}
         </div>
-        <p className="text-sm text-ink-3">
+        <p className={styles.faintText}>
           {t("profile.optionalCroppedSquareItOnly")}
         </p>
       </div>

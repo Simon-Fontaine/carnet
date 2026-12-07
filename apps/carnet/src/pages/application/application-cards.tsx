@@ -49,6 +49,7 @@ import {
 } from "~/lib/types";
 import { channelLabel, channels, kindInfo } from "~/lib/vocab";
 import { Link, navigate } from "~/router";
+import styles from "./application.module.css";
 
 export interface DocCard {
   id: string;
@@ -114,7 +115,7 @@ export function NextStepCard({ application }: { application: Application }) {
       }
     >
       {editing ? (
-        <div className="flex flex-col gap-2">
+        <div className={styles.nextForm}>
           <Input
             autoFocus
             aria-label={t("application.what")}
@@ -129,7 +130,7 @@ export function NextStepCard({ application }: { application: Application }) {
             placeholder={t("application.whenMonday1512January")}
             onChange={(date) => setDraft({ ...draft, date })}
           />
-          <div className="mt-1 flex justify-end gap-2">
+          <div className={styles.nextFormActions}>
             <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
               {t("common.cancel")}
             </Button>
@@ -140,13 +141,11 @@ export function NextStepCard({ application }: { application: Application }) {
         </div>
       ) : next ? (
         <div>
-          <p className="font-medium">{next.note || t("common.todo")}</p>
+          <p className={styles.nextNote}>{next.note || t("common.todo")}</p>
           {next.date && (
-            <p className="mt-0.5 text-sm text-ink-2 first-letter:uppercase">
-              {onDate(next.date, true)}
-            </p>
+            <p className={styles.nextDate}>{onDate(next.date, true)}</p>
           )}
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className={styles.nextActions}>
             <Button
               size="sm"
               icon="check"
@@ -171,7 +170,7 @@ export function NextStepCard({ application }: { application: Application }) {
             setDraft({ date: addDays(today(), 7), note: "" });
             setEditing(true);
           }}
-          className="flex w-full items-center gap-2 text-left text-ink-2 hover:text-ink"
+          className={styles.planBtn}
         >
           <Icon name="plus" size="sm" />
           {t("application.planSomething")}
@@ -210,7 +209,7 @@ function AttachSentPdfButton({ fileId }: { fileId: string }) {
         variant="secondary"
         icon="upload"
         busy={pending}
-        className="relative z-10"
+        className={styles.attachBtn}
         onClick={() => input.current?.click()}
       >
         {t("application.attachPdf")}
@@ -255,24 +254,18 @@ export function DocumentsCard({
       }
     >
       {docs.length > 0 && (
-        <ul className="mb-4 flex flex-col gap-2">
+        <ul className={styles.docList}>
           {docs.map((doc) => (
-            <li
-              key={doc.id}
-              className="group relative flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line p-2 pr-3 transition-colors hover:border-line-strong hover:bg-bg"
-            >
-              <span className="hidden sm:block">{doc.thumb}</span>
-              <div className="min-w-0 flex-1 basis-48">
-                <Link
-                  href={`/editor/${doc.id}`}
-                  className="block truncate font-medium after:absolute after:inset-0 after:content-['']"
-                >
+            <li key={doc.id} className={styles.docItem}>
+              <span className={styles.docThumb}>{doc.thumb}</span>
+              <div className={styles.docInfo}>
+                <Link href={`/editor/${doc.id}`} className={styles.docLink}>
                   {doc.title}
                 </Link>
-                <div className="mt-0.5 flex items-center gap-2 text-sm text-ink-2">
+                <div className={styles.docMeta}>
                   {doc.sentAt ? (
                     <>
-                      <Icon name="lock" size="sm" className="text-ink-3" />
+                      <Icon name="lock" size="sm" className={styles.faint} />
                       {t("application.sentOn", { sentAt: compact(doc.sentAt) })}
                     </>
                   ) : (
@@ -280,10 +273,12 @@ export function DocumentsCard({
                       relative: relative(doc.updatedAt.slice(0, 10)),
                     })
                   )}
-                  <span className="text-ink-3">· {doc.lang.toUpperCase()}</span>
+                  <span className={styles.faint}>
+                    · {doc.lang.toUpperCase()}
+                  </span>
                 </div>
               </div>
-              <div className="relative z-10 flex items-center gap-1.5">
+              <div className={styles.docActions}>
                 {doc.pdf ? (
                   <Button
                     size="sm"
@@ -306,7 +301,7 @@ export function DocumentsCard({
                   onClick={() => navigate(`/print/${doc.id}?from=application`)}
                 />
               </div>
-              <span className="hidden items-center gap-1 text-sm font-medium text-ink-2 group-hover:text-accent sm:flex">
+              <span className={styles.docOpenHint}>
                 {doc.sentAt ? t("application.view") : t("application.open")}
                 <Icon name="arrowRight" size="sm" />
               </span>
@@ -315,7 +310,7 @@ export function DocumentsCard({
         </ul>
       )}
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className={styles.docCreateRow}>
         <Popover
           button={(props) => (
             <Button
@@ -331,7 +326,7 @@ export function DocumentsCard({
           )}
         >
           {(close) => (
-            <div className="max-h-80 overflow-y-auto">
+            <div className={styles.docMenuScroll}>
               {cvTemplates.length > 0 && (
                 <MenuLabel>{t("application.startingFrom")}</MenuLabel>
               )}
@@ -390,7 +385,7 @@ export function DocumentsCard({
           )}
         >
           {(close) => (
-            <div className="max-h-80 overflow-y-auto">
+            <div className={styles.docMenuScroll}>
               <MenuItem
                 hint={t("application.recipientSubjectAndGreetingFilled")}
                 onSelect={() => {
@@ -440,7 +435,7 @@ export function DocumentsCard({
 
       {sentFiles.length > 0 && (
         <div>
-          <div className="mb-1 text-sm font-medium text-ink-3">
+          <div className={styles.fileGroupLabel}>
             {application.appliedOn
               ? t("application.sentOn", {
                   sentAt: compact(application.appliedOn),
@@ -451,10 +446,8 @@ export function DocumentsCard({
         </div>
       )}
       {proofs.length > 0 && (
-        <div className="mt-3">
-          <div className="mb-1 text-sm font-medium text-ink-3">
-            {t("application.proofs")}
-          </div>
+        <div className={styles.proofsGroup}>
+          <div className={styles.fileGroupLabel}>{t("application.proofs")}</div>
           <FileList files={proofs} waitingByLabel={waitingByLabel} />
         </div>
       )}
@@ -462,7 +455,7 @@ export function DocumentsCard({
         sentFiles.length === 0 &&
         proofs.length === 0 &&
         application.appliedOn && (
-          <p className="text-ink-3">{t("application.noFileKeptForThis")}</p>
+          <p className={styles.faint}>{t("application.noFileKeptForThis")}</p>
         )}
     </Card>
   );
@@ -478,10 +471,7 @@ export function DetailsCard({ application }: { application: Application }) {
   const save = (field: keyof Application) => (value: string) =>
     updateApplication(application.id, { [field]: value });
   return (
-    <Card
-      title={t("application.details")}
-      bodyClassName="flex flex-col gap-3 px-5 pt-3 pb-5"
-    >
+    <Card title={t("application.details")} bodyClassName={styles.detailsBody}>
       <InlineField
         label={t("report.doc.col.company")}
         value={application.company}
@@ -493,7 +483,7 @@ export function DetailsCard({ application }: { application: Application }) {
         onSave={save("position")}
         placeholder={t("application.theOffersExactTitle")}
       />
-      <div className="grid grid-cols-2 gap-x-6">
+      <div className={styles.detailsTwoCol}>
         <InlineField
           label={t("common.place")}
           value={application.location}
@@ -550,7 +540,7 @@ export function DetailsCard({ application }: { application: Application }) {
         onSave={save("offerUrl")}
         placeholder="https://…"
         display={
-          <span className="block truncate text-accent">
+          <span className={styles.urlDisplay}>
             {application.offerUrl.replace(/^https?:\/\/(www\.)?/, "")}
           </span>
         }

@@ -33,6 +33,7 @@ import { getStoreIndexes } from "~/lib/indexes";
 import { useStore } from "~/lib/store";
 import type { Doc } from "~/lib/types";
 import { Link, navigate } from "~/router";
+import styles from "./documents.module.css";
 import { DocumentsActions, LibrarySection } from "./documents-actions";
 
 function RenameDocDialog({
@@ -70,7 +71,7 @@ function RenameDocDialog({
       <Input
         autoFocus
         value={title}
-        className="w-full"
+        className={styles.renameInput}
         onChange={(e) => setTitle(e.target.value)}
         aria-label={t("documents.title")}
         onKeyDown={(e) => e.key === "Enter" && title.trim() && save()}
@@ -98,19 +99,14 @@ function TemplateCard({
       );
     });
   return (
-    <div className="group relative flex min-w-0 flex-col gap-2.5">
-      <Link
-        href={`/editor/${doc.id}`}
-        className="block rounded-md transition-transform duration-200 group-hover:-translate-y-0.5"
-      >
+    <div className={styles.templateCard}>
+      <Link href={`/editor/${doc.id}`} className={styles.thumbLink}>
         <DocThumb doc={doc} store={store} fluid />
       </Link>
-      <div className="flex items-start gap-1 px-0.5">
-        <Link href={`/editor/${doc.id}`} className="min-w-0 flex-1">
-          <span className="block truncate font-medium group-hover:text-accent">
-            {doc.title}
-          </span>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-ink-3">
+      <div className={styles.templateFooter}>
+        <Link href={`/editor/${doc.id}`} className={styles.templateLink}>
+          <span className={styles.templateTitle}>{doc.title}</span>
+          <div className={styles.templateMeta}>
             {doc.sentAt && (
               <Badge tone="grey">
                 {t("documents.sent", { sentAt: compact(doc.sentAt) })}
@@ -128,7 +124,7 @@ function TemplateCard({
               icon="more"
               size="sm"
               label={t("documents.actions", { title: doc.title })}
-              className="-mt-0.5 -mr-1 shrink-0"
+              className={styles.moreBtn}
               {...props}
             />
           )}
@@ -315,20 +311,16 @@ export default function DocumentsPage() {
       />
 
       {hasAny && (
-        <div className="mb-6 flex justify-end">
-          <label className="relative w-full sm:w-64">
+        <div className={styles.searchRow}>
+          <label className={styles.searchWrap}>
             <span className="sr-only">{t("common.search")}</span>
-            <Icon
-              name="search"
-              size="sm"
-              className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3"
-            />
+            <Icon name="search" size="sm" className={styles.searchIcon} />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("common.search")}
-              className="h-8 w-full rounded-md border border-line bg-surface pr-2.5 pl-8 text-base shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
+              className={styles.searchInput}
             />
           </label>
         </div>
@@ -347,8 +339,8 @@ export default function DocumentsPage() {
       ) : (
         <>
           {(!q || templates.length > 0) && (
-            <section className="mb-12">
-              <h2 className="mb-3 text-md font-semibold">
+            <section className={styles.section}>
+              <h2 className={styles.sectionTitle}>
                 {t("documents.templates")}
               </h2>
               {templates.length === 0 ? (
@@ -377,7 +369,7 @@ export default function DocumentsPage() {
                   {t("documents.createAFirstCvFrom")}
                 </Empty>
               ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-5 sm:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]">
+                <div className={styles.templatesGrid}>
                   {templates.map((doc) => (
                     <TemplateCard
                       key={doc.id}
@@ -392,50 +384,47 @@ export default function DocumentsPage() {
           )}
 
           {(!q || byApplication.length > 0) && (
-            <section className="mb-12">
-              <h2 className="mb-3 text-md font-semibold">
+            <section className={styles.section}>
+              <h2 className={styles.sectionTitle}>
                 {t("documents.byApplication")}
               </h2>
               {byApplication.length === 0 ? (
                 <Empty compact title={t("documents.cvsAndLettersMadeFrom")} />
               ) : (
-                <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+                <ul className={styles.appList}>
                   {byApplication.map(({ application, docs }) => (
-                    <li
-                      key={application.id}
-                      className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
-                    >
+                    <li key={application.id} className={styles.appRow}>
                       <Link
                         href={`/applications/${application.id}`}
-                        className="min-w-0 flex-1 basis-48"
+                        className={styles.appLink}
                       >
-                        <div className="truncate font-medium hover:text-accent">
+                        <div className={styles.appCompany}>
                           {application.company}
                         </div>
-                        <div className="truncate text-sm text-ink-2">
+                        <div className={styles.appPosition}>
                           {application.position}
                         </div>
                       </Link>
-                      <div className="flex shrink-0 flex-wrap gap-2">
+                      <div className={styles.docChips}>
                         {docs.map((doc) => (
                           <Link
                             key={doc.id}
                             href={`/editor/${doc.id}?from=documents`}
-                            className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm transition-colors hover:border-line-strong hover:bg-bg"
+                            className={styles.docChip}
                           >
                             <Icon
                               name={doc.sentAt ? "lock" : "pen"}
                               size="sm"
-                              className="text-ink-3"
+                              className={styles.faint}
                             />
                             {kindName(doc.kind)}
-                            <span className="text-ink-3">
+                            <span className={styles.faint}>
                               {doc.lang.toUpperCase()}
                             </span>
                           </Link>
                         ))}
                       </div>
-                      <div className="shrink-0 text-sm text-ink-3 tabular-nums sm:w-32 sm:text-right">
+                      <div className={styles.appDate}>
                         {application.appliedOn
                           ? t("documents.sentOn", {
                               appliedOn: compact(application.appliedOn),

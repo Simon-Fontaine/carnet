@@ -34,6 +34,7 @@ import { xlsx } from "~/lib/xlsx";
 import { Link, useHash, useSearchParams } from "~/router";
 import { readPeriod } from "./period";
 import { PeriodPicker } from "./period-picker";
+import styles from "./report.module.css";
 
 async function excel(report: Report) {
   const text = reportText(report.lang);
@@ -138,12 +139,9 @@ function ReportSheet({ report }: { report: Report }) {
   }, []);
 
   return (
-    <div
-      ref={desk}
-      className="min-w-0 overflow-hidden rounded-lg bg-desk p-3 sm:p-6"
-    >
+    <div ref={desk} className={styles.desk}>
       <div
-        className="relative mx-auto"
+        className={styles.stage}
         style={{
           width: SHEET_W * scale,
           height: height ? height * scale : undefined,
@@ -151,11 +149,10 @@ function ReportSheet({ report }: { report: Report }) {
       >
         <div
           ref={sheet}
-          className="absolute top-0 left-0 bg-paper p-[12mm] shadow-paper"
+          className={styles.sheet}
           style={{
             width: SHEET_W,
             transform: `scale(${scale})`,
-            transformOrigin: "top left",
           }}
         >
           <ReportDocument report={report} />
@@ -217,13 +214,11 @@ export default function ReportPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[18rem_minmax(0,1fr)]">
-        <aside className="flex flex-col gap-7">
-          <section id="header" className="scroll-mt-24">
-            <h2 className="mb-2 text-sm font-semibold text-ink-2">
-              {t("report.header")}
-            </h2>
-            <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-sm">
+      <div className={styles.layout}>
+        <aside className={styles.sidebar}>
+          <section id="header" className={styles.headerSection}>
+            <h2 className={styles.sectionTitle}>{t("report.header")}</h2>
+            <div className={styles.headerCard}>
               <InlineField
                 label={t("report.name")}
                 value={settings.name}
@@ -271,26 +266,23 @@ export default function ReportPage() {
           <PeriodPicker from={from} to={to} since={settings.since} />
 
           <section>
-            <h2 className="mb-2 text-sm font-semibold text-ink-2">
+            <h2 className={styles.sectionTitle}>
               {t("report.beforePrinting")}
             </h2>
             {checks.length === 0 ? (
-              <p className="flex items-center gap-2 text-sm text-ink-2">
-                <Icon name="done" size="sm" className="text-green" />
+              <p className={styles.checksOk}>
+                <Icon name="done" size="sm" className={styles.checkIcon} />
                 {t("report.everythingIsComplete")}
               </p>
             ) : (
-              <ul className="flex flex-col gap-1.5">
+              <ul className={styles.checksList}>
                 {checks.map((check) => (
                   <li key={check.text}>
-                    <Link
-                      href={check.href}
-                      className="flex items-start gap-2 rounded-md px-2 py-1.5 text-sm text-ink-2 transition-colors hover:bg-hover hover:text-ink"
-                    >
+                    <Link href={check.href} className={styles.checkLink}>
                       <Icon
                         name="warning"
                         size="sm"
-                        className="mt-0.5 shrink-0 text-amber"
+                        className={styles.warnIcon}
                       />
                       {check.text}
                     </Link>

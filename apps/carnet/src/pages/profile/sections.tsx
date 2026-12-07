@@ -27,6 +27,7 @@ import { Button, IconButton } from "~/components/ui";
 import { t } from "~/i18n";
 import { presetOf, presetTitle, sectionPresets } from "~/lib/section-presets";
 import { missingLangs, TextField, WritingContext } from "./fields";
+import styles from "./profile.module.css";
 import {
   assign,
   EntriesBody,
@@ -178,24 +179,24 @@ export function SectionBlock({
       id={`s-${sid}`}
       tabIndex={-1}
       aria-labelledby={`h-${sid}`}
-      className="scroll-mt-24 outline-none"
+      className={styles.section}
     >
-      <div className="mb-3 flex items-end justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-1.5">
+      <div className={styles.sectionHeader}>
+        <div className={styles.sectionTitleWrap}>
           {handle && count > 1 && (
             <span
               {...handle}
               title={t("profile.dragToReorder")}
-              className="mt-0.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-50 transition-opacity hover:bg-hover hover:text-ink hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
+              className={styles.sectionGrip}
             >
               <Icon name="grip" size="sm" />
             </span>
           )}
-          <div className="min-w-0">
-            <h2 id={`h-${sid}`} className="truncate text-md font-semibold">
+          <div className={styles.sectionTitleText}>
+            <h2 id={`h-${sid}`} className={styles.sectionTitle}>
               {title || t("profile.untitledSection")}
             </h2>
-            <p className="text-sm text-ink-3">
+            <p className={styles.faintText}>
               {section.kind === "entries"
                 ? t("profile.aListOfDatedItems")
                 : section.kind === "skills"
@@ -204,7 +205,7 @@ export function SectionBlock({
             </p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className={styles.sectionActions}>
           {section.kind !== "text" && (
             <Button size="sm" icon="plus" disabled={full} onClick={addItem}>
               {preset?.add
@@ -274,10 +275,7 @@ export function SectionBlock({
       </div>
 
       {renaming && (
-        <div
-          data-rename={sid}
-          className="mb-3 flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-sm"
-        >
+        <div data-rename={sid} className={styles.renameCard}>
           <TextField
             label={t("profile.sectionTitle")}
             hint={t("profile.asItShowsOnYour")}
@@ -294,7 +292,7 @@ export function SectionBlock({
           <Button
             size="sm"
             variant="primary"
-            className="self-start"
+            className={styles.selfStart}
             onClick={() => setRenaming(false)}
           >
             {t("profile.done")}
@@ -309,7 +307,7 @@ export function SectionBlock({
         <SkillsBody section={section} state={state} />
       )}
       {section.kind === "text" && (
-        <div className="rounded-lg border border-line bg-surface p-4 shadow-sm">
+        <div className={styles.textCard}>
           <TextField
             label={t("profile.text")}
             hideLabel

@@ -2,6 +2,7 @@
  * Controls used on the profile page: adding a profile language, exporting
  * `profile.json`, and editing the contact links list.
  */
+import { cn } from "@carnet/core/cn";
 import { ascii } from "@carnet/core/names";
 import {
   type Link,
@@ -24,6 +25,7 @@ import { t, uiLang, useUiLang } from "~/i18n";
 import { downloadBlob, getBlob } from "~/lib/files";
 import { blobToDataUrl } from "~/lib/photos";
 import { FieldLabel, normalizeUrl } from "./fields";
+import styles from "./fields.module.css";
 import type { Update } from "./section-items";
 
 /** Add a new language to the profile (built-in FR/EN/NL/DE or any BCP-47 code). */
@@ -54,7 +56,7 @@ export function AddLanguageMenu({
       )}
     >
       {(close) => (
-        <div className="min-w-44">
+        <div className={styles.langMenu}>
           {candidates.map((code) => (
             <MenuItem
               key={code}
@@ -64,10 +66,8 @@ export function AddLanguageMenu({
                 onAdd(code);
               }}
             >
-              <span className="flex items-center gap-2">
-                <span className="w-7 text-xs font-semibold text-ink-3 uppercase">
-                  {code}
-                </span>
+              <span className={styles.langOption}>
+                <span className={styles.langCode}>{code}</span>
                 <span>{displayLang(code, ui)}</span>
               </span>
             </MenuItem>
@@ -75,7 +75,7 @@ export function AddLanguageMenu({
           {candidates.length > 0 && <MenuSeparator />}
           {customOpen ? (
             <form
-              className="flex items-center gap-1.5 px-2 py-1.5"
+              className={styles.customLangForm}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!customValid) return;
@@ -91,7 +91,7 @@ export function AddLanguageMenu({
                 onChange={(e) => setCustom(e.target.value)}
                 placeholder="es, it, pt…"
                 aria-label={t("langSelect.languageCodeIso")}
-                className="h-7 w-24 text-sm"
+                className={styles.customLangInput}
                 maxLength={8}
               />
               <Button
@@ -211,8 +211,7 @@ function labelFor(url: string) {
   }
 }
 
-const box =
-  "h-8 w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25";
+const box = cn(styles.box, styles.lineBox);
 
 function LinkRow({
   link,
@@ -263,9 +262,9 @@ function LinkRow({
     );
   };
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2">
-        <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className={styles.linkRowWrap}>
+      <div className={styles.linkRow}>
+        <div className={styles.linkInputs}>
           <input
             value={label}
             maxLength={60}
@@ -282,7 +281,7 @@ function LinkRow({
             aria-invalid={error || undefined}
             onChange={(e) => setUrl(e.target.value)}
             onBlur={commitUrl}
-            className={`${box} ${error ? "border-red" : ""}`}
+            className={cn(box, error && styles.errorBorder)}
           />
         </div>
         <IconButton
@@ -293,7 +292,9 @@ function LinkRow({
         />
       </div>
       {error && (
-        <p className="text-sm text-red">{t("profile.aWebAddressLikeHttps")}</p>
+        <p className={styles.errorInline}>
+          {t("profile.aWebAddressLikeHttps")}
+        </p>
       )}
     </div>
   );
@@ -328,7 +329,7 @@ export function LinksField({
       >
         {t("profile.links")}
       </FieldLabel>
-      <div className="flex flex-col gap-2">
+      <div className={styles.listStackMd}>
         {links.map((link, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: links have no id; the index is their identity here
           <LinkRow key={index} link={link} index={index} update={update} />
@@ -336,7 +337,7 @@ export function LinksField({
         {links.length < 10 && (
           <form
             noValidate
-            className="flex items-center gap-2"
+            className={styles.linkRow}
             onSubmit={(e) => {
               e.preventDefault();
               add();
@@ -353,7 +354,7 @@ export function LinksField({
                 setUrl(e.target.value);
                 setError(false);
               }}
-              className={`${box} ${error ? "border-red" : ""}`}
+              className={cn(box, error && styles.errorBorder)}
             />
             <Button type="submit" size="sm" icon="plus" disabled={!url.trim()}>
               {t("common.add")}
@@ -361,7 +362,7 @@ export function LinksField({
           </form>
         )}
         {error && (
-          <p className="text-sm text-red">
+          <p className={styles.errorInline}>
             {t("profile.aWebAddressLikeHttps2")}
           </p>
         )}
