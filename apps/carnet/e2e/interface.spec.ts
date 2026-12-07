@@ -1510,6 +1510,11 @@ test.describe("offline", () => {
     // Not cached in advance, the pictures are kept once shown.
     const shown = await pictures();
     expect(shown).toBeGreaterThan(0);
+    // A file opened in the tab is that file, not the app (the schema's $id).
+    const schema = await page.goto("/profile.schema.json");
+    expect(schema?.headers()["content-type"]).toContain("application/json");
+    await page.goto("/");
+    await expect(heading).toBeVisible();
 
     await context.setOffline(true);
     await page.reload();

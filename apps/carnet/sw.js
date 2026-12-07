@@ -36,7 +36,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   // Only Carnet's own files: requests to AI providers go straight out.
   if (url.origin !== self.location.origin) return;
-  if (request.mode === "navigate") {
+  // A page of the app has no dot in its path, as in vercel.json's rewrite: a
+  // file opened in the tab (profile.schema.json, og.png) is that file.
+  if (request.mode === "navigate" && !url.pathname.includes(".")) {
     // Serve this version's cached app shell so active tabs stay atomically on
     // one release until the visitor chooses "Update" (or closes all tabs).
     event.respondWith(
