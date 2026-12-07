@@ -84,17 +84,19 @@ export async function hydratePhotos(
   if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function")
     return;
   const needed = referencedPhotoShas(store);
+  // A photo cached while this runs (just uploaded) belongs to a newer store.
+  const known = new Set(urls.keys());
   let changed = false;
   for (const sha of needed) {
     if (urls.has(sha)) continue;
     const blob = await getBlob(sha).catch(() => undefined);
-    if (!blob) continue;
+    if (!blob || urls.has(sha)) continue;
     urls.set(sha, URL.createObjectURL(blob));
     changed = true;
   }
   // Release cached Object URLs no longer referenced by the current store.
   for (const [sha, url] of urls) {
-    if (needed.has(sha)) continue;
+    if (needed.has(sha) || !known.has(sha)) continue;
     URL.revokeObjectURL(url);
     urls.delete(sha);
     changed = true;

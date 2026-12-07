@@ -121,6 +121,9 @@ const { getStoreIndexes } = await import("~/lib/indexes");
 const { createApplication, createCv } = await import("~/lib/actions");
 const { getMeta, loadMeta, setMeta } = await import("~/lib/meta");
 const { connectFolder } = await import("~/lib/sync");
+const { cachePhotoBlob, hydratePhotos, resolvePhotoUrl } = await import(
+  "~/lib/photos"
+);
 
 describe("store & meta persistence races", () => {
   beforeEach(async () => {
@@ -185,6 +188,22 @@ describe("store & meta persistence races", () => {
     } finally {
       afterSave.delete(listener);
     }
+  });
+
+  it("keeps a photo cached while older photos load", async () => {
+    const stored = "a".repeat(64);
+    const uploaded = "b".repeat(64);
+    tables.set("files", new Map([[stored, new Blob(["old"])]]));
+    // Loading the stored photo waits on IndexedDB; meanwhile one is uploaded.
+    const loading = hydratePhotos({ photoSha: stored, snapshots: {} });
+    const url = cachePhotoBlob(uploaded, new Blob(["new"]));
+    await loading;
+    assert.ok(resolvePhotoUrl(stored));
+    assert.equal(resolvePhotoUrl(uploaded), url);
+    // The next pass, for the store that uses it, releases the older one.
+    await hydratePhotos({ photoSha: uploaded, snapshots: {} });
+    assert.equal(resolvePhotoUrl(stored), undefined);
+    assert.equal(resolvePhotoUrl(uploaded), url);
   });
 
   it("keeps a folder out of step when its data can't be taken", async () => {
