@@ -113,10 +113,15 @@
     display: none;
   }
 
+  /* The page takes html's background (base.css): white there, none on body. */
+  html:has(.cv-sheet) {
+    background: #fff;
+  }
+
   html:has(.cv-sheet) body {
     min-height: 0;
     padding: 0;
-    background: #fff;
+    background: none;
   }
 
   .cv-sheet {
