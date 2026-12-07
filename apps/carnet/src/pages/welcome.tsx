@@ -79,13 +79,7 @@ function Path({
       <span className={styles.pathTitle}>
         {title}
         <Icon
-          name={
-            expanded === undefined
-              ? "arrowRight"
-              : expanded
-                ? "chevronDown"
-                : "chevronRight"
-          }
+          name={expanded ? "chevronDown" : "chevronRight"}
           size="sm"
           className={styles.pathArrow}
         />
@@ -328,8 +322,9 @@ export default function Welcome() {
         </div>
 
         <div className={styles.paths}>
+          {/* Tinted as the fastest way in, until the other path is open. */}
           <Path
-            primary
+            primary={!writing}
             icon="upload"
             title={t("welcome.importMyExistingCv")}
             badge={t("welcome.fastest")}

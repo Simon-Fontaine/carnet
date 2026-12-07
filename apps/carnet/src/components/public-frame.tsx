@@ -67,7 +67,9 @@ export function PublicFrame({
           </ul>
         </div>
         <div className={styles.footerBottom}>
-          <Credit />
+          <div className={styles.creditRow}>
+            <Credit />
+          </div>
         </div>
       </footer>
     </div>

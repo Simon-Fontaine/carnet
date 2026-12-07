@@ -66,6 +66,16 @@ async function shoot(page: Page, name: string, lang: string) {
   for (const toast of await toasts.all())
     await toast.getByRole("button").last().click();
   await expect(toasts).toHaveCount(0);
+  // Nor the demo's notice: the pictures' alt texts already say the data is
+  // fictional, and the page itself should take the space.
+  await page
+    .getByRole("status")
+    .filter({
+      hasText: /Vous explorez Carnet|You are exploring Carnet/,
+    })
+    .evaluateAll((notices) => {
+      for (const notice of notices) (notice as HTMLElement).hidden = true;
+    });
   const onPhone = name.endsWith("-phone");
   let light: Buffer | undefined;
   for (const theme of themes) {

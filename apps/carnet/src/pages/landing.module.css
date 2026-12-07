@@ -272,21 +272,27 @@
     }
   }
 
-  /* From 640 px the phone stands on its own, in a device frame; below, the
-     desktop shot takes its place on an ordinary stage. */
+  /* From 640 px the phone stands on its own, in a device frame over a soft
+     pool of shade; below, the desktop shot takes its place on an ordinary
+     stage. */
   .stageDevice {
     @media (min-width: 40rem) {
       display: flex;
       justify-content: center;
       border: 0;
       background-color: transparent;
-      padding: 0;
+      background-image: radial-gradient(
+        closest-side,
+        var(--sunken),
+        transparent
+      );
+      padding: 1rem 0;
     }
   }
 
   .phoneShot {
     @media (min-width: 40rem) {
-      width: 17rem;
+      width: 19.5rem;
       border-radius: 2.25rem;
       border: 1px solid var(--line-strong);
       background-color: var(--surface);

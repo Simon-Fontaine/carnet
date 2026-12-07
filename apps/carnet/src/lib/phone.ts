@@ -4,6 +4,8 @@
  * profile keeps a single string, so a number saved before this module still
  * loads, and is only rewritten once edited.
  */
+import type { UiLang } from "@carnet/core/text";
+import { uiLang } from "~/i18n";
 
 export interface Country {
   /** ISO 3166-1 alpha-2, upper case. */
@@ -78,21 +80,37 @@ export const SUGGESTED = [
 export const countryOf = (iso: string): Country | undefined =>
   byIso.get(iso.toUpperCase());
 
-/** The visitor's country from their browser languages ("fr-BE" → BE), else Belgium. */
-export function defaultCountry(): string {
-  const langs =
-    typeof navigator === "undefined"
-      ? []
-      : (navigator.languages ?? [navigator.language]);
+/** No region among the browser's languages: Carnet's home in French, the UK in English. */
+const uiFallback: Record<UiLang, string> = { fr: "BE", en: "GB" };
+
+/**
+ * The country a new number starts in: the first region the browser's
+ * languages name ("fr-BE" → BE, "en-US" → US), else one for the
+ * interface's language. A bare "fr" or "en" names no country, so it isn't
+ * guessed (France, the United States).
+ */
+export function countryFromLanguages(
+  langs: readonly string[],
+  ui: UiLang,
+): string {
   for (const tag of langs) {
     try {
-      const region = new Intl.Locale(tag).maximize().region;
+      const region = new Intl.Locale(tag).region;
       if (region && byIso.has(region)) return region;
     } catch {
       // A malformed tag says nothing about the country.
     }
   }
-  return "BE";
+  return uiFallback[ui];
+}
+
+/** The visitor's country, from this browser's languages. */
+export function defaultCountry(ui: UiLang = uiLang()): string {
+  const langs =
+    typeof navigator === "undefined"
+      ? []
+      : (navigator.languages ?? [navigator.language]);
+  return countryFromLanguages(langs, ui);
 }
 
 /** Whether the text starts with an international prefix: "+" or "00". */

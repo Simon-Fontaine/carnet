@@ -4,6 +4,7 @@ import { buildScrubber } from "~/ai/privacy";
 import {
   COUNTRIES,
   countryForNumber,
+  countryFromLanguages,
   countryOf,
   formatNational,
   formatPhone,
@@ -43,6 +44,21 @@ describe("lib/phone", () => {
     });
     // Italy keeps its leading 0 abroad.
     assert.equal(parsePhone("+39 06 1234 5678").national, "0612345678");
+  });
+
+  it("starts a new number in the browser's region, else by interface language", () => {
+    assert.equal(countryFromLanguages(["fr-BE", "fr"], "fr"), "BE");
+    assert.equal(countryFromLanguages(["en-GB"], "en"), "GB");
+    assert.equal(countryFromLanguages(["en-US", "fr-FR"], "fr"), "US");
+    // The first language without a region doesn't hide a later one.
+    assert.equal(countryFromLanguages(["fr", "fr-CH"], "fr"), "CH");
+    assert.equal(countryFromLanguages(["nl", "en-CA"], "en"), "CA");
+    // Bare languages name no country: no France or United States guessed.
+    assert.equal(countryFromLanguages(["fr"], "en"), "GB");
+    assert.equal(countryFromLanguages(["en"], "fr"), "BE");
+    assert.equal(countryFromLanguages([], "fr"), "BE");
+    // Regions that aren't countries, and malformed tags, are skipped.
+    assert.equal(countryFromLanguages(["es-419", "not a tag"], "en"), "GB");
   });
 
   it("drops the trunk prefix of national numbers, for their country only", () => {
