@@ -324,317 +324,319 @@ export default function ProfilePage() {
           }
         />
 
-        <div className={styles.mobileJump}>
-          <Select
-            aria-label={t("profile.jumpToASection")}
-            value=""
-            onChange={(e) => {
-              if (e.target.value) jump(e.target.value);
-            }}
-          >
-            <option value="">{t("profile.jumpToASection2")}</option>
-            {parts.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        <div className={styles.layout}>
-          <nav
-            aria-label={t("profile.profileParts")}
-            className={styles.sideNav}
-          >
-            <div className={styles.sideNavSticky}>
+        <div className={styles.profileWrap}>
+          <div className={styles.mobileJump}>
+            <Select
+              aria-label={t("profile.jumpToASection")}
+              value=""
+              onChange={(e) => {
+                if (e.target.value) jump(e.target.value);
+              }}
+            >
+              <option value="">{t("profile.jumpToASection2")}</option>
               {parts.map(([id, label]) => (
-                <a
-                  key={id}
-                  href={`#${id}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    jump(id);
-                  }}
-                  className={styles.sideNavLink}
-                >
+                <option key={id} value={id}>
                   {label}
-                </a>
+                </option>
               ))}
-            </div>
-          </nav>
+            </Select>
+          </div>
 
-          <div className={styles.contentCol}>
-            <div className={styles.langCard}>
-              <div className={styles.langHeader}>
-                <span className={styles.langHeading} aria-hidden="true">
-                  {writing.languages.length > 1
-                    ? t("profile.profileLanguages")
-                    : t("profile.profileLanguage")}
-                </span>
-                <fieldset
-                  aria-label={t("profile.profileLanguages")}
-                  className={styles.langGroup}
-                >
-                  {writing.languages.map((code) => {
-                    const active =
-                      writing.shown.length === 1 && writing.shown[0] === code;
-                    return (
-                      <span key={code} className={styles.langChip}>
-                        <button
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setShown([code])}
-                          className={
-                            active
-                              ? styles.langChipBtnActive
-                              : styles.langChipBtn
-                          }
-                        >
-                          {displayLang(code, ui)}
-                        </button>
-                        {writing.languages.length > 1 && (
+          <div className={styles.layout}>
+            <nav
+              aria-label={t("profile.profileParts")}
+              className={styles.sideNav}
+            >
+              <div className={styles.sideNavSticky}>
+                {parts.map(([id, label]) => (
+                  <a
+                    key={id}
+                    href={`#${id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      jump(id);
+                    }}
+                    className={styles.sideNavLink}
+                  >
+                    {label}
+                  </a>
+                ))}
+              </div>
+            </nav>
+
+            <div className={styles.contentCol}>
+              <div className={styles.langCard}>
+                <div className={styles.langHeader}>
+                  <span className={styles.langHeading} aria-hidden="true">
+                    {writing.languages.length > 1
+                      ? t("profile.profileLanguages")
+                      : t("profile.profileLanguage")}
+                  </span>
+                  <fieldset
+                    aria-label={t("profile.profileLanguages")}
+                    className={styles.langGroup}
+                  >
+                    {writing.languages.map((code) => {
+                      const active =
+                        writing.shown.length === 1 && writing.shown[0] === code;
+                      return (
+                        <span key={code} className={styles.langChip}>
                           <button
                             type="button"
-                            aria-label={t("profile.remove", {
-                              code: displayLang(code, ui),
-                            })}
-                            onClick={() => removeLanguage(code)}
-                            className={styles.langChipRemove}
+                            aria-pressed={active}
+                            onClick={() => setShown([code])}
+                            className={
+                              active
+                                ? styles.langChipBtnActive
+                                : styles.langChipBtn
+                            }
                           >
-                            <Icon name="x" size="xs" />
-                          </button>
-                        )}
-                      </span>
-                    );
-                  })}
-                  {writing.languages.length === 2 && (
-                    <Button
-                      size="sm"
-                      variant={
-                        writing.shown.length === 2 ? "secondary" : "ghost"
-                      }
-                      aria-pressed={writing.shown.length === 2}
-                      className={
-                        writing.shown.length === 2
-                          ? styles.sideBySideActive
-                          : undefined
-                      }
-                      onClick={() =>
-                        setShown([writing.languages[0], writing.languages[1]])
-                      }
-                    >
-                      {t("profile.sideBySide")}
-                    </Button>
-                  )}
-                  {writing.languages.length > 2 && (
-                    <Select
-                      size="sm"
-                      aria-label={t("profile.compareSideBySideWith")}
-                      value={writing.shown[1] ?? ""}
-                      onChange={(e) => {
-                        const target = e.target.value;
-                        setShown(
-                          target
-                            ? [writing.shown[0], target]
-                            : [writing.shown[0]],
-                        );
-                      }}
-                      className={styles.compareSelect}
-                    >
-                      <option value="">{t("profile.compareWith")}</option>
-                      {writing.languages
-                        .filter((l) => l !== writing.shown[0])
-                        .map((code) => (
-                          <option key={code} value={code}>
                             {displayLang(code, ui)}
-                          </option>
-                        ))}
-                    </Select>
-                  )}
-                  <AddLanguageMenu
-                    existing={writing.languages}
-                    onAdd={addLanguage}
-                  />
-                </fieldset>
-              </div>
-              <p className={styles.faintText}>
-                {writing.languages.length > 1
-                  ? t("profile.eachCvTakesTextsIn")
-                  : t("profile.aCvInAnotherLanguage")}
-              </p>
-              {missing &&
-                (missing.count ? (
-                  <div className={styles.missingRow}>
-                    <span className={styles.missingLabel}>
-                      <span aria-hidden="true" className={styles.amberDot} />
-                      {tPlural("profile.untranslatedCount", missing.count)}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon="arrowRight"
-                      onClick={nextMissing}
-                    >
-                      {t("profile.goToTheNextOne")}
-                    </Button>
-                  </div>
-                ) : (
-                  <p className={styles.translatedOk}>
-                    <Icon name="check" size="sm" />
-                    {t("profile.everythingIsTranslated")}
-                  </p>
-                ))}
-            </div>
-
-            <Card
-              id="identity"
-              title={t("profile.identity")}
-              description={t("profile.atTheTopOfEvery")}
-            >
-              <div className={styles.fieldStack}>
-                <PhotoField photoSha={photoSha} />
-                <PlainField
-                  label={t("profile.fullName")}
-                  maxLength={100}
-                  autoComplete="name"
-                  value={profile.name}
-                  onChange={(name) =>
-                    update((p) => {
-                      p.name = name;
-                    })
-                  }
-                />
-                <TextField
-                  label={t("profile.headline")}
-                  hint={t("profile.underYourNameEG")}
-                  maxLength={200}
-                  value={profile.headline}
-                  onChange={(headline) =>
-                    update((p) => {
-                      p.headline = headline ?? "";
-                    })
-                  }
-                />
-                <TextField
-                  label={t("profile.summary")}
-                  hint={t("profile.aFewLinesEachCv")}
-                  multiline
-                  value={profile.summary}
-                  onChange={(summary) =>
-                    update((p) => assign(p, "summary", summary))
-                  }
-                />
-              </div>
-            </Card>
-
-            <Card
-              id="contact"
-              title={t("profile.contactDetails")}
-              description={t("profile.underYourNameOnYour")}
-            >
-              <div className={styles.fieldStack}>
-                <div className={styles.twoCol}>
-                  <PlainField
-                    label={t("common.email")}
-                    type="email"
-                    autoComplete="email"
-                    maxLength={200}
-                    value={contact.email}
-                    onChange={(email) =>
-                      update((p) =>
-                        assign(p.contact, "email", email || undefined),
-                      )
-                    }
-                  />
-                  <PlainField
-                    label={t("common.phone")}
-                    hint={t("profile.eachCvShowsItOr")}
-                    type="tel"
-                    autoComplete="tel"
-                    maxLength={40}
-                    value={contact.phone}
-                    onChange={(phone) =>
-                      update((p) =>
-                        assign(p.contact, "phone", phone || undefined),
-                      )
-                    }
-                  />
+                          </button>
+                          {writing.languages.length > 1 && (
+                            <button
+                              type="button"
+                              aria-label={t("profile.remove", {
+                                code: displayLang(code, ui),
+                              })}
+                              onClick={() => removeLanguage(code)}
+                              className={styles.langChipRemove}
+                            >
+                              <Icon name="x" size="xs" />
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
+                    {writing.languages.length === 2 && (
+                      <Button
+                        size="sm"
+                        variant={
+                          writing.shown.length === 2 ? "secondary" : "ghost"
+                        }
+                        aria-pressed={writing.shown.length === 2}
+                        className={
+                          writing.shown.length === 2
+                            ? styles.sideBySideActive
+                            : undefined
+                        }
+                        onClick={() =>
+                          setShown([writing.languages[0], writing.languages[1]])
+                        }
+                      >
+                        {t("profile.sideBySide")}
+                      </Button>
+                    )}
+                    {writing.languages.length > 2 && (
+                      <Select
+                        size="sm"
+                        aria-label={t("profile.compareSideBySideWith")}
+                        value={writing.shown[1] ?? ""}
+                        onChange={(e) => {
+                          const target = e.target.value;
+                          setShown(
+                            target
+                              ? [writing.shown[0], target]
+                              : [writing.shown[0]],
+                          );
+                        }}
+                        className={styles.compareSelect}
+                      >
+                        <option value="">{t("profile.compareWith")}</option>
+                        {writing.languages
+                          .filter((l) => l !== writing.shown[0])
+                          .map((code) => (
+                            <option key={code} value={code}>
+                              {displayLang(code, ui)}
+                            </option>
+                          ))}
+                      </Select>
+                    )}
+                    <AddLanguageMenu
+                      existing={writing.languages}
+                      onAdd={addLanguage}
+                    />
+                  </fieldset>
                 </div>
+                <p className={styles.faintText}>
+                  {writing.languages.length > 1
+                    ? t("profile.eachCvTakesTextsIn")
+                    : t("profile.aCvInAnotherLanguage")}
+                </p>
+                {missing &&
+                  (missing.count ? (
+                    <div className={styles.missingRow}>
+                      <span className={styles.missingLabel}>
+                        <span aria-hidden="true" className={styles.amberDot} />
+                        {tPlural("profile.untranslatedCount", missing.count)}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon="arrowRight"
+                        onClick={nextMissing}
+                      >
+                        {t("profile.goToTheNextOne")}
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className={styles.translatedOk}>
+                      <Icon name="check" size="sm" />
+                      {t("profile.everythingIsTranslated")}
+                    </p>
+                  ))}
+              </div>
+
+              <Card
+                id="identity"
+                title={t("profile.identity")}
+                description={t("profile.atTheTopOfEvery")}
+              >
                 <div className={styles.fieldStack}>
-                  <TextField
-                    label={t("common.city")}
-                    maxLength={80}
-                    value={contact.location?.city}
-                    onChange={(city) =>
-                      update((p) =>
-                        assign(
-                          p.contact,
-                          "location",
-                          placeOf(city, p.contact.location?.country),
-                        ),
-                      )
+                  <PhotoField photoSha={photoSha} />
+                  <PlainField
+                    label={t("profile.fullName")}
+                    maxLength={100}
+                    autoComplete="name"
+                    value={profile.name}
+                    onChange={(name) =>
+                      update((p) => {
+                        p.name = name;
+                      })
                     }
                   />
                   <TextField
-                    label={t("profile.country")}
-                    maxLength={80}
-                    value={contact.location?.country}
-                    onChange={(country) =>
-                      update((p) =>
-                        assign(
-                          p.contact,
-                          "location",
-                          placeOf(p.contact.location?.city, country),
-                        ),
-                      )
+                    label={t("profile.headline")}
+                    hint={t("profile.underYourNameEG")}
+                    maxLength={200}
+                    value={profile.headline}
+                    onChange={(headline) =>
+                      update((p) => {
+                        p.headline = headline ?? "";
+                      })
+                    }
+                  />
+                  <TextField
+                    label={t("profile.summary")}
+                    hint={t("profile.aFewLinesEachCv")}
+                    multiline
+                    value={profile.summary}
+                    onChange={(summary) =>
+                      update((p) => assign(p, "summary", summary))
                     }
                   />
                 </div>
-                <UrlField
-                  label={t("profile.website")}
-                  value={contact.website}
-                  onChange={(website) =>
-                    update((p) => assign(p.contact, "website", website))
-                  }
+              </Card>
+
+              <Card
+                id="contact"
+                title={t("profile.contactDetails")}
+                description={t("profile.underYourNameOnYour")}
+              >
+                <div className={styles.fieldStack}>
+                  <div className={styles.twoCol}>
+                    <PlainField
+                      label={t("common.email")}
+                      type="email"
+                      autoComplete="email"
+                      maxLength={200}
+                      value={contact.email}
+                      onChange={(email) =>
+                        update((p) =>
+                          assign(p.contact, "email", email || undefined),
+                        )
+                      }
+                    />
+                    <PlainField
+                      label={t("common.phone")}
+                      hint={t("profile.eachCvShowsItOr")}
+                      type="tel"
+                      autoComplete="tel"
+                      maxLength={40}
+                      value={contact.phone}
+                      onChange={(phone) =>
+                        update((p) =>
+                          assign(p.contact, "phone", phone || undefined),
+                        )
+                      }
+                    />
+                  </div>
+                  <div className={styles.fieldStack}>
+                    <TextField
+                      label={t("common.city")}
+                      maxLength={80}
+                      value={contact.location?.city}
+                      onChange={(city) =>
+                        update((p) =>
+                          assign(
+                            p.contact,
+                            "location",
+                            placeOf(city, p.contact.location?.country),
+                          ),
+                        )
+                      }
+                    />
+                    <TextField
+                      label={t("profile.country")}
+                      maxLength={80}
+                      value={contact.location?.country}
+                      onChange={(country) =>
+                        update((p) =>
+                          assign(
+                            p.contact,
+                            "location",
+                            placeOf(p.contact.location?.city, country),
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <UrlField
+                    label={t("profile.website")}
+                    value={contact.website}
+                    onChange={(website) =>
+                      update((p) => assign(p.contact, "website", website))
+                    }
+                  />
+                  <LinksField links={contact.links ?? []} update={update} />
+                </div>
+              </Card>
+
+              <SortableList
+                items={profile.sections}
+                getId={(s) => s.id}
+                onMove={(from, to) =>
+                  update((p) => {
+                    p.sections = move(p.sections, from, to);
+                  })
+                }
+              >
+                {(section, handle) => (
+                  <SectionBlock
+                    section={section}
+                    index={profile.sections.indexOf(section)}
+                    count={profile.sections.length}
+                    handle={handle}
+                    state={state}
+                    renaming={renaming === section.id}
+                    setRenaming={(on) => setRenaming(on ? section.id : null)}
+                  />
+                )}
+              </SortableList>
+
+              <div className={styles.addSectionBar}>
+                <AddSection
+                  profile={profile}
+                  update={update}
+                  onAdded={(id, rename) => {
+                    if (rename) setRenaming(id);
+                    setTimeout(() => jump(`s-${id}`), 50);
+                  }}
                 />
-                <LinksField links={contact.links ?? []} update={update} />
+                <p className={styles.faintText}>
+                  {t("profile.aNewSectionStaysHidden")}
+                </p>
               </div>
-            </Card>
-
-            <SortableList
-              items={profile.sections}
-              getId={(s) => s.id}
-              onMove={(from, to) =>
-                update((p) => {
-                  p.sections = move(p.sections, from, to);
-                })
-              }
-            >
-              {(section, handle) => (
-                <SectionBlock
-                  section={section}
-                  index={profile.sections.indexOf(section)}
-                  count={profile.sections.length}
-                  handle={handle}
-                  state={state}
-                  renaming={renaming === section.id}
-                  setRenaming={(on) => setRenaming(on ? section.id : null)}
-                />
-              )}
-            </SortableList>
-
-            <div className={styles.addSectionBar}>
-              <AddSection
-                profile={profile}
-                update={update}
-                onAdded={(id, rename) => {
-                  if (rename) setRenaming(id);
-                  setTimeout(() => jump(`s-${id}`), 50);
-                }}
-              />
-              <p className={styles.faintText}>
-                {t("profile.aNewSectionStaysHidden")}
-              </p>
             </div>
           </div>
         </div>

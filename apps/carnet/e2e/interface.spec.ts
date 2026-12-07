@@ -3,6 +3,7 @@
  * phone layout, the tablet sidebar, and offline use once visited.
  */
 import type { Locator, Page } from "@playwright/test";
+import type { Store } from "../src/lib/types";
 import {
   dismissConsent,
   draft,
@@ -15,6 +16,37 @@ import {
 import { focusCheck } from "./focus";
 
 test.use({ serviceWorkers: "block" });
+
+/** The demo with a long offer summary on one application: six bullets, so it folds. */
+function withOffer(demo: Store, id: string): Store {
+  return {
+    ...demo,
+    applications: demo.applications.map((a) =>
+      a.id === id
+        ? {
+            ...a,
+            offer: {
+              missions: [
+                "Piloter la stratégie réseaux sociaux",
+                "Produire des contenus éditoriaux mensuels",
+                "Suivre les indicateurs de campagne",
+              ],
+              requirements: [
+                "Expérience en communication digitale",
+                "Maîtrise des outils d'analyse",
+                "Excellente rédaction en français",
+              ],
+              keywords: ["Réseaux sociaux", "Éditorial", "Analytics"],
+              contract: "CDI · Temps plein",
+              language: "Français",
+              source: "text" as const,
+              savedAt: new Date().toISOString(),
+            },
+          }
+        : a,
+    ),
+  };
+}
 
 /**
  * The panel opens against its anchor: under it, or over it when there is no
@@ -213,6 +245,7 @@ test.describe("phone", () => {
   }) => {
     const demo = await startDemo(page);
     const app = demo.applications[0];
+    if (app) await writeStore(page, withOffer(demo, app.id));
     const paths: [string, string][] = [
       ["today", "/"],
       ["applications", "/applications"],
@@ -266,8 +299,26 @@ test.describe("phone", () => {
           const timeline = page.locator("section").filter({
             has: page.getByRole("heading", { name: "Suivi", exact: true }),
           });
-          const notesBox = await notes.boundingBox();
-          const timelineBox = await timeline.boundingBox();
+          const offer = page.locator("section").filter({
+            has: page.getByRole("heading", {
+              name: "Résumé de l'offre",
+              exact: true,
+            }),
+          });
+          // Long summaries fold to two bullets so Notes stays close.
+          await expect(
+            offer.getByRole("button", { name: /Afficher tout le résumé/ }),
+          ).toBeVisible();
+          await expect(offer.getByRole("listitem")).toHaveCount(2);
+          const [offerBox, notesBox, timelineBox] = await Promise.all([
+            offer.boundingBox(),
+            notes.boundingBox(),
+            timeline.boundingBox(),
+          ]);
+          expect(
+            offerBox?.y ?? Number.POSITIVE_INFINITY,
+            "Offer summary sits above Notes on phone",
+          ).toBeLessThan(notesBox?.y ?? 0);
           expect(
             notesBox?.y ?? Number.POSITIVE_INFINITY,
             "Notes sits above Timeline on phone",
@@ -331,6 +382,30 @@ test.describe("phone", () => {
     });
   });
 });
+
+/** Assert no visible non-separator, non-popover child bleeds outside its panel's horizontal bounds. */
+async function expectContained(panel: Locator, label: string) {
+  const leaks = await panel.evaluate((root) => {
+    const pRect = root.getBoundingClientRect();
+    const bad: string[] = [];
+    for (const el of root.querySelectorAll<HTMLElement>(
+      "a, button, input, select, textarea, svg, [role='radiogroup']",
+    )) {
+      if (el.closest("[popover], [role='separator']")) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden") continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (r.left < pRect.left - 1 || r.right > pRect.right + 1) {
+        bad.push(
+          `${el.tagName.toLowerCase()}(${el.getAttribute("aria-label") || el.textContent?.trim().slice(0, 24) || ""}) [${Math.round(r.left)}..${Math.round(r.right)}] vs panel [${Math.round(pRect.left)}..${Math.round(pRect.right)}]`,
+        );
+      }
+    }
+    return bad;
+  });
+  expect(leaks, `${label} horizontal containment`).toEqual([]);
+}
 
 test.describe("desktop light and dark", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -526,68 +601,142 @@ test.describe("desktop light and dark", () => {
   }) => {
     const demo = await startDemo(page);
 
-    await test.step("Settings: sticky nav, InfoPopover disclosure, single-provider AI form", async () => {
+    await test.step("Settings: card spacing harmony, icon alignment, InfoPopover hover-preview + click-to-pin", async () => {
       await page.goto("/settings");
       await settled(page);
       await expect(
         page.getByRole("navigation", { name: "Sections des réglages" }),
       ).toBeVisible();
-      // Click-triggered InfoPopover opens and closes cleanly with Escape.
-      await page
-        .getByRole("button", { name: "À propos du stockage local" })
-        .click();
-      const popover = page.locator("[popover]:popover-open");
+
+      // 1. Divided card headers have symmetrical top/bottom padding and uniform height.
+      const headerMetrics = await page.evaluate(() => {
+        const ids = ["backup", "assistant", "preferences"];
+        return ids.map((id) => {
+          const card = document.getElementById(id);
+          const header = card?.querySelector(":scope > header");
+          const heading = header?.querySelector("h2");
+          if (!header || !heading) return null;
+          const hRect = header.getBoundingClientRect();
+          const tRect = heading.getBoundingClientRect();
+          return {
+            id,
+            height: hRect.height,
+            topGap: tRect.top - hRect.top,
+            bottomGap: hRect.bottom - tRect.bottom,
+          };
+        });
+      });
+      for (const m of headerMetrics) {
+        expect(m, "divided card header present").not.toBeNull();
+        if (!m) continue;
+        expect(
+          Math.abs(m.topGap - m.bottomGap),
+          `${m.id} vertical header padding symmetry`,
+        ).toBeLessThanOrEqual(2);
+        expect(
+          m.bottomGap,
+          `${m.id} breathing room above divider`,
+        ).toBeGreaterThanOrEqual(10);
+      }
+      const heights = headerMetrics.map((m) => m?.height ?? 0);
+      expect(
+        Math.max(...heights) - Math.min(...heights),
+        "uniform flush card header height",
+      ).toBeLessThanOrEqual(2);
+
+      // 2. Right-aligned info icon in Vos données header lines up vertically with status row info icon.
+      const headerInfo = page.getByRole("button", {
+        name: "À propos du stockage local",
+      });
+      const rowInfo = page.getByRole("button", {
+        name: "À propos de la protection du stockage",
+      });
+      const headerInfoBox = await headerInfo.boundingBox();
+      const rowInfoBox = await rowInfo.boundingBox();
+      expect(headerInfoBox).not.toBeNull();
+      expect(rowInfoBox).not.toBeNull();
+      if (headerInfoBox && rowInfoBox) {
+        const headerCenterX = headerInfoBox.x + headerInfoBox.width / 2;
+        const rowCenterX = rowInfoBox.x + rowInfoBox.width / 2;
+        expect(
+          Math.abs(headerCenterX - rowCenterX),
+          "stacked info icons vertically aligned",
+        ).toBeLessThanOrEqual(1);
+      }
+
+      // 3. InfoPopover: hover previews, grace bridge keeps it open when moving into panel, leaving closes it.
+      const popover = page.locator("[popover='auto']:popover-open");
+      await headerInfo.hover();
       await expect(popover).toBeVisible();
       await expect(popover.getByText(/dans ce navigateur/)).toBeVisible();
+      // Move pointer into popover over its Profil link: stays open.
+      await popover.getByRole("link", { name: "Profil" }).hover();
+      await page.waitForTimeout(250);
+      await expect(popover).toBeVisible();
+      // Move away to neutral heading: closes cleanly after grace period.
+      await page.getByRole("heading", { name: "Réglages", level: 1 }).hover();
+      await expect(popover).toHaveCount(0);
+
+      // 4. InfoPopover: hovering then clicking pins it open even after mouse moves away.
+      await headerInfo.hover();
+      await expect(popover).toBeVisible();
+      await headerInfo.click();
+      await expect(headerInfo).toHaveAttribute("data-pinned", "");
+      await page.getByRole("heading", { name: "Réglages", level: 1 }).hover();
+      await page.waitForTimeout(250);
+      await expect(popover).toBeVisible();
+      // Clicking the trigger while pinned toggles it off cleanly.
+      await headerInfo.click();
+      await expect(popover).toHaveCount(0);
+      // Pin again and dismiss with Escape.
+      await headerInfo.click();
+      await expect(popover).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(popover).toHaveCount(0);
 
+      // Capture FR light & dark, then EN light & dark for visual harmony audit.
+      await page.mouse.move(10, 10);
+      await page.evaluate(() =>
+        (document.activeElement as HTMLElement)?.blur(),
+      );
       await page.screenshot({
-        path: test.info().outputPath("desktop-light-settings.png"),
+        path: test.info().outputPath("desktop-light-settings-fr.png"),
         fullPage: true,
         animations: "disabled",
       });
       await page.getByRole("radio", { name: "Sombre" }).first().click();
       await expect(page.locator("html")).toHaveClass(/\bdark\b/);
       await page.screenshot({
-        path: test.info().outputPath("desktop-dark-settings.png"),
+        path: test.info().outputPath("desktop-dark-settings-fr.png"),
         fullPage: true,
         animations: "disabled",
       });
-      await page.getByRole("radio", { name: "Clair" }).first().click();
+      await page.getByRole("radio", { name: "EN" }).first().click();
+      await expect(
+        page.getByRole("heading", { name: "Settings", level: 1 }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: test.info().outputPath("desktop-dark-settings-en.png"),
+        fullPage: true,
+        animations: "disabled",
+      });
+      await page.getByRole("radio", { name: "Light" }).first().click();
       await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+      await page.screenshot({
+        path: test.info().outputPath("desktop-light-settings-en.png"),
+        fullPage: true,
+        animations: "disabled",
+      });
+      // Switch back to FR for remaining checks.
+      await page.getByRole("radio", { name: "FR" }).first().click();
+      await expect(
+        page.getByRole("heading", { name: "Réglages", level: 1 }),
+      ).toBeVisible();
     });
 
     await test.step("Application Detail: Offer Summary & Notes prominent above the fold, collapsible summary", async () => {
       const target = demo.applications[0];
-      const withOffer = {
-        ...demo,
-        applications: demo.applications.map((a) =>
-          a.id === target.id
-            ? {
-                ...a,
-                offer: {
-                  missions: [
-                    "Piloter la stratégie réseaux sociaux",
-                    "Produire des contenus éditoriaux mensuels",
-                    "Suivre les indicateurs de campagne",
-                  ],
-                  requirements: [
-                    "Expérience en communication digitale",
-                    "Maîtrise des outils d'analyse",
-                    "Excellente rédaction en français",
-                  ],
-                  keywords: ["Réseaux sociaux", "Éditorial", "Analytics"],
-                  contract: "CDI · Temps plein",
-                  language: "Français",
-                  source: "text" as const,
-                  savedAt: new Date().toISOString(),
-                },
-              }
-            : a,
-        ),
-      };
-      await writeStore(page, withOffer);
+      await writeStore(page, withOffer(demo, target.id));
       await page.goto(`/applications/${target.id}`);
       await settled(page);
 
@@ -640,11 +789,23 @@ test.describe("desktop light and dark", () => {
         path: test.info().outputPath("desktop-dark-application.png"),
         animations: "disabled",
       });
-      await page.getByRole("radio", { name: "Clair" }).first().click();
+      await page.getByRole("radio", { name: "EN" }).first().click();
+      await expect(
+        page.getByRole("heading", { name: "Offer summary", exact: true }),
+      ).toBeVisible();
+      await page.getByRole("radio", { name: "Light" }).first().click();
       await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+      await page.screenshot({
+        path: test.info().outputPath("desktop-light-application-en.png"),
+        animations: "disabled",
+      });
+      await page.getByRole("radio", { name: "FR" }).first().click();
+      await expect(
+        page.getByRole("heading", { name: "Résumé de l'offre", exact: true }),
+      ).toBeVisible();
     });
 
-    await test.step("Main sidebar: keyboard resize, double-click reset, collapse & reload persistence", async () => {
+    await test.step("Main sidebar: containment at min width & retraction, keyboard resize, collapsed tooltips & persistence", async () => {
       await page.goto("/");
       await settled(page);
       const sidebar = page.locator("aside").filter({
@@ -656,59 +817,163 @@ test.describe("desktop light and dark", () => {
       await expect(handle).toBeVisible();
       const initialW = (await sidebar.boundingBox())?.width ?? 0;
       expect(Math.round(initialW)).toBe(240);
+      await expectContained(sidebar, "sidebar default width (FR)");
 
-      // Keyboard ArrowRight (+16px) and Shift+ArrowRight (+48px) => 304px.
+      // Snap to minimum width (216px): footer controls & CTA stay strictly inside sidebar bounds.
+      await handle.focus();
+      await page.keyboard.press("Home");
+      await expect
+        .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
+        .toBe(216);
+      await expectContained(sidebar, "sidebar minimum width 216px (FR)");
+      // The French CTA, the longest label, still reads in full.
+      const ctaLabel = sidebar
+        .getByRole("button", { name: "Nouvelle candidature" })
+        .locator("span")
+        .first();
+      expect(
+        await ctaLabel.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        "CTA label fits at minimum width",
+      ).toBe(true);
+      await page.screenshot({
+        path: test.info().outputPath("desktop-narrow-sidebar-fr.png"),
+        animations: "disabled",
+      });
+
+      // Drag leftward past collapseThreshold (132px): stays contained during drag & snaps to 64px.
+      const hBox = await handle.boundingBox();
+      if (!hBox) throw new Error("Sidebar resize handle missing");
+      await page.mouse.move(hBox.x + hBox.width / 2, hBox.y + 180);
+      await page.mouse.down();
+      await page.mouse.move(160, hBox.y + 180, { steps: 4 });
+      await expectContained(sidebar, "sidebar during retraction drag");
+      await page.mouse.move(100, hBox.y + 180, { steps: 4 });
+      await page.mouse.up();
+      await expect
+        .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
+        .toBe(64);
+      await expectContained(sidebar, "sidebar collapsed via drag");
+
+      // Collapsed sidebar tooltips appear to the right of the 64px rail for every icon-only control.
+      const sBox = await sidebar.boundingBox();
+      if (!sBox) throw new Error("Sidebar missing");
+      const tooltip = page.getByRole("tooltip");
+      for (const target of [
+        {
+          locator: sidebar.getByRole("link", { name: /Candidatures/ }),
+          expected: "Candidatures",
+        },
+        {
+          locator: sidebar.getByRole("button", { name: /^Accès rapide/ }),
+          expected: /Accès rapide/,
+        },
+        {
+          locator: sidebar.getByRole("button", { name: "Assistant" }),
+          expected: "Assistant",
+        },
+        {
+          locator: sidebar.getByRole("link", { name: "Réglages" }),
+          expected: "Réglages",
+        },
+        {
+          locator: sidebar.getByRole("button", {
+            name: "Affichage et confidentialité",
+          }),
+          expected: "Affichage et confidentialité",
+        },
+        {
+          locator: sidebar.getByRole("button", {
+            name: "Agrandir le menu latéral",
+          }),
+          expected: "Agrandir le menu latéral",
+        },
+      ]) {
+        await target.locator.hover();
+        await expect(tooltip).toBeVisible();
+        await expect(tooltip).toHaveText(target.expected);
+        const tBox = await tooltip.boundingBox();
+        expect(
+          tBox?.x ?? 0,
+          `tooltip ${String(target.expected)} sits right of the rail`,
+        ).toBeGreaterThanOrEqual(sBox.x + sBox.width - 1);
+      }
+      // Capture collapsed sidebar with active tooltip on Quick-Jump (showing Ctrl K shortcut).
+      await sidebar.getByRole("button", { name: /^Accès rapide/ }).hover();
+      await expect(tooltip).toContainText("Ctrl K");
+      await page.screenshot({
+        path: test.info().outputPath("desktop-collapsed-sidebar-tooltip.png"),
+        animations: "disabled",
+      });
+
+      // Collapsed state persists across reload.
+      await page.reload();
+      await settled(page);
+      await expect
+        .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
+        .toBe(64);
+
+      // Expand back, resize via keyboard (+16 + 48 => 304px), persist, double-click reset to 240px.
+      await page
+        .getByRole("button", { name: "Agrandir le menu latéral" })
+        .click();
+      await expect
+        .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
+        .toBe(216);
+      await handle.dblclick();
+      await expect
+        .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
+        .toBe(240);
       await handle.focus();
       await page.keyboard.press("ArrowRight");
       await page.keyboard.press("Shift+ArrowRight");
       await expect
         .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
         .toBe(304);
-
-      // Width persists across reload.
       await page.reload();
       await settled(page);
       await expect
         .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
         .toBe(304);
-
-      // Double-click handle resets to default 240px.
       await handle.dblclick();
-      await expect
-        .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
-        .toBe(240);
-
-      // Collapse to 64px icon rail and verify persistence across reload.
-      await page
-        .getByRole("button", { name: "Réduire le menu latéral" })
-        .click();
-      await expect
-        .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
-        .toBe(64);
-      await page.reload();
-      await settled(page);
-      await expect
-        .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
-        .toBe(64);
-
-      // Expand back to 240px.
-      await page
-        .getByRole("button", { name: "Agrandir le menu latéral" })
-        .click();
       await expect
         .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
         .toBe(240);
     });
 
-    await test.step("Docked AI Assistant & Editor side panels resize and persist", async () => {
+    await test.step("Docked AI Assistant & Editor side panels resize, stay contained at min width, and persist", async () => {
       await page
         .getByRole("button", { name: "Assistant", exact: true })
         .click();
       const assistant = page.locator('aside[aria-label="Assistant"]');
       await expect(assistant).toBeVisible();
+      // The panel loads lazily: check its real content, not the spinner.
+      await expect(
+        assistant.getByRole("button", { name: "Fermer l'assistant" }),
+      ).toBeVisible();
       const handle = page.getByRole("separator", {
         name: "Redimensionner le panneau Assistant",
       });
+
+      // Snap assistant to min width (300px): French connect buttons wrap cleanly inside panel.
+      await handle.focus();
+      await page.keyboard.press("Home");
+      await expect
+        .poll(async () =>
+          Math.round((await assistant.boundingBox())?.width ?? 0),
+        )
+        .toBe(300);
+      await expectContained(assistant, "assistant minimum width 300px (FR)");
+      await page.screenshot({
+        path: test.info().outputPath("desktop-narrow-assistant-fr.png"),
+        animations: "disabled",
+      });
+      await handle.dblclick();
+      await expect
+        .poll(async () =>
+          Math.round((await assistant.boundingBox())?.width ?? 0),
+        )
+        .toBe(384);
+
       // Drag left edge 60px leftward => widens assistant from 384px to ~444px.
       const hBox = await handle.boundingBox();
       if (!hBox) throw new Error("Assistant resize handle missing");
@@ -721,7 +986,7 @@ test.describe("desktop light and dark", () => {
       const widened = Math.round((await assistant.boundingBox())?.width ?? 0);
       expect(widened).toBeGreaterThanOrEqual(430);
 
-      // Editor Assistant shares the persisted width; Editor left panel resizes independently.
+      // Editor Assistant shares the persisted width; Editor left panel resizes and stays contained at min width.
       const cv = draft(demo, "cv");
       await page.goto(`/editor/${cv.id}`);
       await settled(page);
@@ -736,7 +1001,7 @@ test.describe("desktop light and dark", () => {
       );
       expect(Math.abs(editorAssistantW - widened)).toBeLessThanOrEqual(2);
 
-      // Editor left Content panel: open, keyboard resize, and double-click reset.
+      // Editor left Content panel: open, check containment at min width (240px), keyboard resize, reset.
       await header
         .getByRole("button", { name: "Contenu", exact: true })
         .click();
@@ -745,6 +1010,35 @@ test.describe("desktop light and dark", () => {
       const leftHandle = page.getByRole("separator", {
         name: "Redimensionner le panneau latéral",
       });
+      await leftHandle.focus();
+      await page.keyboard.press("Home");
+      await expect
+        .poll(async () =>
+          Math.round((await leftDrawer.boundingBox())?.width ?? 0),
+        )
+        .toBe(240);
+      await expectContained(leftDrawer, "editor CV left drawer 240px (FR)");
+
+      // Also verify Letter left drawer (Place + Date stack cleanly at 240px).
+      const letter = draft(demo, "letter");
+      await page.goto(`/editor/${letter.id}`);
+      await settled(page);
+      const letterDrawer = page.locator('aside[aria-label="Contenu"]');
+      await expect(letterDrawer).toBeVisible();
+      await expectContained(
+        letterDrawer,
+        "editor Letter left drawer 240px (FR)",
+      );
+
+      // Return to CV and verify keyboard resize + double-click reset.
+      await page.goto(`/editor/${cv.id}`);
+      await settled(page);
+      await leftHandle.dblclick();
+      await expect
+        .poll(async () =>
+          Math.round((await leftDrawer.boundingBox())?.width ?? 0),
+        )
+        .toBe(320);
       await leftHandle.focus();
       await page.keyboard.press("Shift+ArrowRight");
       await expect
@@ -765,11 +1059,25 @@ test.describe("desktop light and dark", () => {
         .dblclick();
     });
 
-    await test.step("Report Options sidebar collapses for full-width landscape A4 preview", async () => {
+    await test.step("Report Options sidebar stays contained at min width and collapses for full-width landscape A4 preview", async () => {
       await page.goto("/report");
       await settled(page);
       const options = page.locator('aside[aria-label="Options du relevé"]');
       await expect(options).toBeVisible();
+      const reportHandle = page.getByRole("separator", {
+        name: "Redimensionner les options du relevé",
+      });
+      await reportHandle.focus();
+      await page.keyboard.press("Home");
+      await expect
+        .poll(async () => Math.round((await options.boundingBox())?.width ?? 0))
+        .toBe(220);
+      await expectContained(options, "report options minimum width 220px (FR)");
+      await reportHandle.dblclick();
+      await expect
+        .poll(async () => Math.round((await options.boundingBox())?.width ?? 0))
+        .toBe(288);
+
       const sheetBefore = await page
         .locator(".report")
         .first()
@@ -838,6 +1146,16 @@ test.describe("tablet", () => {
     await sidebar.screenshot({
       path: test.info().outputPath("tablet-sidebar.png"),
     });
+    // Hovering an icon in the tablet icon rail shows its tooltip to the right.
+    const tabletBox = await sidebar.boundingBox();
+    await sidebar.getByRole("link", { name: /Candidatures/ }).hover();
+    const tooltip = page.getByRole("tooltip");
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText("Candidatures");
+    const tipBox = await tooltip.boundingBox();
+    expect(tipBox?.x ?? 0).toBeGreaterThanOrEqual(
+      (tabletBox?.x ?? 0) + (tabletBox?.width ?? 0) - 1,
+    );
   });
 });
 

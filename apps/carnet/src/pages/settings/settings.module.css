@@ -2,13 +2,17 @@
 
 /* Settings page layout: sticky anchor rail, grouped setting rows, compact danger zone. */
 @layer features {
+  .settingsWrap {
+    container-type: inline-size;
+  }
+
   .mobileJump {
     margin-bottom: 1.25rem;
     display: flex;
     flex-wrap: wrap;
     gap: 0.375rem;
 
-    @media (min-width: 64rem) {
+    @container (width >= 48rem) {
       display: none;
     }
   }
@@ -42,7 +46,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 2.5rem;
 
-    @media (min-width: 64rem) {
+    @container (width >= 48rem) {
       grid-template-columns: 12rem minmax(0, 48rem);
     }
   }
@@ -50,7 +54,7 @@
   .sideNav {
     display: none;
 
-    @media (min-width: 64rem) {
+    @container (width >= 48rem) {
       display: block;
     }
   }
@@ -111,10 +115,6 @@
     scroll-margin-top: 1.5rem;
   }
 
-  .cardBodyFlush {
-    padding: 0;
-  }
-
   .aiLoading {
     display: flex;
     justify-content: center;
@@ -126,7 +126,6 @@
   .rowList {
     display: flex;
     flex-direction: column;
-    border-top: 1px solid var(--line);
 
     & > * + * {
       border-top: 1px solid var(--line);
@@ -208,6 +207,8 @@
   }
 
   .protectionGroup {
+    margin-block: -0.1875rem;
+    margin-right: -0.375rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -342,6 +343,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem 1.25rem;
+  }
+
+  .dangerBtn {
+    margin-right: -0.5rem;
   }
 
   .dangerTitle {

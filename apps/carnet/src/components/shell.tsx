@@ -39,6 +39,7 @@ import {
   Logo,
   ThemeSwitch,
 } from "./shell-controls";
+import { Tooltip } from "./tooltip";
 import { Tour } from "./tour";
 import { buttonClass, IconButton, Spinner } from "./ui";
 
@@ -138,58 +139,64 @@ function NavLink({
   item,
   count,
   active,
+  iconOnly,
 }: {
   item: NavItem;
   count?: number;
   active: boolean;
+  iconOnly: boolean;
 }) {
   const label = item.label();
   return (
-    <Link
-      href={item.href}
-      title={label}
-      aria-current={active ? "page" : undefined}
-      data-tour={item.href}
-      className={navClass(active)}
-    >
-      <Icon name={item.icon} className={styles.navIcon} />
-      <span className={styles.navLabel}>{label}</span>
-      <span className={styles.srOnlyCompact}>{label}</span>
-      {item.count && count ? (
-        <IconCount
-          kind={item.count}
-          count={count}
-          className={styles.iconCountNav}
-        />
-      ) : null}
-      {count ? (
-        <span
-          className={cn(styles.wideCount, active && styles.wideCountActive)}
-        >
-          {count}
-        </span>
-      ) : null}
-    </Link>
+    <Tooltip label={label} block disabled={!iconOnly}>
+      <Link
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        data-tour={item.href}
+        className={navClass(active)}
+      >
+        <Icon name={item.icon} className={styles.navIcon} />
+        <span className={styles.navLabel}>{label}</span>
+        <span className={styles.srOnlyCompact}>{label}</span>
+        {item.count && count ? (
+          <IconCount
+            kind={item.count}
+            count={count}
+            className={styles.iconCountNav}
+          />
+        ) : null}
+        {count ? (
+          <span
+            className={cn(styles.wideCount, active && styles.wideCountActive)}
+          >
+            {count}
+          </span>
+        ) : null}
+      </Link>
+    </Tooltip>
   );
 }
 
 /** The assistant's switch, among the pages of the sidebar. */
-function AssistantButton() {
+function AssistantButton({ iconOnly }: { iconOnly: boolean }) {
   const { open } = useAssistant();
   const label = t("nav.assistant");
   return (
-    <button
-      type="button"
-      title={label}
-      aria-pressed={open}
-      data-tour="assistant"
-      onClick={toggleAssistant}
-      className={navClass(open)}
-    >
-      <Icon name="sparkles" className={styles.navIcon} />
-      <span className={cn(styles.navLabel, styles.navLabelLeft)}>{label}</span>
-      <span className={styles.srOnlyCompact}>{label}</span>
-    </button>
+    <Tooltip label={label} block disabled={!iconOnly}>
+      <button
+        type="button"
+        aria-pressed={open}
+        data-tour="assistant"
+        onClick={toggleAssistant}
+        className={navClass(open)}
+      >
+        <Icon name="sparkles" className={styles.navIcon} />
+        <span className={cn(styles.navLabel, styles.navLabelLeft)}>
+          {label}
+        </span>
+        <span className={styles.srOnlyCompact}>{label}</span>
+      </button>
+    </Tooltip>
   );
 }
 
@@ -362,7 +369,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const sidebar = useResizablePanel({
     key: "carnet-panel-sidebar",
     defaultWidth: 240,
-    min: 200,
+    // Wide enough for the French « Nouvelle candidature » to fit uncut.
+    min: 216,
     max: 340,
     maxViewportRatio: 0.3,
     collapseThreshold: 132,
@@ -370,6 +378,11 @@ export function Shell({ children }: { children: ReactNode }) {
   });
   // On phones the assistant covers the page: what is under it is out of reach.
   const covered = useMedia("(width < 48rem)") && assistant.open;
+  const compactRail = useMedia("(width < 64rem)");
+  const iconOnly = sidebar.collapsed || compactRail;
+  const collapseLabel = sidebar.collapsed
+    ? t("shell.expandSidebar")
+    : t("shell.collapseSidebar");
   const metrics = useStoreSelector(
     (s): ShellMetrics => ({
       today: attentionCount(s),
@@ -395,114 +408,151 @@ export function Shell({ children }: { children: ReactNode }) {
       </a>
       <aside
         className={styles.sidebar}
+        data-tooltip-edge=""
         data-collapsed={sidebar.collapsed ? "" : undefined}
         data-resizing={sidebar.resizing ? "" : undefined}
         style={{ "--sidebar-w": `${sidebar.width}px` } as CSSProperties}
       >
-        <div className={styles.sidebarHeader}>
-          <Logo collapsed={sidebar.collapsed} />
-          <IconButton
-            icon="panelLeft"
-            size="sm"
-            label={
-              sidebar.collapsed
-                ? t("shell.expandSidebar")
-                : t("shell.collapseSidebar")
-            }
-            aria-expanded={!sidebar.collapsed}
-            onClick={sidebar.toggleCollapsed}
-            className={styles.collapseBtn}
-          />
-        </div>
         <ResizeHandle
           bindings={sidebar.bindHandle("right")}
           label={t("shell.resizeSidebar")}
           title={t("shell.resizeHint")}
           className={styles.sidebarHandle}
         />
-        <button
-          type="button"
-          onClick={openNewApplication}
-          title={t("common.newApplication")}
-          className={buttonClass("primary", "md", styles.newAppBtn)}
-        >
-          <Icon name="plus" />
-          <span className={styles.wideLabel}>{t("common.newApplication")}</span>
-          <span className={styles.srOnlyCompact}>
-            {t("common.newApplication")}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={openQuickJump}
-          title={t("quickJump.title")}
-          className={styles.searchBtn}
-        >
-          <Icon name="search" size="sm" className={styles.searchIcon} />
-          <span className={styles.searchLabel}>{t("common.search")}</span>
-          <span className={styles.srOnlyCompact}>{t("quickJump.title")}</span>
-          <kbd className={styles.kbd}>Ctrl K</kbd>
-        </button>
-        <nav aria-label={t("shell.navigation")} className={styles.nav}>
-          {nav.map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              count={item.count ? counts[item.count] : undefined}
-              active={isActive(pathname, item.href)}
-            />
-          ))}
-        </nav>
-        <div className={styles.sidebarFooter}>
-          <div className={styles.nav}>
-            <AssistantButton />
-            <NavLink
-              item={settingsItem}
-              active={isActive(pathname, settingsItem.href)}
-            />
-          </div>
-          <div className={styles.compactMenuWrap}>
-            <Popover
-              button={(props) => (
-                <button
-                  type="button"
-                  {...props}
-                  title={t("shell.displayAndPrivacy")}
-                  aria-label={t("shell.displayAndPrivacy")}
-                  className={styles.compactMenuBtn}
-                >
-                  <Icon name="more" />
-                </button>
-              )}
+        <div className={styles.sidebarInner}>
+          <div className={styles.sidebarHeader}>
+            <Tooltip label="Carnet" disabled={!iconOnly}>
+              <Logo collapsed={sidebar.collapsed} />
+            </Tooltip>
+            <Tooltip
+              label={collapseLabel}
+              side={iconOnly ? "right" : "bottom"}
+              className={styles.collapseSlot}
             >
-              {(close) => (
-                <div className={styles.menuStack}>
-                  <DisplayItems close={close} />
-                </div>
-              )}
-            </Popover>
+              <IconButton
+                icon="panelLeft"
+                size="sm"
+                label={collapseLabel}
+                title=""
+                aria-expanded={!sidebar.collapsed}
+                onClick={sidebar.toggleCollapsed}
+                className={styles.collapseBtn}
+              />
+            </Tooltip>
           </div>
-          {/* Preferences and a compact info popover for About, Privacy, AGPL and credit. */}
-          <div className={styles.prefsBar}>
-            <ThemeSwitch />
-            <LanguageSwitch />
-            <Popover
-              side="top"
-              align="end"
-              button={(props) => (
-                <IconButton
-                  icon="info"
-                  label={t("shell.aboutAndPrivacy")}
-                  {...props}
-                />
-              )}
+          <Tooltip
+            label={t("common.newApplication")}
+            block
+            disabled={!iconOnly}
+          >
+            <button
+              type="button"
+              onClick={openNewApplication}
+              className={buttonClass("primary", "md", styles.newAppBtn)}
             >
-              {(close) => (
-                <div className={styles.aboutMenuStack}>
-                  <AboutLinks close={close} />
-                </div>
-              )}
-            </Popover>
+              <Icon name="plus" />
+              <span className={styles.wideLabel}>
+                {t("common.newApplication")}
+              </span>
+              <span className={styles.srOnlyCompact}>
+                {t("common.newApplication")}
+              </span>
+            </button>
+          </Tooltip>
+          <Tooltip
+            label={t("quickJump.title")}
+            shortcut="Ctrl K"
+            block
+            disabled={!iconOnly}
+          >
+            <button
+              type="button"
+              onClick={openQuickJump}
+              className={styles.searchBtn}
+            >
+              <Icon name="search" size="sm" className={styles.searchIcon} />
+              <span className={styles.searchLabel}>{t("common.search")}</span>
+              <span className={styles.srOnlyCompact}>
+                {t("quickJump.title")}
+              </span>
+              <kbd className={styles.kbd}>Ctrl K</kbd>
+            </button>
+          </Tooltip>
+          <nav
+            aria-label={t("shell.navigation")}
+            className={cn(styles.nav, styles.navScroll)}
+          >
+            {nav.map((item) => (
+              <NavLink
+                key={item.href}
+                item={item}
+                count={item.count ? counts[item.count] : undefined}
+                active={isActive(pathname, item.href)}
+                iconOnly={iconOnly}
+              />
+            ))}
+          </nav>
+          <div className={styles.sidebarFooter}>
+            <div className={styles.nav}>
+              <AssistantButton iconOnly={iconOnly} />
+              <NavLink
+                item={settingsItem}
+                active={isActive(pathname, settingsItem.href)}
+                iconOnly={iconOnly}
+              />
+            </div>
+            <div className={styles.compactMenuWrap}>
+              <Popover
+                button={(props) => (
+                  <Tooltip
+                    label={t("shell.displayAndPrivacy")}
+                    side="right"
+                    disabled={!iconOnly}
+                  >
+                    <button
+                      type="button"
+                      {...props}
+                      aria-label={t("shell.displayAndPrivacy")}
+                      className={styles.compactMenuBtn}
+                    >
+                      <Icon name="more" />
+                    </button>
+                  </Tooltip>
+                )}
+              >
+                {(close) => (
+                  <div className={styles.menuStack}>
+                    <DisplayItems close={close} />
+                  </div>
+                )}
+              </Popover>
+            </div>
+            {/* Preferences and a compact info popover for About, Privacy, AGPL and credit. */}
+            <div className={styles.prefsBar}>
+              <ThemeSwitch size="sm" />
+              <LanguageSwitch size="sm" />
+              <Popover
+                side="top"
+                align="end"
+                button={(props) => (
+                  <Tooltip label={t("shell.aboutAndPrivacy")} side="top">
+                    <IconButton
+                      icon="info"
+                      size="sm"
+                      label={t("shell.aboutAndPrivacy")}
+                      title=""
+                      {...props}
+                    />
+                  </Tooltip>
+                )}
+              >
+                {(close) => (
+                  <div className={styles.aboutMenuStack}>
+                    <AboutLinks close={close} />
+                  </div>
+                )}
+              </Popover>
+            </div>
           </div>
         </div>
       </aside>

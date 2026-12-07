@@ -246,6 +246,7 @@ function ActiveProvider({
           <Button
             size="sm"
             variant="ghost"
+            className={styles.disconnectBtn}
             onClick={() =>
               forgetKey(id)
                 .then(() =>
@@ -295,7 +296,11 @@ function CompactProviderRow({
             <h3 className={styles.providerTitle}>{info.label}</h3>
             {place && <Badge tone="grey">{t("ai.connected")}</Badge>}
             {id === "gemini" && !expanded && (
-              <InfoPopover label={t("ai.aboutGeminiFreeTier")} align="start">
+              <InfoPopover
+                inline
+                label={t("ai.aboutGeminiFreeTier")}
+                align="start"
+              >
                 <p>{t("ai.freeTierOutsideTheEuropean")}</p>
               </InfoPopover>
             )}
@@ -319,6 +324,7 @@ function CompactProviderRow({
               <Button
                 size="sm"
                 variant="ghost"
+                className={styles.disconnectBtn}
                 onClick={() =>
                   forgetKey(id)
                     .then(() =>
@@ -391,6 +397,7 @@ export default function AiSettings() {
   return (
     <Card
       id="assistant"
+      flush
       title={
         <span className={styles.cardTitleRow}>
           <span>{t("ai.aiAssistant")}</span>
@@ -398,7 +405,6 @@ export default function AiSettings() {
         </span>
       }
       className={styles.settingsAnchor}
-      bodyClassName={styles.cardBody}
       actions={
         <InfoPopover
           label={t("ai.aboutKeysAndCopyPaste")}

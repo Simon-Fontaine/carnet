@@ -19,6 +19,7 @@
     position: relative;
     display: flex;
     width: var(--left-w, 20rem);
+    min-width: 0;
     flex-shrink: 0;
     flex-direction: column;
     border-right: 1px solid var(--line);
@@ -39,7 +40,9 @@
   }
 
   .leftTabsWrap {
+    min-width: 0;
     flex-shrink: 0;
+    overflow: hidden;
     border-bottom: 1px solid var(--line);
     padding: 0.5rem 0.75rem;
   }
@@ -47,14 +50,17 @@
   .drawerBody {
     display: flex;
     min-height: 0;
+    min-width: 0;
     flex: 1;
     flex-direction: column;
+    overflow: hidden;
   }
 
   .assistantDrawer {
     position: relative;
     display: flex;
     width: var(--assistant-w, 24rem);
+    min-width: 0;
     flex-shrink: 0;
     flex-direction: column;
     border-left: 1px solid var(--line);

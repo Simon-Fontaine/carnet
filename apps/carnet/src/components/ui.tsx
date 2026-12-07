@@ -9,6 +9,7 @@ import type {
   InputHTMLAttributes,
   KeyboardEvent,
   ReactNode,
+  Ref,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
@@ -127,17 +128,21 @@ export function IconButton({
   label,
   size = "md",
   className,
+  ref,
+  title,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   icon: IconName;
   label: string;
   size?: Size;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-label={label}
-      title={label}
+      title={title === undefined ? label : title || undefined}
       className={cn(
         styles.iconButton,
         size === "sm" ? styles.iconButtonSm : styles.iconButtonMd,
@@ -545,6 +550,7 @@ export function Card({
   title,
   description,
   actions,
+  flush,
   children,
   className,
   bodyClassName,
@@ -553,13 +559,19 @@ export function Card({
   title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  /** Divided card whose header sits above full-bleed rows separated by a rule. */
+  flush?: boolean;
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
 }) {
   const hasHeader = Boolean(title || actions);
   return (
-    <section id={id} className={cn(styles.card, className)}>
+    <section
+      id={id}
+      data-flush={flush ? "" : undefined}
+      className={cn(styles.card, className)}
+    >
       {hasHeader && (
         <header className={styles.cardHeader}>
           <div className={styles.cardHeaderMain}>

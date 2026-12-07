@@ -12,9 +12,10 @@ import { MenuItem, MenuSeparator, Popover } from "./overlays";
 import styles from "./shell-controls.module.css";
 import { Segmented } from "./ui";
 
-export function ThemeSwitch() {
+export function ThemeSwitch({ size = "md" }: { size?: "sm" | "md" }) {
   return (
     <Segmented
+      size={size}
       label={t("shell.theme")}
       value={useTheme()}
       onChange={setTheme}
@@ -31,11 +32,12 @@ export function ThemeSwitch() {
   );
 }
 
-export function LanguageSwitch() {
+export function LanguageSwitch({ size = "md" }: { size?: "sm" | "md" }) {
   const current = useUiLang();
   if (uiLangs.length <= 2) {
     return (
       <Segmented
+        size={size}
         label={t("shell.interfaceLanguage")}
         value={current}
         onChange={setUiLang}

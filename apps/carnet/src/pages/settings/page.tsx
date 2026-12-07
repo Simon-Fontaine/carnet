@@ -87,9 +87,9 @@ function PreferencesCard() {
   return (
     <Card
       id="preferences"
+      flush
       title={t("settings.preferences")}
       className={styles.anchor}
-      bodyClassName={styles.cardBodyFlush}
     >
       <div className={styles.rowList}>
         <div id="documents" className={styles.settingRowStack}>
@@ -101,6 +101,7 @@ function PreferencesCard() {
               · {colourName(defaultAccent)}
             </span>
             <InfoPopover
+              inline
               label={t("settings.aboutDocumentColours")}
               align="start"
             >
@@ -127,7 +128,7 @@ function PreferencesCard() {
             <h3 className={styles.settingTitle}>
               {t("settings.followingApplications")}
             </h3>
-            <InfoPopover label={t("settings.aboutDelays")} align="start">
+            <InfoPopover inline label={t("settings.aboutDelays")} align="start">
               <p>{t("settings.anAcknowledgementDoesntCountAs")}</p>
             </InfoPopover>
           </div>
@@ -222,57 +223,59 @@ export default function SettingsPage() {
     <Page>
       <PageHeader title={t("nav.settings")} />
 
-      <nav aria-label={t("settings.sections")} className={styles.mobileJump}>
-        {sections.map((section) => (
-          <a
-            key={section.id}
-            href={`#${section.id}`}
-            onClick={() => setActive(section.id)}
-            className={styles.mobileJumpLink}
-          >
-            {section.label()}
-          </a>
-        ))}
-      </nav>
-
-      <div className={styles.layout}>
-        <nav aria-label={t("settings.sections")} className={styles.sideNav}>
-          <div className={styles.sideNavSticky}>
-            {sections.map((section) => (
-              <a
-                key={section.id}
-                href={`#${section.id}`}
-                aria-current={active === section.id ? "location" : undefined}
-                onClick={() => setActive(section.id)}
-                className={cn(
-                  styles.sideNavLink,
-                  active === section.id && styles.sideNavLinkActive,
-                )}
-              >
-                <Icon
-                  name={section.icon}
-                  size="sm"
-                  className={styles.sideNavIcon}
-                />
-                {section.label()}
-              </a>
-            ))}
-          </div>
+      <div className={styles.settingsWrap}>
+        <nav aria-label={t("settings.sections")} className={styles.mobileJump}>
+          {sections.map((section) => (
+            <a
+              key={section.id}
+              href={`#${section.id}`}
+              onClick={() => setActive(section.id)}
+              className={styles.mobileJumpLink}
+            >
+              {section.label()}
+            </a>
+          ))}
         </nav>
 
-        <div className={styles.cards}>
-          <DataCard />
-          <Suspense
-            fallback={
-              <div className={styles.aiLoading}>
-                <Spinner />
-              </div>
-            }
-          >
-            <AiSettings />
-          </Suspense>
-          <PreferencesCard />
-          <EraseCard />
+        <div className={styles.layout}>
+          <nav aria-label={t("settings.sections")} className={styles.sideNav}>
+            <div className={styles.sideNavSticky}>
+              {sections.map((section) => (
+                <a
+                  key={section.id}
+                  href={`#${section.id}`}
+                  aria-current={active === section.id ? "location" : undefined}
+                  onClick={() => setActive(section.id)}
+                  className={cn(
+                    styles.sideNavLink,
+                    active === section.id && styles.sideNavLinkActive,
+                  )}
+                >
+                  <Icon
+                    name={section.icon}
+                    size="sm"
+                    className={styles.sideNavIcon}
+                  />
+                  {section.label()}
+                </a>
+              ))}
+            </div>
+          </nav>
+
+          <div className={styles.cards}>
+            <DataCard />
+            <Suspense
+              fallback={
+                <div className={styles.aiLoading}>
+                  <Spinner />
+                </div>
+              }
+            >
+              <AiSettings />
+            </Suspense>
+            <PreferencesCard />
+            <EraseCard />
+          </div>
         </div>
       </div>
     </Page>

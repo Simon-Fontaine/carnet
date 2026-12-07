@@ -21,6 +21,7 @@ import {
 } from "@floating-ui/dom";
 import {
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -361,6 +362,10 @@ export function Floating({
   label,
   role,
   autoFocus,
+  focusOnOpen = true,
+  sync,
+  onPointerEnter,
+  onPointerLeave,
   className,
   children,
 }: Partial<Pick<PopoverState, "id">> &
@@ -373,18 +378,26 @@ export function Floating({
     role?: "dialog" | "menu";
     /** Focus its first field on opening, even from a click (small forms). */
     autoFocus?: boolean;
+    /** Move focus into the panel when opened from the keyboard (disable for hover previews). */
+    focusOnOpen?: boolean;
+    /** Bumping this re-syncs `:popover-open` with `open` (e.g. pinning an already-hovered popover). */
+    sync?: number;
+    onPointerEnter?: (event: PointerEvent<HTMLDivElement>) => void;
+    onPointerLeave?: (event: PointerEvent<HTMLDivElement>) => void;
     className?: string;
     children: (close: () => void) => ReactNode;
   }) {
   const ref = useRef<HTMLDivElement>(null);
   // Focus waits for the first placement: the panel is hidden until then.
   const focusFirst = useRef(false);
+  const focusOnOpenRef = useRef(focusOnOpen);
+  focusOnOpenRef.current = focusOnOpen;
   const reference = () =>
     anchor && "current" in anchor ? anchor.current : anchor;
 
   // The browser follows `open` (and a new anchor shows it again: a click on
   // another trigger of the same panel closes it, then moves it there)…
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only `open` and `anchor` decide
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only `open`, `anchor` and `sync` decide
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -393,7 +406,7 @@ export function Floating({
     else if (!open && shown) el.hidePopover();
     // A small form: straight to its first field.
     if (open && autoFocus) focusFirst.current = true;
-  }, [open, anchor]);
+  }, [open, anchor, sync]);
 
   // …and `open` follows the browser: the trigger, a click outside, Escape.
   useEffect(() => {
@@ -404,7 +417,12 @@ export function Floating({
       const from = document.activeElement as HTMLElement | null;
       // Opened from the keyboard: straight to the first item, now if the
       // panel is placed, otherwise once it is.
-      if (opened && from?.matches(":focus-visible") && !el.contains(from)) {
+      if (
+        focusOnOpenRef.current &&
+        opened &&
+        from?.matches(":focus-visible") &&
+        !el.contains(from)
+      ) {
         const first = el.querySelector<HTMLElement>(focusable);
         if (first && el.dataset.placed === "") first.focus();
         else focusFirst.current = true;
@@ -468,6 +486,8 @@ export function Floating({
       popover="auto"
       {...named}
       onKeyDown={moveFocus}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
       className={cn(
         "floating",
         styles.floatingPanel,

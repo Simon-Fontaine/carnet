@@ -1,9 +1,28 @@
 @layer reset, tokens, base, core, primitives, features;
 
-/* Click/keyboard-triggered info popover for progressive disclosure. */
+/* Hover-preview + click-to-pin info popover for progressive disclosure. */
 @layer primitives {
+  .wrap {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .inline {
+    margin-block: -0.25rem;
+  }
+
   .trigger {
     color: var(--ink-3);
+
+    &[data-open] {
+      background-color: var(--hover);
+      color: var(--ink);
+    }
+
+    &[data-pinned] {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
   }
 
   .panel {

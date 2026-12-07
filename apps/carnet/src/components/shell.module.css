@@ -46,7 +46,6 @@
     flex-direction: column;
     border-right: 1px solid var(--line);
     background-color: var(--sunken);
-    padding: 1rem 0.625rem;
     transition: width 160ms var(--ease-out);
 
     @media (min-width: 48rem) {
@@ -55,11 +54,9 @@
 
     @media (min-width: 64rem) {
       width: var(--sidebar-w, 15rem);
-      padding-inline: 0.75rem;
 
       &[data-collapsed] {
         width: 4rem;
-        padding-inline: 0.625rem;
       }
     }
 
@@ -68,9 +65,29 @@
     }
   }
 
+  /* Clips interior controls cleanly during resize/collapse without cropping ResizeHandle. */
+  .sidebarInner {
+    display: flex;
+    min-height: 0;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 1rem 0.625rem;
+
+    @media (min-width: 64rem) {
+      padding-inline: 0.75rem;
+
+      .sidebar[data-collapsed] & {
+        padding-inline: 0.625rem;
+      }
+    }
+  }
+
   .sidebarHeader {
     margin-bottom: 1.25rem;
     display: flex;
+    min-width: 0;
     align-items: center;
     justify-content: center;
     gap: 0.25rem;
@@ -86,13 +103,16 @@
     }
   }
 
-  .collapseBtn {
+  .collapseSlot {
     display: none;
-    color: var(--ink-3);
 
     @media (min-width: 64rem) {
       display: inline-flex;
     }
+  }
+
+  .collapseBtn {
+    color: var(--ink-3);
   }
 
   .sidebarHandle {
@@ -106,12 +126,17 @@
   .newAppBtn {
     margin-bottom: 0.75rem;
     height: 2.25rem;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   .searchBtn {
     margin-bottom: 1rem;
     display: flex;
     height: 2rem;
+    min-width: 0;
+    max-width: 100%;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
@@ -166,6 +191,7 @@
 
   .kbd {
     display: none;
+    flex-shrink: 0;
     border-radius: var(--radius-xs);
     border: 1px solid var(--line);
     background-color: var(--sunken);
@@ -186,8 +212,16 @@
 
   .nav {
     display: flex;
+    min-width: 0;
     flex-direction: column;
     gap: 0.125rem;
+  }
+
+  .navScroll {
+    min-height: 0;
+    flex: 1;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   /* Below large screens the sidebar shows only the icon: centre it. */
@@ -274,6 +308,10 @@
 
   .wideLabel {
     display: none;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 
     @media (min-width: 64rem) {
       display: inline;
@@ -374,8 +412,11 @@
   .sidebarFooter {
     margin-top: auto;
     display: flex;
+    min-width: 0;
+    flex-shrink: 0;
     flex-direction: column;
     gap: 0.5rem;
+    padding-top: 0.5rem;
   }
 
   .compactMenuWrap {
@@ -394,7 +435,7 @@
   .compactMenuBtn {
     display: flex;
     height: 2.25rem;
-    width: 100%;
+    width: 2.75rem;
     align-items: center;
     justify-content: center;
     border-radius: var(--radius-md);
@@ -425,9 +466,12 @@
   .prefsBar {
     margin-top: 0.5rem;
     display: none;
+    min-width: 0;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.375rem;
+    column-gap: 0.25rem;
+    row-gap: 0.375rem;
     border-top: 1px solid var(--line);
     padding-top: 0.75rem;
 

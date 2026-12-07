@@ -2,10 +2,14 @@
 
 /* Profile page layout, language switcher bar, photo uploader, and sortable section cards. */
 @layer features {
+  .profileWrap {
+    container-type: inline-size;
+  }
+
   .mobileJump {
     margin-bottom: 1rem;
 
-    @media (min-width: 64rem) {
+    @container (width >= 48rem) {
       display: none;
     }
   }
@@ -15,7 +19,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 2.5rem;
 
-    @media (min-width: 64rem) {
+    @container (width >= 48rem) {
       grid-template-columns: 12rem minmax(0, 1fr);
     }
   }
@@ -23,7 +27,7 @@
   .sideNav {
     display: none;
 
-    @media (min-width: 64rem) {
+    @container (width >= 48rem) {
       display: block;
     }
   }

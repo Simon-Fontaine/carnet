@@ -5,8 +5,10 @@
   /* Prose & inline markdown (answer.tsx) */
   .prose {
     display: flex;
+    min-width: 0;
     flex-direction: column;
     gap: 0.625rem;
+    overflow-wrap: break-word;
     line-height: 1.625;
     color: var(--ink);
   }

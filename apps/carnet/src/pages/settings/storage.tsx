@@ -166,7 +166,11 @@ function SyncFolderRow() {
           <h3 className={styles.settingTitle}>
             {t("settings.automaticBackup")}
           </h3>
-          <InfoPopover label={t("settings.aboutAutomaticBackup")} align="start">
+          <InfoPopover
+            inline
+            label={t("settings.aboutAutomaticBackup")}
+            align="start"
+          >
             <p>{t("settings.carnetSavesEverythingToA")}</p>
           </InfoPopover>
         </div>
@@ -316,9 +320,9 @@ export function DataCard() {
   return (
     <Card
       id="backup"
+      flush
       title={t("settings.yourData")}
       className={styles.anchor}
-      bodyClassName={styles.cardBodyFlush}
       actions={
         <InfoPopover
           label={t("settings.aboutYourData")}
@@ -367,7 +371,11 @@ export function DataCard() {
           <div className={styles.settingInfo}>
             <div className={styles.settingTitleRow}>
               <h3 className={styles.settingTitle}>{t("settings.backup")}</h3>
-              <InfoPopover label={t("settings.aboutBackup")} align="start">
+              <InfoPopover
+                inline
+                label={t("settings.aboutBackup")}
+                align="start"
+              >
                 <p>{t("settings.oneFileWithEverythingTo")}</p>
               </InfoPopover>
             </div>
@@ -422,6 +430,7 @@ export function EraseCard() {
         <Button
           variant="danger"
           icon="trash"
+          className={styles.dangerBtn}
           onClick={() => {
             setSure(false);
             setOpen(true);

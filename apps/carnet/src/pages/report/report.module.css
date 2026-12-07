@@ -18,15 +18,22 @@
 
   .sidebar {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 1.75rem;
+    min-width: 0;
 
     @media (min-width: 80rem) {
       .layout[data-collapsed] & {
         display: none;
       }
     }
+  }
+
+  /* Clips inner controls at minimum resized width without cropping ResizeHandle. */
+  .sidebarInner {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1.75rem;
+    overflow: hidden;
   }
 
   .sidebarHandle {

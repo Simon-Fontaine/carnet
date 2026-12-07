@@ -18,6 +18,7 @@ import { toastError } from "~/components/overlays";
 import { ReportDocument } from "~/components/report";
 import { ResizeHandle } from "~/components/resize-handle";
 import { Page } from "~/components/shell";
+import { Tooltip } from "~/components/tooltip";
 import { Button, ButtonLink, IconButton, PageHeader } from "~/components/ui";
 import { t, uiLang } from "~/i18n";
 import { updateReportSettings } from "~/lib/actions";
@@ -255,91 +256,96 @@ export default function ReportPage() {
             title={t("shell.resizeHint")}
             className={styles.sidebarHandle}
           />
-          <section id="header" className={styles.headerSection}>
-            <div className={styles.sectionHeader}>
-              <h2 className={styles.sectionTitle}>{t("report.header")}</h2>
-              <IconButton
-                icon="panelLeft"
-                size="sm"
-                label={t("report.hideOptions")}
-                aria-expanded={!sidebar.collapsed}
-                onClick={sidebar.toggleCollapsed}
-                className={styles.hideOptionsBtn}
-              />
-            </div>
-            <div className={styles.headerCard}>
-              <InlineField
-                label={t("report.name")}
-                value={settings.name}
-                fallback={store.profile.name}
-                placeholder={t("report.firstLast")}
-                onSave={save("name")}
-              />
-              <InlineField
-                label={t("report.lineUnderTheName")}
-                value={settings.subtitle}
-                fallback={tr(
-                  store.profile.headline,
-                  uiLang(),
-                  profileLanguages(store.profile),
-                )}
-                placeholder={t("report.degreeJobSought")}
-                onSave={save("subtitle")}
-              />
-              <InlineField
-                label={t("report.doc.organisation")}
-                optional
-                value={settings.organisation}
-                placeholder={t("report.eGEmploymentAgencyAdviser")}
-                onSave={save("organisation")}
-              />
-              <InlineField
-                label={t("report.doc.registration")}
-                value={settings.registration}
-                onSave={save("registration")}
-              />
-              <InlineDate
-                label={
-                  settings.organisation.trim()
-                    ? t("report.registeredWithSince", {
-                        value: settings.organisation.trim(),
-                      })
-                    : t("report.registeredSince")
-                }
-                value={settings.since}
-                onSave={save("since")}
-              />
-            </div>
-          </section>
+          <div className={styles.sidebarInner}>
+            <section id="header" className={styles.headerSection}>
+              <div className={styles.sectionHeader}>
+                <h2 className={styles.sectionTitle}>{t("report.header")}</h2>
+                <Tooltip label={t("report.hideOptions")} side="top">
+                  <IconButton
+                    icon="panelLeft"
+                    size="sm"
+                    label={t("report.hideOptions")}
+                    title=""
+                    aria-expanded={!sidebar.collapsed}
+                    onClick={sidebar.toggleCollapsed}
+                    className={styles.hideOptionsBtn}
+                  />
+                </Tooltip>
+              </div>
+              <div className={styles.headerCard}>
+                <InlineField
+                  label={t("report.name")}
+                  value={settings.name}
+                  fallback={store.profile.name}
+                  placeholder={t("report.firstLast")}
+                  onSave={save("name")}
+                />
+                <InlineField
+                  label={t("report.lineUnderTheName")}
+                  value={settings.subtitle}
+                  fallback={tr(
+                    store.profile.headline,
+                    uiLang(),
+                    profileLanguages(store.profile),
+                  )}
+                  placeholder={t("report.degreeJobSought")}
+                  onSave={save("subtitle")}
+                />
+                <InlineField
+                  label={t("report.doc.organisation")}
+                  optional
+                  value={settings.organisation}
+                  placeholder={t("report.eGEmploymentAgencyAdviser")}
+                  onSave={save("organisation")}
+                />
+                <InlineField
+                  label={t("report.doc.registration")}
+                  value={settings.registration}
+                  onSave={save("registration")}
+                />
+                <InlineDate
+                  label={
+                    settings.organisation.trim()
+                      ? t("report.registeredWithSince", {
+                          value: settings.organisation.trim(),
+                        })
+                      : t("report.registeredSince")
+                  }
+                  value={settings.since}
+                  onSave={save("since")}
+                />
+              </div>
+            </section>
 
-          <PeriodPicker from={from} to={to} since={settings.since} />
+            <PeriodPicker from={from} to={to} since={settings.since} />
 
-          <section>
-            <h2 className={styles.sectionTitle}>
-              {t("report.beforePrinting")}
-            </h2>
-            {checks.length === 0 ? (
-              <p className={styles.checksOk}>
-                <Icon name="done" size="sm" className={styles.checkIcon} />
-                {t("report.everythingIsComplete")}
-              </p>
-            ) : (
-              <ul className={styles.checksList}>
-                {checks.map((check) => (
-                  <li key={check.text}>
-                    <Link href={check.href} className={styles.checkLink}>
-                      <Icon
-                        name="warning"
-                        size="sm"
-                        className={styles.warnIcon}
-                      />
-                      {check.text}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+            <section>
+              <h2 className={styles.sectionTitle}>
+                {t("report.beforePrinting")}
+              </h2>
+              {checks.length === 0 ? (
+                <p className={styles.checksOk}>
+                  <Icon name="done" size="sm" className={styles.checkIcon} />
+                  {t("report.everythingIsComplete")}
+                </p>
+              ) : (
+                <ul className={styles.checksList}>
+                  {checks.map((check) => (
+                    <li key={check.text}>
+                      <Link href={check.href} className={styles.checkLink}>
+                        <Icon
+                          name="warning"
+                          size="sm"
+                          className={styles.warnIcon}
+                        />
+                        {check.text}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
         </aside>
 
         <ReportSheet report={report} />

@@ -80,6 +80,7 @@
   }
 
   .card {
+    container-type: inline-size;
     overflow: hidden;
     border-radius: var(--radius-lg);
     border: 1px solid var(--line);
@@ -87,7 +88,7 @@
     box-shadow: var(--shadow-sm);
   }
 
-  /* Columns shared between table header and rows from tablets up. */
+  /* Columns shared between table header and rows whenever the card has room. */
   .tableHeader {
     display: none;
     border-bottom: 1px solid var(--line);
@@ -98,7 +99,7 @@
     font-weight: 500;
     color: var(--ink-3);
 
-    @media (min-width: 48rem) {
+    @container (width >= 40rem) {
       display: grid;
       grid-template-columns: minmax(0, 2.2fr) 8.5rem minmax(0, 1.5fr) minmax(
           0,
@@ -125,7 +126,7 @@
       }
     }
 
-    @media (min-width: 48rem) {
+    @container (width >= 40rem) {
       display: grid;
       grid-template-columns: minmax(0, 2.2fr) 8.5rem minmax(0, 1.5fr) minmax(
           0,
@@ -143,7 +144,7 @@
     justify-content: space-between;
     gap: 0.75rem;
 
-    @media (min-width: 48rem) {
+    @container (width >= 40rem) {
       display: block;
     }
   }
@@ -185,7 +186,7 @@
   .mobileBadge {
     flex-shrink: 0;
 
-    @media (min-width: 48rem) {
+    @container (width >= 40rem) {
       display: none;
     }
   }
@@ -196,7 +197,7 @@
     align-items: flex-start;
     gap: 0.125rem;
 
-    @media (min-width: 48rem) {
+    @container (width >= 40rem) {
       display: flex;
     }
   }
@@ -214,7 +215,7 @@
     font-size: var(--text-sm);
     line-height: var(--leading-sm);
 
-    @media (min-width: 48rem) {
+    @container (width >= 40rem) {
       display: block;
     }
   }
@@ -242,7 +243,7 @@
     line-height: var(--leading-sm);
     color: var(--ink-3);
 
-    @media (min-width: 48rem) {
+    @container (width >= 40rem) {
       display: none;
     }
   }
