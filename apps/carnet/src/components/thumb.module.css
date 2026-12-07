@@ -1,0 +1,21 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* First-page document thumbnail: scaled A4 sheet framed on a card. */
+@layer primitives {
+  .frame {
+    position: relative;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 3px;
+    background-color: var(--doc-paper);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 2px 6px -2px rgb(var(--shadow-rgb) / 0.15);
+  }
+
+  .page {
+    pointer-events: none;
+    user-select: none;
+    transform-origin: top left;
+  }
+}

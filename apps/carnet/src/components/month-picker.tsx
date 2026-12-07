@@ -6,6 +6,7 @@ import { capitalize } from "@carnet/core/text";
 import { useRef, useState } from "react";
 import { t } from "~/i18n";
 import { monthName } from "~/lib/dates";
+import styles from "./date-field.module.css";
 import { months, Picker, pad2, parseIsoParts } from "./date-field-shared";
 import { Icon } from "./icons";
 import { usePopover } from "./overlays";
@@ -62,10 +63,11 @@ export function MonthPicker({
   const display = formatMonthDisplay(value);
   const selectedYear = parsed?.year ?? null;
   const selectedMonth = parsed?.month ?? null;
+  const hasClear = Boolean(value && !present && !disabled);
 
   return (
-    <div ref={wrapRef} className="relative">
-      <div className="flex items-center">
+    <div ref={wrapRef} className={styles.monthWrap}>
+      <div className={styles.monthTriggerRow}>
         <button
           id={id}
           type="button"
@@ -73,37 +75,30 @@ export function MonthPicker({
           popoverTarget={picker.id}
           aria-haspopup="dialog"
           aria-expanded={open}
+          data-open={open ? "" : undefined}
+          data-has-clear={hasClear ? "" : undefined}
           onClick={syncYear}
-          className={cn(
-            "flex h-8 w-full min-w-0 items-center justify-between gap-1.5 rounded-md border bg-surface px-2.5 text-left text-base shadow-sm transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none disabled:bg-sunken disabled:text-ink-3",
-            open
-              ? "border-accent ring-2 ring-accent/25"
-              : "border-line hover:border-line-strong",
-            value && !present && !disabled && "pr-13",
-          )}
+          className={styles.monthTrigger}
         >
           <span
-            className={cn(
-              "min-w-0 truncate tabular-nums",
-              display ? "text-ink" : "text-ink-3",
-              (disabled || present) && "text-ink-3",
-            )}
+            data-muted={!display || disabled || present ? "" : undefined}
+            className={styles.monthDisplay}
           >
             {display || placeholder || t("dateField.pick")}
           </span>
           {(!value || present || disabled) && (
-            <Icon name="calendar" size="sm" className="shrink-0 text-ink-3" />
+            <Icon name="calendar" size="sm" className={styles.monthIcon} />
           )}
         </button>
 
-        {value && !present && !disabled && (
-          <div className="absolute top-1 right-1 flex items-center gap-0.5">
+        {hasClear && (
+          <div className={styles.monthControls}>
             <button
               type="button"
               aria-label={t("dateField.clearDate")}
               title={t("common.clear")}
               onClick={() => choose(undefined)}
-              className="flex size-6 items-center justify-center rounded-xs text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+              className={styles.monthMiniBtn}
             >
               <Icon name="x" size="xs" />
             </button>
@@ -113,7 +108,7 @@ export function MonthPicker({
               aria-hidden="true"
               popoverTarget={picker.id}
               onClick={syncYear}
-              className="flex size-6 items-center justify-center rounded-xs text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+              className={styles.monthMiniBtn}
             >
               <Icon name="calendar" size="sm" />
             </button>
@@ -125,14 +120,14 @@ export function MonthPicker({
         state={picker}
         anchor={wrapRef}
         label={t("dateField.pickAMonthOrYear")}
-        className="w-64"
+        className={styles.monthWidth}
       >
-        <div className="mb-2.5 flex items-center justify-between gap-1">
+        <div className={styles.pickerHeader}>
           <button
             type="button"
             aria-label={t("dateField.previousYear")}
             onClick={() => setViewYear((y) => y - 1)}
-            className="flex size-7 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+            className={styles.navBtn}
           >
             <Icon name="chevronLeft" size="sm" />
           </button>
@@ -140,7 +135,7 @@ export function MonthPicker({
             aria-label={t("dateField.year")}
             value={viewYear}
             onChange={(e) => setViewYear(Number(e.target.value))}
-            className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-2 text-sm font-semibold text-ink tabular-nums hover:bg-hover focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
+            className={cn(styles.pickerSelect, styles.monthYearSelect)}
           >
             {years.map((y) => (
               <option key={y} value={y}>
@@ -152,13 +147,13 @@ export function MonthPicker({
             type="button"
             aria-label={t("dateField.nextYear")}
             onClick={() => setViewYear((y) => y + 1)}
-            className="flex size-7 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+            className={styles.navBtn}
           >
             <Icon name="chevronRight" size="sm" />
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-1">
+        <div className={styles.monthsGrid}>
           {months(true).map((label, idx) => {
             const isSelected =
               selectedYear === viewYear && selectedMonth === idx;
@@ -168,12 +163,7 @@ export function MonthPicker({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => choose(`${viewYear}-${pad2(idx + 1)}`)}
-                className={cn(
-                  "h-8 rounded-md text-sm font-medium transition-colors",
-                  isSelected
-                    ? "bg-accent text-accent-ink"
-                    : "text-ink hover:bg-hover",
-                )}
+                className={styles.monthBtn}
               >
                 {label}
               </button>
@@ -181,16 +171,16 @@ export function MonthPicker({
           })}
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2 text-xs">
+        <div className={styles.pickerFooter}>
           <button
             type="button"
             onClick={() => choose(String(viewYear))}
-            className={cn(
-              "rounded-xs px-2 py-1 font-medium transition-colors",
+            data-active={
               selectedYear === viewYear && selectedMonth === null
-                ? "bg-accent-soft text-accent"
-                : "text-ink-2 hover:bg-hover hover:text-ink",
-            )}
+                ? ""
+                : undefined
+            }
+            className={styles.yearOnlyBtn}
           >
             {t("dateField.yearOnly", { viewYear })}
           </button>
@@ -198,7 +188,7 @@ export function MonthPicker({
             <button
               type="button"
               onClick={() => choose(undefined)}
-              className="rounded-xs px-2 py-1 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+              className={styles.clearBtn}
             >
               {t("common.clear")}
             </button>

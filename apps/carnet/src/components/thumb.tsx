@@ -5,6 +5,7 @@ import { cvView, docProfile, letterView } from "~/lib/docs";
 import { A4_W, usePagination } from "~/lib/paginate";
 import { usePhotoUrl } from "~/lib/photos";
 import type { Doc, Store } from "~/lib/types";
+import styles from "./thumb.module.css";
 
 export function DocThumb({
   doc,
@@ -44,7 +45,7 @@ export function DocThumb({
     <div
       ref={box}
       aria-hidden="true"
-      className="relative shrink-0 overflow-hidden rounded-[3px] bg-paper shadow-[0_0_0_1px_var(--line),0_2px_6px_-2px_rgb(var(--shadow-rgb)/0.15)]"
+      className={styles.frame}
       style={
         fluid
           ? { width: "100%", aspectRatio: "210 / 297" }
@@ -53,8 +54,8 @@ export function DocThumb({
     >
       <div
         ref={page}
-        className="pointer-events-none select-none"
-        style={{ transform: `scale(${scale})`, transformOrigin: "top left" }}
+        className={styles.page}
+        style={{ transform: `scale(${scale})` }}
       >
         {cv ? (
           <CvPaper view={cv} links={false} paged />

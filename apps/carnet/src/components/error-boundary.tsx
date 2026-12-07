@@ -3,6 +3,7 @@
  * dedicated Recovery screen when IndexedDB holds data that failed schema
  * validation (so nothing is ever silently overwritten).
  */
+import { cn } from "@carnet/core/cn";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { t } from "~/i18n";
 import { today } from "~/lib/dates";
@@ -10,6 +11,7 @@ import { downloadBlob } from "~/lib/files";
 import { navigate } from "~/router";
 import { Icon } from "./icons";
 import { RestoreButton } from "./restore";
+import styles from "./status-page.module.css";
 import { Button } from "./ui";
 
 interface Props {
@@ -38,15 +40,13 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-6 py-12">
-        <span className="flex size-10 items-center justify-center rounded-lg bg-red-soft text-red">
+      <main className={styles.recovery}>
+        <span className={cn(styles.badge, styles.badgeError)}>
           <Icon name="warning" size="lg" />
         </span>
-        <h1 className="font-display text-2xl font-semibold tracking-tight">
-          {t("app.errorBoundaryTitle")}
-        </h1>
-        <p className="text-ink-2">{t("app.errorBoundaryBody")}</p>
-        <div className="mt-1 flex flex-wrap gap-2">
+        <h1 className={styles.heading}>{t("app.errorBoundaryTitle")}</h1>
+        <p className={styles.body}>{t("app.errorBoundaryBody")}</p>
+        <div className={styles.actions}>
           <Button variant="primary" onClick={() => location.reload()}>
             {t("app.reload")}
           </Button>
@@ -80,22 +80,20 @@ export function LoadRecovery({
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-6 py-12">
-      <span className="flex size-10 items-center justify-center rounded-lg bg-amber-soft text-amber">
+    <main className={styles.recovery}>
+      <span className={cn(styles.badge, styles.badgeWarn)}>
         <Icon name="warning" size="lg" />
       </span>
-      <h1 className="font-display text-2xl font-semibold tracking-tight">
-        {t("store.recoveryTitle")}
-      </h1>
-      <p className="text-ink-2">{t("store.recoveryBody")}</p>
+      <h1 className={styles.heading}>{t("store.recoveryTitle")}</h1>
+      <p className={styles.body}>{t("store.recoveryBody")}</p>
       {issues.length > 0 && (
-        <ul className="list-disc space-y-1 rounded-lg border border-line bg-surface py-3 pr-4 pl-8 text-sm text-ink-2">
+        <ul className={styles.issues}>
           {issues.slice(0, 5).map((issue) => (
             <li key={issue}>{issue}</li>
           ))}
         </ul>
       )}
-      <div className="mt-1 flex flex-wrap gap-2">
+      <div className={styles.actions}>
         <Button variant="primary" icon="download" onClick={downloadRaw}>
           {t("store.downloadRaw")}
         </Button>

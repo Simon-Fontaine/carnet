@@ -18,6 +18,7 @@ import {
 import { downloadFile, openFile } from "~/lib/files";
 import { useStore } from "~/lib/store";
 import { type FileRecord, fileDocumentId, isLibraryFile } from "~/lib/types";
+import styles from "./file-list.module.css";
 import { Icon } from "./icons";
 import {
   attempt,
@@ -99,7 +100,7 @@ function RenameDialog({
       <Input
         autoFocus
         value={label}
-        className="w-full"
+        className={styles.renameInput}
         onChange={(e) => setLabel(e.target.value)}
         aria-label={t("fileList.name")}
         onKeyDown={(e) => e.key === "Enter" && label.trim() && save()}
@@ -121,20 +122,13 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
     !store.files.some((f) => isLibraryFile(f) && f.sha === file.sha);
 
   return (
-    <li className="group flex items-center gap-3 py-2">
-      <span
-        className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-md",
-          toAdd
-            ? "border border-dashed border-line-strong text-ink-3"
-            : "bg-sunken text-ink-3",
-        )}
-      >
+    <li className={styles.row}>
+      <span data-missing={toAdd ? "" : undefined} className={styles.iconBox}>
         <Icon name={toAdd ? "upload" : "link"} size="sm" />
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="truncate font-medium">{file.label}</div>
-        <div className="truncate text-sm text-ink-3">
+      <div className={styles.body}>
+        <div className={styles.label}>{file.label}</div>
+        <div className={styles.meta}>
           {toAdd
             ? waiting > 1
               ? tPlural("fileList.pdfToAddForApps", waiting)
@@ -270,7 +264,7 @@ export function FileList({
 }) {
   if (!files.length) return null;
   return (
-    <ul className={cn("divide-y divide-line", className)}>
+    <ul className={cn(styles.list, className)}>
       {files.map((file) => (
         <FileRow
           key={file.id}

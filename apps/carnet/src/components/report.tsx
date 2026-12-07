@@ -1,23 +1,22 @@
 /** The job-search report: printed landscape by the browser, previewed on screen. */
+import { cn } from "@carnet/core/cn";
 import { short } from "~/lib/dates";
 import { type Report, reportText } from "~/lib/report";
+import styles from "./report.module.css";
 
 export function ReportDocument({ report }: { report: Report }) {
   const text = reportText(report.lang);
   const c = text.columns;
   return (
-    <div
-      lang={report.lang}
-      className="report font-doc text-[8.6pt]/[1.32] text-doc-ink [font-variant-ligatures:none]"
-    >
-      <h1 className="font-doc text-[15pt] font-bold">{text.title}</h1>
-      <div className="mt-1 text-[10pt] font-semibold">{report.name}</div>
+    <div lang={report.lang} className={cn("report", styles.root)}>
+      <h1 className={styles.title}>{text.title}</h1>
+      <div className={styles.name}>{report.name}</div>
       {report.lines.map((line) => (
-        <div key={line} className="text-doc-soft">
+        <div key={line} className={styles.soft}>
           {line}
         </div>
       ))}
-      <div className="text-doc-soft">
+      <div className={styles.soft}>
         {text.period(
           short(report.from),
           short(report.to),
@@ -25,73 +24,64 @@ export function ReportDocument({ report }: { report: Report }) {
         )}
       </div>
 
-      <ul className="mt-3 flex flex-col gap-0.5">
+      <ul className={styles.summary}>
         {report.summary.map((line) => (
-          <li key={line} className="flex gap-1.5">
+          <li key={line} className={styles.summaryItem}>
             <span aria-hidden>•</span>
             {line}
           </li>
         ))}
       </ul>
 
-      <h2 className="mt-5 mb-1.5 font-doc text-[11pt] font-bold">
-        {text.applications}
-      </h2>
+      <h2 className={styles.sectionTitle}>{text.applications}</h2>
       {report.rows.length === 0 ? (
-        <p className="text-doc-soft">{text.none}</p>
+        <p className={styles.soft}>{text.none}</p>
       ) : (
-        <table className="w-full border-collapse">
-          <thead className="table-header-group">
-            <tr className="border-b-[0.8pt] border-doc-ink text-left align-bottom">
-              <th className="w-[4%] py-1 pr-2 font-semibold">{c.n}</th>
-              <th className="w-[8%] py-1 pr-2 font-semibold">{c.date}</th>
-              <th className="w-[17%] py-1 pr-2 font-semibold">{c.company}</th>
-              <th className="w-[16%] py-1 pr-2 font-semibold">{c.position}</th>
-              <th className="w-[15%] py-1 pr-2 font-semibold">{c.how}</th>
-              <th className="w-[9%] py-1 pr-2 font-semibold">{c.status}</th>
-              <th className="py-1 font-semibold">{c.follow}</th>
+        <table className={cn(styles.table, styles.tableApplications)}>
+          <thead>
+            <tr>
+              <th className={styles.colNum}>{c.n}</th>
+              <th className={styles.colDate}>{c.date}</th>
+              <th className={styles.colCompany}>{c.company}</th>
+              <th className={styles.colPosition}>{c.position}</th>
+              <th className={styles.colHow}>{c.how}</th>
+              <th className={styles.colStatus}>{c.status}</th>
+              <th>{c.follow}</th>
             </tr>
           </thead>
           <tbody>
             {report.rows.map((row) => (
-              <tr
-                key={row.n}
-                className="break-inside-avoid border-b-[0.5pt] border-doc-rule align-top"
-              >
-                <td className="py-1.5 pr-2 tabular-nums">{row.n}</td>
-                <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">
-                  {row.date}
-                </td>
-                <td className="py-1.5 pr-2">
-                  <div className="font-semibold">{row.company}</div>
+              <tr key={row.n}>
+                <td className={styles.tabular}>{row.n}</td>
+                <td className={styles.date}>{row.date}</td>
+                <td>
+                  <div className={styles.company}>{row.company}</div>
                   {row.location && <div>{row.location}</div>}
                   {row.contact && (
-                    <div className="text-doc-soft">{row.contact}</div>
+                    <div className={styles.soft}>{row.contact}</div>
                   )}
                 </td>
-                <td className="py-1.5 pr-2">
+                <td>
                   <div>{row.position}</div>
                   {row.reference && (
-                    <div className="text-doc-soft">
+                    <div className={styles.soft}>
                       {text.ref} {row.reference}
                     </div>
                   )}
                 </td>
-                <td className="py-1.5 pr-2">
+                <td>
                   <div>{row.kind}</div>
                   {row.channel && <div>{row.channel}</div>}
-                  {row.sent && <div className="text-doc-soft">{row.sent}</div>}
+                  {row.sent && <div className={styles.soft}>{row.sent}</div>}
                 </td>
-                <td className="py-1.5 pr-2">{row.status}</td>
-                <td className="py-1.5">
+                <td>{row.status}</td>
+                <td>
                   {row.events.length === 0 ? (
-                    <span className="text-doc-faint">{text.noAnswer}</span>
+                    <span className={styles.faint}>{text.noAnswer}</span>
                   ) : (
                     row.events.map((e) => (
                       <div key={`${e.date}-${e.text}`}>
-                        <span className="whitespace-nowrap tabular-nums">
-                          {e.date}
-                        </span>
+                        <span className={styles.date}>{e.date}</span>
                         {text.colon}
                         {e.text}
                       </div>
@@ -104,40 +94,31 @@ export function ReportDocument({ report }: { report: Report }) {
         </table>
       )}
 
-      <h2 className="mt-6 mb-1.5 font-doc text-[11pt] font-bold break-after-avoid">
-        {text.activities}
-      </h2>
+      <h2 className={styles.sectionTitleActivities}>{text.activities}</h2>
       {report.activities.length === 0 ? (
-        <p className="text-doc-soft">{text.noActivity}</p>
+        <p className={styles.soft}>{text.noActivity}</p>
       ) : (
-        <table className="w-full border-collapse">
-          <thead className="table-header-group">
-            <tr className="border-b-[0.8pt] border-doc-ink text-left">
-              <th className="w-[8%] py-1 pr-2 font-semibold">{c.date}</th>
-              <th className="w-[17%] py-1 pr-2 font-semibold">
-                {c.organisation}
-              </th>
-              <th className="w-[24%] py-1 pr-2 font-semibold">{c.activity}</th>
-              <th className="py-1 pr-2 font-semibold">{c.detail}</th>
-              <th className="w-[20%] py-1 font-semibold">{c.outcome}</th>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th className={styles.colDate}>{c.date}</th>
+              <th className={styles.colCompany}>{c.organisation}</th>
+              <th className={styles.colActivity}>{c.activity}</th>
+              <th>{c.detail}</th>
+              <th className={styles.colOutcome}>{c.outcome}</th>
             </tr>
           </thead>
           <tbody>
             {report.activities.map((a) => (
-              <tr
-                key={`${a.date}-${a.title}`}
-                className="break-inside-avoid border-b-[0.5pt] border-doc-rule align-top"
-              >
-                <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">
-                  {a.date}
-                </td>
-                <td className="py-1.5 pr-2">{a.organisation}</td>
-                <td className="py-1.5 pr-2">
+              <tr key={`${a.date}-${a.title}`}>
+                <td className={styles.date}>{a.date}</td>
+                <td>{a.organisation}</td>
+                <td>
                   <div>{a.title}</div>
-                  <div className="text-doc-soft">{a.kind}</div>
+                  <div className={styles.soft}>{a.kind}</div>
                 </td>
-                <td className="py-1.5 pr-2">{a.detail}</td>
-                <td className="py-1.5">{a.outcome}</td>
+                <td>{a.detail}</td>
+                <td>{a.outcome}</td>
               </tr>
             ))}
           </tbody>

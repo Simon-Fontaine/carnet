@@ -19,6 +19,7 @@ import { useStore, useStoreStatus } from "~/lib/store";
 import { navigate } from "~/router";
 import { Icon } from "./icons";
 import { Dialog, toast, toastError, undoToast } from "./overlays";
+import styles from "./restore.module.css";
 import { Button } from "./ui";
 
 export function describeIncoming(incoming: Incoming): string {
@@ -48,10 +49,10 @@ export function IncomingDetails({ incoming }: { incoming: Incoming }) {
       );
   }
   return (
-    <div className="flex flex-col gap-2">
-      <p className="font-medium">{describeIncoming(incoming)}</p>
+    <div className={styles.details}>
+      <p className={styles.summary}>{describeIncoming(incoming)}</p>
       {notes.length > 0 && (
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink-2">
+        <ul className={styles.notes}>
           {notes.map((note) => (
             <li key={note}>{note}</li>
           ))}
@@ -203,23 +204,19 @@ export function RestoreButton({
         }
       >
         {incoming && (
-          <div className="flex flex-col gap-4">
+          <div className={styles.dialogBody}>
             <IncomingDetails incoming={incoming} />
             {incoming.kind === "data" && hasData && (
-              <div className="flex flex-col gap-2 rounded-md bg-amber-soft px-3 py-2.5 text-sm">
-                <p className="flex items-start gap-2">
-                  <Icon
-                    name="warning"
-                    size="sm"
-                    className="mt-0.5 shrink-0 text-amber"
-                  />
+              <div className={styles.warn}>
+                <p className={styles.warnText}>
+                  <Icon name="warning" size="sm" className={styles.warnIcon} />
                   {t("restore.everythingInThisBrowserWill")}
                 </p>
                 <Button
                   size="sm"
                   icon="download"
                   onClick={() => downloadBackup().catch(toastError)}
-                  className="self-start"
+                  className={styles.backupBtn}
                 >
                   {t("restore.backUpTheCurrentState")}
                 </Button>

@@ -32,6 +32,7 @@ import {
 } from "react";
 import { t } from "~/i18n";
 import { Icon, type IconName } from "./icons";
+import styles from "./overlays.module.css";
 import { Button } from "./ui";
 
 interface ToastItem {
@@ -142,30 +143,18 @@ export function Toaster() {
       ref={ref}
       popover="manual"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-20 z-50 m-0 w-full overflow-visible border-0 bg-transparent p-0 px-4 md:bottom-5 print:hidden"
+      className={styles.toaster}
     >
-      <div className="flex flex-col items-center gap-2">
+      <div className={styles.toastStack}>
         {items.map((item) => (
-          <div
-            key={item.id}
-            className={cn(
-              "pointer-events-auto flex min-h-10 max-w-lg animate-toast items-center gap-3 rounded-lg py-2 pr-2 pl-4 text-base shadow-lg",
-              item.tone === "error"
-                ? "bg-red text-accent-ink"
-                : "bg-ink text-bg",
-            )}
-          >
+          <div key={item.id} data-tone={item.tone} className={styles.toast}>
             {item.tone === "error" && <Icon name="warning" />}
-            <span className="py-0.5">{item.message}</span>
+            <span className={styles.toastMessage}>{item.message}</span>
             {item.action && (
               <button
                 type="button"
-                className={cn(
-                  "rounded-xs px-2.5 py-1 font-semibold transition-colors focus-visible:outline-current",
-                  item.tone === "error"
-                    ? "text-accent-ink underline underline-offset-2"
-                    : "text-accent-line",
-                )}
+                data-tone={item.tone}
+                className={styles.toastAction}
                 onClick={() => {
                   item.action?.run();
                   dismiss(item.id);
@@ -177,7 +166,7 @@ export function Toaster() {
             <button
               type="button"
               aria-label={t("common.close")}
-              className="flex size-6 shrink-0 items-center justify-center rounded-xs opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-current"
+              className={styles.toastClose}
               onClick={() => dismiss(item.id)}
             >
               <Icon name="x" size="sm" />
@@ -230,7 +219,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <p className="text-ink-2">{message}</p>
+      <p className={styles.confirmMessage}>{message}</p>
     </Dialog>
   );
 }
@@ -276,49 +265,32 @@ export function Dialog({
       onMouseDown={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className={cn(
-        "m-auto max-h-[calc(100dvh-4rem)] w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface p-0 text-ink shadow-lg",
-        width === "sm" && "max-w-sm",
-        width === "md" && "max-w-lg",
-        width === "lg" && "max-w-2xl",
-        width === "xl" && "max-w-4xl",
-        sheet &&
-          "max-sm:mx-0 max-sm:mb-0 max-sm:max-h-[calc(100dvh-2rem)] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0",
-      )}
+      data-width={width}
+      data-sheet={sheet ? "" : undefined}
+      className={styles.dialog}
     >
       {open && (
-        <div
-          className={cn(
-            "flex max-h-[calc(100dvh-4rem)] flex-col",
-            sheet && "max-sm:max-h-[calc(100dvh-2rem)]",
-          )}
-        >
-          <header className="flex items-start justify-between gap-4 px-6 pt-5">
+        <div data-sheet={sheet ? "" : undefined} className={styles.dialogInner}>
+          <header className={styles.dialogHeader}>
             <div>
-              <h2 id={titleId} className="text-lg font-semibold">
+              <h2 id={titleId} className={styles.dialogTitle}>
                 {title}
               </h2>
               {description && (
-                <p className="mt-1 text-base text-ink-2">{description}</p>
+                <p className={styles.dialogDescription}>{description}</p>
               )}
             </div>
             <button
               type="button"
               aria-label={t("common.close")}
               onClick={onClose}
-              className="-mt-1 -mr-2 rounded-md p-1.5 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+              className={styles.dialogClose}
             >
               <Icon name="x" />
             </button>
           </header>
-          <div className="scrollbar-thin scrollbar-thumb-line-strong min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-5">
-            {children}
-          </div>
-          {footer && (
-            <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-sunken/60 px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              {footer}
-            </footer>
-          )}
+          <div className={styles.dialogBody}>{children}</div>
+          {footer && <footer className={styles.dialogFooter}>{footer}</footer>}
         </div>
       )}
     </dialog>
@@ -496,7 +468,12 @@ export function Floating({
       popover="auto"
       {...named}
       onKeyDown={moveFocus}
-      className={cn("floating text-ink", open && "animate-pop", className)}
+      className={cn(
+        "floating",
+        styles.floatingPanel,
+        open && styles.floatingOpen,
+        className,
+      )}
     >
       {open && children(() => onOpenChange(false))}
     </div>
@@ -523,16 +500,13 @@ export function Popover({
   const state = usePopover();
   const wrap = useRef<HTMLSpanElement>(null);
   return (
-    <span ref={wrap} className="inline-flex">
+    <span ref={wrap} className={styles.popoverTriggerWrap}>
       {button({ popoverTarget: state.id, "aria-expanded": state.open })}
       <Floating
         {...state}
         anchor={wrap}
         placement={`${side}-${align}`}
-        className={cn(
-          "min-w-48 rounded-lg border border-line bg-surface p-1 shadow-md",
-          className,
-        )}
+        className={cn(styles.popoverPanel, className)}
       >
         {children}
       </Floating>
@@ -560,37 +534,31 @@ export function MenuItem({
       type="button"
       disabled={disabled}
       onClick={onSelect}
-      className={cn(
-        "flex w-full items-start gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-base transition-colors disabled:opacity-40 pointer-coarse:py-2",
-        danger ? "text-red hover:bg-red-soft" : "hover:bg-hover",
-      )}
+      data-danger={danger ? "" : undefined}
+      className={styles.menuItem}
     >
       {/* One line high: the icon stays beside the label, above its hint. */}
       {icon && (
-        <span className="flex h-[1lh] shrink-0 items-center">
+        <span className={styles.menuIconWrap}>
           <Icon
             name={icon}
             size="sm"
-            className={danger ? "text-red" : "text-ink-3"}
+            className={danger ? styles.menuIconDanger : styles.menuIcon}
           />
         </span>
       )}
-      <span className="min-w-0 flex-1">
+      <span className={styles.menuItemBody}>
         {children}
-        {hint && <span className="block text-sm text-ink-3">{hint}</span>}
+        {hint && <span className={styles.menuHint}>{hint}</span>}
       </span>
     </button>
   );
 }
 
 export function MenuSeparator() {
-  return <div className="mx-1 my-1 h-px bg-line" />;
+  return <div className={styles.menuSeparator} />;
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
-  return (
-    <div className="px-2.5 pt-1.5 pb-1 text-xs font-medium tracking-wide text-ink-3 uppercase">
-      {children}
-    </div>
-  );
+  return <div className={styles.menuLabel}>{children}</div>;
 }

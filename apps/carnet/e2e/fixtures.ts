@@ -154,7 +154,7 @@ export const settled = (page: Page, ms = 250) =>
     while (performance.now() < until) {
       const drawn =
         document.querySelector("#root > *") &&
-        !document.querySelector(".animate-spin");
+        !document.querySelector("[data-spinner]");
       if (
         drawn &&
         document.fonts.status === "loaded" &&

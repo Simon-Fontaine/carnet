@@ -1,3 +1,5 @@
+@layer reset, tokens, base, core, primitives, features;
+
 /* Floating action bar above editable CV and letter blocks (block-bars.tsx). */
 @layer features {
   .bar {

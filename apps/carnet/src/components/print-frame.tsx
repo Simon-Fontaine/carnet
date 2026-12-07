@@ -3,12 +3,14 @@
  * first time (and on demand), a word about browsers that print differently,
  * and the document itself, alone on a desk. Only the document is printed.
  */
+import { cn } from "@carnet/core/cn";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { t } from "~/i18n";
 import { setMeta, useMeta } from "~/lib/meta";
 import { browserName, printsLikeChrome, printWhenReady } from "~/lib/print";
 import { Link } from "~/router";
 import { Icon } from "./icons";
+import styles from "./print-frame.module.css";
 import { RichText } from "./rich-text";
 import { Button } from "./ui";
 
@@ -16,9 +18,9 @@ function Guide({ fileName, report }: { fileName: string; report: boolean }) {
   const browser = browserName();
   const chrome = printsLikeChrome();
   return (
-    <div className="mx-auto mt-4 max-w-2xl rounded-lg border border-line bg-surface p-5 text-base shadow-sm">
-      <h2 className="mb-2 font-semibold">{t("printFrame.saveAsPdf")}</h2>
-      <ol className="flex list-decimal flex-col gap-1 pl-5 text-ink-2">
+    <div className={styles.guide}>
+      <h2 className={styles.guideTitle}>{t("printFrame.saveAsPdf")}</h2>
+      <ol className={styles.guideSteps}>
         <li>{t("printFrame.clickPrintPdfOrCtrl")}</li>
         {browser === "safari" ? (
           <li>{t("printFrame.choosePdfThenSaveAs")}</li>
@@ -50,21 +52,15 @@ function Guide({ fileName, report }: { fileName: string; report: boolean }) {
             params={{ fileName }}
             tags={{
               file: (children) => (
-                <span className="font-medium break-all text-ink">
-                  {children}
-                </span>
+                <span className={styles.guideFile}>{children}</span>
               ),
             }}
           />
         </li>
       </ol>
       {!chrome && (
-        <p className="mt-3 flex items-start gap-2 rounded-md bg-amber-soft px-3 py-2 text-ink-2">
-          <Icon
-            name="warning"
-            size="sm"
-            className="mt-0.5 shrink-0 text-amber"
-          />
+        <p className={styles.guideWarn}>
+          <Icon name="warning" size="sm" className={styles.guideWarnIcon} />
           {t("printFrame.thisBrowserMayPrintSlightly")}
         </p>
       )}
@@ -113,19 +109,14 @@ export function PrintFrame({
   };
 
   return (
-    <div className="min-h-dvh bg-desk print:min-h-0 print:bg-transparent">
-      <div className="print-hide sticky top-0 z-10 border-b border-line bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex max-w-300 flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6 lg:px-10">
-          <Link
-            href={back}
-            className="flex h-8 items-center gap-1.5 rounded-md px-2 text-ink-2 transition-colors hover:bg-hover hover:text-ink"
-          >
+    <div className={styles.root}>
+      <div className={cn("print-hide", styles.bar)}>
+        <div className={styles.barInner}>
+          <Link href={back} className={styles.back}>
             <Icon name="arrowLeft" size="sm" />
             {backLabel}
           </Link>
-          <div className="min-w-0 flex-1 truncate text-sm text-ink-3">
-            {title}
-          </div>
+          <div className={styles.title}>{title}</div>
           <Button
             variant="ghost"
             size="sm"
@@ -140,12 +131,12 @@ export function PrintFrame({
         </div>
       </div>
       {guide && (
-        <div className="print-hide px-4">
+        <div className={cn("print-hide", styles.guideWrap)}>
           <Guide fileName={fileName} report={report} />
         </div>
       )}
-      <div className="overflow-x-auto px-4 py-8 print:overflow-visible print:p-0">
-        <div className="mx-auto w-fit">{children}</div>
+      <div className={styles.stage}>
+        <div className={styles.sheetWrap}>{children}</div>
       </div>
     </div>
   );

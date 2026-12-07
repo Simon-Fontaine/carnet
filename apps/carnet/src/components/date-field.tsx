@@ -5,13 +5,12 @@ import { cn } from "@carnet/core/cn";
 import { useEffect, useRef, useState } from "react";
 import { t } from "~/i18n";
 import { describe, parseDate, short, today } from "~/lib/dates";
+import styles from "./date-field.module.css";
 import {
   buildCalendarDays,
-  fieldClass,
   months,
   Picker,
   parseIsoParts,
-  triggerClass,
   weekdays,
 } from "./date-field-shared";
 import { Icon } from "./icons";
@@ -104,13 +103,10 @@ export function DateField({
 
   return (
     <div
-      className={cn(
-        "group/field",
-        inline && "pointer-fine:-mx-2.25",
-        className,
-      )}
+      data-inline={inline ? "" : undefined}
+      className={cn(styles.fieldWrap, className)}
     >
-      <div ref={wrapRef} className="relative">
+      <div ref={wrapRef} className={styles.inputWrap}>
         <input
           id={id}
           name={name}
@@ -121,6 +117,8 @@ export function DateField({
           autoComplete="off"
           spellCheck={false}
           aria-invalid={invalid || undefined}
+          data-inline={inline ? "" : undefined}
+          data-invalid={invalid ? "" : undefined}
           onChange={(e) => setText(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => {
@@ -137,7 +135,7 @@ export function DateField({
               picker.onOpenChange(true);
             }
           }}
-          className={cn(fieldClass(inline, invalid), "tabular-nums")}
+          className={styles.input}
         />
         <button
           type="button"
@@ -146,21 +144,18 @@ export function DateField({
           aria-haspopup="dialog"
           aria-expanded={open}
           title={t("dateField.calendar")}
+          data-inline={inline ? "" : undefined}
+          data-open={open ? "" : undefined}
           onClick={() => {
             if (!open) syncView(value || nowIso);
           }}
-          className={triggerClass(inline, open)}
+          className={styles.trigger}
         >
           <Icon name="calendar" size="sm" />
         </button>
 
         {showHint && (
-          <div
-            className={cn(
-              "absolute top-full left-0 z-20 mt-1 max-w-full rounded-md px-2 py-0.5 text-sm shadow-sm",
-              parsed.ok ? "bg-ink text-bg" : "bg-red text-accent-ink",
-            )}
-          >
+          <div data-error={!parsed.ok ? "" : undefined} className={styles.hint}>
             {parsed.ok
               ? parsed.value
                 ? describe(parsed.value)
@@ -174,23 +169,23 @@ export function DateField({
         state={picker}
         anchor={wrapRef}
         label={t("dateField.calendar")}
-        className="w-68"
+        className={styles.calendarWidth}
       >
-        <div className="mb-2.5 flex items-center justify-between gap-1">
+        <div className={styles.pickerHeader}>
           <button
             type="button"
             aria-label={t("dateField.previousMonth")}
             onClick={() => shiftMonth(-1)}
-            className="flex size-7 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+            className={styles.navBtn}
           >
             <Icon name="chevronLeft" size="sm" />
           </button>
-          <div className="flex items-center gap-1.5">
+          <div className={styles.pickerSelects}>
             <select
               aria-label={t("dateField.month")}
               value={viewMonth}
               onChange={(e) => setViewMonth(Number(e.target.value))}
-              className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm font-semibold text-ink hover:bg-hover focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
+              className={styles.pickerSelect}
             >
               {months().map((m, i) => (
                 <option key={m} value={i}>
@@ -202,7 +197,7 @@ export function DateField({
               aria-label={t("dateField.year")}
               value={viewYear}
               onChange={(e) => setViewYear(Number(e.target.value))}
-              className="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-1 text-sm font-semibold text-ink tabular-nums hover:bg-hover focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
+              className={cn(styles.pickerSelect, styles.pickerYearSelect)}
             >
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -215,21 +210,21 @@ export function DateField({
             type="button"
             aria-label={t("dateField.nextMonth")}
             onClick={() => shiftMonth(1)}
-            className="flex size-7 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+            className={styles.navBtn}
           >
             <Icon name="chevronRight" size="sm" />
           </button>
         </div>
 
-        <div className="mb-1 grid grid-cols-7 text-center text-xs font-medium text-ink-3">
+        <div className={styles.weekdays}>
           {weekdays().map((w) => (
-            <span key={w.id} className="py-1">
+            <span key={w.id} className={styles.weekday}>
               {w.label}
             </span>
           ))}
         </div>
 
-        <div className="grid grid-cols-7 gap-0.5">
+        <div className={styles.daysGrid}>
           {days.map((d) => {
             const isSelected = d.iso === selectedIso;
             const isToday = d.iso === nowIso;
@@ -239,16 +234,9 @@ export function DateField({
                 type="button"
                 onClick={() => pickDay(d.iso)}
                 aria-pressed={isSelected}
-                className={cn(
-                  "flex h-8 w-full items-center justify-center rounded-md text-sm tabular-nums transition-colors",
-                  isSelected
-                    ? "bg-accent font-semibold text-accent-ink"
-                    : isToday
-                      ? "bg-accent-soft font-semibold text-accent hover:bg-accent-soft/80"
-                      : d.inMonth
-                        ? "text-ink hover:bg-hover"
-                        : "text-ink-3/60 hover:bg-hover hover:text-ink-2",
-                )}
+                data-today={isToday ? "" : undefined}
+                data-outside={!d.inMonth ? "" : undefined}
+                className={styles.dayBtn}
               >
                 {d.day}
               </button>
@@ -256,11 +244,11 @@ export function DateField({
           })}
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2 text-xs">
+        <div className={styles.pickerFooter}>
           <button
             type="button"
             onClick={() => pickDay(nowIso)}
-            className="rounded-xs px-2 py-1 font-medium text-accent transition-colors hover:bg-accent-soft"
+            className={styles.todayBtn}
           >
             {t("common.today")}
           </button>
@@ -272,7 +260,7 @@ export function DateField({
                 setText("");
                 picker.onOpenChange(false);
               }}
-              className="rounded-xs px-2 py-1 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+              className={styles.clearBtn}
             >
               {t("common.clear")}
             </button>
@@ -281,7 +269,7 @@ export function DateField({
       </Picker>
 
       {invalid && !parsed.ok && (
-        <p role="alert" className="mt-1 text-xs text-red">
+        <p role="alert" className={styles.errorText}>
           {t("dateField.try1211YesterdayOr", { error: parsed.error })}
         </p>
       )}

@@ -21,6 +21,50 @@
    with the portfolio. Spacing follows Tailwind's 4 px grid. Controls are
    8 px round (5 px for the small ones), cards 12 px. Motion: 150 ms for
    colour, 200 ms for things that appear. */
+@layer tokens {
+  :root {
+    --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-display:
+      "Bricolage Grotesque Variable", "Figtree Variable", system-ui, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+    --text-2xs: 0.625rem;
+    --leading-2xs: 0.875rem;
+    --text-xs: 0.75rem;
+    --leading-xs: 1rem;
+    --text-sm: 0.8125rem;
+    --leading-sm: 1.25rem;
+    --text-base: 0.875rem;
+    --leading-base: 1.375rem;
+    --text-md: 0.9375rem;
+    --leading-md: 1.5rem;
+    --text-lg: 1.0625rem;
+    --leading-lg: 1.5rem;
+    --text-xl: 1.3125rem;
+    --leading-xl: 1.75rem;
+    --text-2xl: 1.625rem;
+    --leading-2xl: 2rem;
+    --text-3xl: 1.9375rem;
+    --leading-3xl: 1.15;
+    --text-4xl: 2.5rem;
+    --leading-4xl: 1.1;
+    --text-5xl: 3rem;
+    --leading-5xl: 1.08;
+
+    --radius-xs: 0.3125rem;
+    --radius-sm: 0.375rem;
+    --radius-md: 0.5rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1rem;
+
+    --duration-color: 150ms;
+    --duration-enter: 200ms;
+    --animate-pop: pop-in 200ms var(--ease-out);
+    --animate-toast: toast-in 240ms var(--ease-out);
+  }
+}
+
+/* Temporary Tailwind theme bridges while Carnet finishes migrating (Phases 3–6). */
 @theme {
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display:
@@ -113,7 +157,9 @@
 
 @layer base {
   body {
-    @apply text-base;
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
   }
   dialog::backdrop {
     background: rgb(var(--shadow-rgb) / 0.32);
@@ -153,6 +199,11 @@
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 

@@ -1,0 +1,59 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Attached files list and rename input. */
+@layer primitives {
+  .renameInput {
+    width: 100%;
+  }
+
+  .list {
+    & > li + li {
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 0.5rem;
+  }
+
+  .iconBox {
+    display: flex;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    background-color: var(--sunken);
+    color: var(--ink-3);
+
+    &[data-missing] {
+      border: 1px dashed var(--line-strong);
+      background-color: transparent;
+    }
+  }
+
+  .body {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+}

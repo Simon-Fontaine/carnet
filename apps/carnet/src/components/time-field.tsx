@@ -5,7 +5,8 @@ import { cn } from "@carnet/core/cn";
 import { useEffect, useRef, useState } from "react";
 import { t } from "~/i18n";
 import { parseTime } from "~/lib/dates";
-import { fieldClass, Picker, pad2, triggerClass } from "./date-field-shared";
+import styles from "./date-field.module.css";
+import { Picker, pad2 } from "./date-field-shared";
 import { Icon } from "./icons";
 import { usePopover } from "./overlays";
 
@@ -44,19 +45,18 @@ export function TimeField({
 
   return (
     <div
-      className={cn(
-        "group/field",
-        inline && "pointer-fine:-mx-2.25",
-        className,
-      )}
+      data-inline={inline ? "" : undefined}
+      className={cn(styles.fieldWrap, className)}
     >
-      <div ref={wrapRef} className="relative">
+      <div ref={wrapRef} className={styles.inputWrap}>
         <input
           id={id}
           value={text}
           placeholder={inline && !focused ? t("common.add") : "hh:mm"}
           autoComplete="off"
           aria-invalid={invalid || undefined}
+          data-inline={inline ? "" : undefined}
+          data-invalid={invalid ? "" : undefined}
           onFocus={() => setFocused(true)}
           onChange={(e) => setText(e.target.value)}
           onBlur={() => {
@@ -72,7 +72,7 @@ export function TimeField({
               picker.onOpenChange(true);
             }
           }}
-          className={cn(fieldClass(inline, invalid), "tabular-nums")}
+          className={styles.input}
         />
         <button
           type="button"
@@ -81,7 +81,9 @@ export function TimeField({
           aria-expanded={open}
           title={t("dateField.time")}
           popoverTarget={picker.id}
-          className={triggerClass(inline, open)}
+          data-inline={inline ? "" : undefined}
+          data-open={open ? "" : undefined}
+          className={styles.trigger}
         >
           <Icon name="clock" size="sm" />
         </button>
@@ -91,9 +93,9 @@ export function TimeField({
         state={picker}
         anchor={wrapRef}
         label={t("dateField.pickATime")}
-        className="w-46"
+        className={styles.timeWidth}
       >
-        <div className="scrollbar-thin grid max-h-52 grid-cols-2 gap-1 overflow-y-auto pr-0.5">
+        <div className={styles.timeGrid}>
           {TIME_SLOTS.map((slot) => {
             const active = value === slot;
             return (
@@ -106,12 +108,7 @@ export function TimeField({
                   setText(slot);
                   picker.onOpenChange(false);
                 }}
-                className={cn(
-                  "h-7 rounded-md text-sm tabular-nums transition-colors",
-                  active
-                    ? "bg-accent font-semibold text-accent-ink"
-                    : "text-ink hover:bg-hover",
-                )}
+                className={styles.timeSlot}
               >
                 {slot}
               </button>
@@ -119,7 +116,7 @@ export function TimeField({
           })}
         </div>
         {value && (
-          <div className="mt-2 flex justify-end border-t border-line pt-1.5 text-xs">
+          <div className={styles.timeFooter}>
             <button
               type="button"
               onClick={() => {
@@ -127,7 +124,7 @@ export function TimeField({
                 setText("");
                 picker.onOpenChange(false);
               }}
-              className="rounded-xs px-2 py-0.5 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+              className={styles.timeClearBtn}
             >
               {t("common.clear")}
             </button>
@@ -136,7 +133,7 @@ export function TimeField({
       </Picker>
 
       {invalid && !focused && (
-        <p role="alert" className="mt-1 text-xs text-red">
+        <p role="alert" className={styles.errorText}>
           {t("dateField.format1430")}
         </p>
       )}

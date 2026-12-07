@@ -1,0 +1,163 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Inline click-to-edit text, select, date and time fields.
+   Text and input share identical box geometry so editing never shifts layout. */
+@layer primitives {
+  .label {
+    margin-bottom: 0.125rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+
+  .labelBlock {
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+
+  .box {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    padding-inline: 0.5rem;
+    text-align: left;
+
+    @media (pointer: fine) {
+      margin-inline: -0.5625rem;
+      width: calc(100% + 1.125rem);
+    }
+  }
+
+  .editing {
+    border-color: var(--accent);
+    background-color: var(--surface);
+    box-shadow: 0 0 0 2px var(--focus-ring);
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  .input {
+    height: 2rem;
+  }
+
+  .textarea {
+    min-height: 2rem;
+    resize: none;
+    padding-block: 0.25rem;
+    field-sizing: content;
+  }
+
+  .trigger {
+    transition: background-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--hover);
+      }
+    }
+
+    @media (pointer: coarse) {
+      border-color: color-mix(in oklch, var(--line) 70%, transparent);
+      background-color: color-mix(in oklch, var(--sunken) 40%, transparent);
+    }
+  }
+
+  .triggerSingle {
+    display: flex;
+    height: 2rem;
+    align-items: center;
+  }
+
+  .triggerMulti {
+    min-height: 2rem;
+    padding-block: 0.25rem;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+  }
+
+  .fallback {
+    color: var(--ink-2);
+    font-style: italic;
+  }
+
+  .empty {
+    color: var(--ink-3);
+  }
+
+  .truncate {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Inline select */
+  .selectWrap {
+    position: relative;
+    display: block;
+
+    @media (pointer: fine) {
+      margin-inline: -0.5625rem;
+    }
+  }
+
+  .select {
+    height: 2rem;
+    width: 100%;
+    cursor: pointer;
+    appearance: none;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    background-color: transparent;
+    padding: 0 1.75rem 0 0.5rem;
+    color: var(--ink);
+    transition:
+      color var(--duration-color),
+      background-color var(--duration-color),
+      border-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--hover);
+      }
+    }
+
+    @media (pointer: coarse) {
+      border-color: color-mix(in oklch, var(--line) 70%, transparent);
+      background-color: color-mix(in oklch, var(--sunken) 40%, transparent);
+    }
+
+    &:focus {
+      border-color: var(--accent);
+      background-color: var(--surface);
+      box-shadow: 0 0 0 2px var(--focus-ring);
+      outline: none;
+    }
+  }
+
+  .selectCaret {
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    right: 0.5rem;
+    transform: translateY(-50%);
+    color: var(--ink-3);
+    opacity: 0;
+    transition: opacity var(--duration-color);
+
+    @media (pointer: coarse) {
+      opacity: 1;
+    }
+
+    .selectWrap:hover & {
+      opacity: 1;
+    }
+  }
+}

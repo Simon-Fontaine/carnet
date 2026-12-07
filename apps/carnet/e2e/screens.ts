@@ -60,7 +60,9 @@ async function encode(
  */
 async function shoot(page: Page, name: string, lang: string) {
   // No toast over the picture ("Offer summary saved", say).
-  const toasts = page.locator('div.fixed[aria-live="polite"] > div > div');
+  const toasts = page.locator(
+    '[popover="manual"][aria-live="polite"] > div > div',
+  );
   for (const toast of await toasts.all())
     await toast.getByRole("button").last().click();
   await expect(toasts).toHaveCount(0);

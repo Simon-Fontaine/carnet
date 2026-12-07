@@ -1,5 +1,5 @@
 /**
- * Shared styling, popover shell and calendar math for DateField, MonthPicker
+ * Shared popover shell and calendar math for DateField, MonthPicker
  * and TimeField.
  */
 import { cn } from "@carnet/core/cn";
@@ -7,39 +7,8 @@ import { capitalize } from "@carnet/core/text";
 import type { ReactNode, RefObject } from "react";
 import { locale } from "~/i18n";
 import { monthName } from "~/lib/dates";
+import styles from "./date-field.module.css";
 import { Floating, type PopoverState } from "./overlays";
-
-/**
- * The typed field. Inline, it reads as text among other values
- * (inline-field.tsx) until it is pointed at or focused; otherwise it is an
- * ordinary bordered field.
- */
-export function fieldClass(inline: boolean | undefined, invalid: boolean) {
-  return cn(
-    "h-8 w-full min-w-0 rounded-md border pr-8 text-ink transition-colors duration-150 focus:outline-none focus:ring-2",
-    inline
-      ? "bg-transparent pl-2 hover:bg-hover focus:bg-surface pointer-coarse:border-line/70 pointer-coarse:bg-sunken/40"
-      : "bg-surface pl-2.5 shadow-sm hover:border-line-strong",
-    invalid
-      ? "border-red focus:ring-red/25"
-      : inline
-        ? "border-transparent focus:border-accent focus:ring-accent/25"
-        : "border-line focus:border-accent focus:ring-accent/25",
-  );
-}
-
-/** The picker's button at the field's end; inline, it shows on hover or focus. */
-export function triggerClass(inline: boolean | undefined, open: boolean) {
-  return cn(
-    "absolute top-1 right-1 flex size-6 items-center justify-center rounded-xs transition",
-    open
-      ? "bg-accent-soft text-accent"
-      : "text-ink-3 hover:bg-hover hover:text-ink",
-    inline &&
-      !open &&
-      "opacity-0 group-focus-within/field:opacity-100 group-hover/field:opacity-100 pointer-coarse:opacity-100",
-  );
-}
 
 /** A picker under its field, aligned with the field's left edge. */
 export function Picker({
@@ -61,10 +30,7 @@ export function Picker({
       anchor={anchor}
       role="dialog"
       label={label}
-      className={cn(
-        "max-w-[calc(100vw-1rem)] rounded-lg border border-line bg-surface p-3 shadow-lg",
-        className,
-      )}
+      className={cn(styles.picker, className)}
     >
       {() => children}
     </Floating>

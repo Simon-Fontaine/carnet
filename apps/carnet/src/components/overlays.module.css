@@ -1,0 +1,323 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Overlays: toasts, native <dialog>, popovers and menu items. */
+@layer primitives {
+  .toaster {
+    pointer-events: none;
+    position: fixed;
+    inset-inline: 0;
+    bottom: 5rem;
+    z-index: 50;
+    margin: 0;
+    width: 100%;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    padding: 0 1rem;
+
+    @media (width >= 48rem) {
+      bottom: 1.25rem;
+    }
+  }
+
+  .toastStack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .toast {
+    pointer-events: auto;
+    display: flex;
+    min-height: 2.5rem;
+    max-width: 32rem;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: var(--radius-lg);
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
+    background-color: var(--ink);
+    color: var(--bg);
+    box-shadow: var(--shadow-lg);
+    animation: var(--animate-toast);
+
+    &[data-tone="error"] {
+      background-color: var(--red);
+      color: var(--accent-ink);
+    }
+  }
+
+  .toastMessage {
+    padding-block: 0.125rem;
+  }
+
+  .toastAction {
+    border-radius: var(--radius-xs);
+    padding: 0.25rem 0.625rem;
+    font-weight: 600;
+    color: var(--accent-line);
+    transition: color var(--duration-color);
+
+    &:focus-visible {
+      outline-color: currentColor;
+    }
+
+    &[data-tone="error"] {
+      color: var(--accent-ink);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+  }
+
+  .toastClose {
+    display: flex;
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-xs);
+    opacity: 0.7;
+    transition: opacity var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        opacity: 1;
+      }
+    }
+
+    &:focus-visible {
+      outline-color: currentColor;
+    }
+  }
+
+  .confirmMessage {
+    color: var(--ink-2);
+  }
+
+  /* Native <dialog> */
+  .dialog {
+    margin: auto;
+    max-height: calc(100dvh - 4rem);
+    width: calc(100vw - 2rem);
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    padding: 0;
+    color: var(--ink);
+    box-shadow: var(--shadow-lg);
+
+    &[data-width="sm"] {
+      max-width: 24rem;
+    }
+
+    &[data-width="md"] {
+      max-width: 32rem;
+    }
+
+    &[data-width="lg"] {
+      max-width: 42rem;
+    }
+
+    &[data-width="xl"] {
+      max-width: 56rem;
+    }
+
+    &[data-sheet] {
+      @media (width < 40rem) {
+        margin-inline: 0;
+        margin-bottom: 0;
+        max-height: calc(100dvh - 2rem);
+        width: 100%;
+        max-width: none;
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+        border-inline: 0;
+        border-bottom: 0;
+      }
+    }
+  }
+
+  .dialogInner {
+    display: flex;
+    max-height: calc(100dvh - 4rem);
+    flex-direction: column;
+
+    &[data-sheet] {
+      @media (width < 40rem) {
+        max-height: calc(100dvh - 2rem);
+      }
+    }
+  }
+
+  .dialogHeader {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem 0;
+  }
+
+  .dialogTitle {
+    font-size: var(--text-lg);
+    line-height: var(--leading-lg);
+    font-weight: 600;
+  }
+
+  .dialogDescription {
+    margin-top: 0.25rem;
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
+    color: var(--ink-2);
+  }
+
+  .dialogClose {
+    margin-top: -0.25rem;
+    margin-right: -0.5rem;
+    border-radius: var(--radius-md);
+    padding: 0.375rem;
+    color: var(--ink-3);
+    transition:
+      color var(--duration-color),
+      background-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--hover);
+        color: var(--ink);
+      }
+    }
+  }
+
+  .dialogBody {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.5rem 1.25rem;
+  }
+
+  .dialogFooter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    border-top: 1px solid var(--line);
+    background-color: color-mix(in oklch, var(--sunken) 60%, transparent);
+    padding: 0.75rem 1.5rem max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  /* Floating & Popover */
+  .floatingPanel {
+    color: var(--ink);
+  }
+
+  .floatingOpen {
+    animation: var(--animate-pop);
+  }
+
+  .popoverTriggerWrap {
+    display: inline-flex;
+  }
+
+  .popoverPanel {
+    min-width: 12rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    padding: 0.25rem;
+    box-shadow: var(--shadow-md);
+  }
+
+  /* Menu items */
+  .menuItem {
+    display: flex;
+    width: 100%;
+    align-items: flex-start;
+    gap: 0.625rem;
+    border-radius: var(--radius-sm);
+    padding: 0.375rem 0.625rem;
+    text-align: left;
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
+    transition:
+      color var(--duration-color),
+      background-color var(--duration-color);
+
+    @media (pointer: coarse) {
+      padding-block: 0.5rem;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--hover);
+      }
+    }
+
+    &:disabled {
+      opacity: 0.4;
+    }
+
+    &[data-danger] {
+      color: var(--red);
+
+      @media (hover: hover) {
+        &:hover {
+          background-color: var(--red-soft);
+        }
+      }
+    }
+  }
+
+  .menuIconWrap {
+    display: flex;
+    height: 1lh;
+    flex-shrink: 0;
+    align-items: center;
+  }
+
+  .menuIcon {
+    color: var(--ink-3);
+  }
+
+  .menuIconDanger {
+    color: var(--red);
+  }
+
+  .menuItemBody {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .menuHint {
+    display: block;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+
+  .menuSeparator {
+    margin: 0.25rem;
+    height: 1px;
+    background-color: var(--line);
+  }
+
+  .menuLabel {
+    padding: 0.375rem 0.625rem 0.25rem;
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    font-weight: 500;
+    letter-spacing: 0.025em;
+    color: var(--ink-3);
+    text-transform: uppercase;
+  }
+}
+
+@media print {
+  .toaster {
+    display: none;
+  }
+}
