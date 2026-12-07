@@ -9,6 +9,7 @@ import { setTheme, useTheme } from "~/lib/theme";
 import { Link } from "~/router";
 import { Icon } from "./icons";
 import { MenuItem, MenuSeparator, Popover } from "./overlays";
+import styles from "./shell-controls.module.css";
 import { Segmented } from "./ui";
 
 export function ThemeSwitch() {
@@ -55,10 +56,10 @@ export function LanguageSwitch() {
           type="button"
           {...props}
           aria-label={t("shell.interfaceLanguage")}
-          className="flex h-7 items-center gap-1 rounded-md border border-line bg-surface px-2 text-xs font-medium text-ink transition-colors hover:border-line-strong"
+          className={styles.langBtn}
         >
           <span>{current.toUpperCase()}</span>
-          <Icon name="chevronDown" size="xs" className="text-ink-3" />
+          <Icon name="chevronDown" size="xs" className={styles.langChevron} />
         </button>
       )}
     >
@@ -72,17 +73,11 @@ export function LanguageSwitch() {
                 setUiLang(code);
               }}
             >
-              <span className="flex items-center gap-2" lang={code}>
-                <span className="w-6 text-xs font-semibold text-ink-3 uppercase">
-                  {code}
-                </span>
+              <span className={styles.langOption} lang={code}>
+                <span className={styles.langCode}>{code}</span>
                 <span>{nativeLangName(code)}</span>
                 {code === current && (
-                  <Icon
-                    name="check"
-                    size="sm"
-                    className="ml-auto text-accent"
-                  />
+                  <Icon name="check" size="sm" className={styles.langCheck} />
                 )}
               </span>
             </MenuItem>
@@ -97,24 +92,16 @@ export function LanguageSwitch() {
 export function AboutLinks({ close }: { close: () => void }) {
   return (
     <>
-      <p className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-ink-3">
-        <Icon name="lock" size="xs" className="shrink-0" />
+      <p className={styles.privacyNote}>
+        <Icon name="lock" size="xs" className={styles.lockIcon} />
         {t("shell.yourDataStaysOnYour")}
       </p>
-      <Link
-        href="/about"
-        onClick={close}
-        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base hover:bg-hover"
-      >
-        <Icon name="info" size="sm" className="text-ink-3" />
+      <Link href="/about" onClick={close} className={styles.aboutLink}>
+        <Icon name="info" size="sm" className={styles.aboutIcon} />
         {t("shell.aboutCarnet")}
       </Link>
-      <Link
-        href="/privacy"
-        onClick={close}
-        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base hover:bg-hover"
-      >
-        <Icon name="lock" size="sm" className="text-ink-3" />
+      <Link href="/privacy" onClick={close} className={styles.aboutLink}>
+        <Icon name="lock" size="sm" className={styles.aboutIcon} />
         {t("nav.privacy")}
       </Link>
       <a
@@ -122,12 +109,12 @@ export function AboutLinks({ close }: { close: () => void }) {
         target="_blank"
         rel="noreferrer"
         onClick={close}
-        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base hover:bg-hover"
+        className={styles.aboutLink}
       >
-        <Icon name="external" size="sm" className="text-ink-3" />
+        <Icon name="external" size="sm" className={styles.aboutIcon} />
         {t("shell.sourceCodeAgpl30")}
       </a>
-      <div className="px-2.5 pt-1 pb-1.5">
+      <div className={styles.creditWrap}>
         <Credit />
       </div>
     </>
@@ -138,7 +125,7 @@ export function AboutLinks({ close }: { close: () => void }) {
 export function DisplayItems({ close }: { close: () => void }) {
   return (
     <>
-      <div className="flex items-center justify-between gap-3 px-2.5 py-1.5">
+      <div className={styles.displayRow}>
         <ThemeSwitch />
         <LanguageSwitch />
       </div>
@@ -155,10 +142,7 @@ export function Credit({ className }: { className?: string }) {
       href="https://www.simonfontaine.com"
       target="_blank"
       rel="noreferrer"
-      className={cn(
-        "text-xs text-ink-3 underline-offset-2 hover:text-ink-2 hover:underline",
-        className,
-      )}
+      className={cn(styles.credit, className)}
     >
       {t("shell.madeBySimonFontaine")}
     </a>
@@ -167,18 +151,14 @@ export function Credit({ className }: { className?: string }) {
 
 export function Logo({ withName }: { withName?: boolean }) {
   return (
-    <Link
-      href="/"
-      aria-label="Carnet"
-      className="flex items-center gap-2.5 px-1.5"
-    >
-      <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-ink shadow-sm">
+    <Link href="/" aria-label="Carnet" className={styles.logo}>
+      <span className={styles.logoMark}>
         <Icon name="logo" size="lg" />
       </span>
       <span
         className={cn(
-          "font-display text-lg font-semibold tracking-tight",
-          !withName && "hidden lg:inline",
+          styles.logoName,
+          !withName && styles.logoNameCompactHidden,
         )}
       >
         Carnet

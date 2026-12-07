@@ -13,9 +13,7 @@ import { startDemo } from "~/lib/demo";
 import { useStore } from "~/lib/store";
 import { useDark } from "~/lib/theme";
 import { Link, navigate } from "~/router";
-
-const big = "h-11 px-5 text-md";
-const container = "mx-auto w-full max-w-300 px-4 sm:px-6 lg:px-10";
+import styles from "./landing.module.css";
 
 /**
  * A screenshot of the demo in the interface's language and theme; `phone`
@@ -45,12 +43,7 @@ function Shot({
   if (failed === variant) return null;
   const src = (shot: string) => `/screens/${shot}-${variant}.webp`;
   return (
-    <figure
-      className={cn(
-        "overflow-hidden rounded-xl border border-line bg-surface shadow-lg",
-        className,
-      )}
-    >
+    <figure className={cn(styles.shot, className)}>
       <picture>
         {phone && (
           <source
@@ -68,7 +61,7 @@ function Shot({
           loading={eager ? "eager" : "lazy"}
           decoding="async"
           onError={() => setFailed(variant)}
-          className="block h-auto w-full"
+          className={styles.shotImg}
         />
       </picture>
     </figure>
@@ -85,13 +78,13 @@ function Feature({
   children: string;
 }) {
   return (
-    <li className="flex gap-4">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+    <li className={styles.feature}>
+      <span className={styles.featureIcon}>
         <Icon name={icon} />
       </span>
       <div>
-        <h3 className="font-semibold text-ink">{title}</h3>
-        <p className="mt-1 text-pretty text-ink-2">{children}</p>
+        <h3 className={styles.featureTitle}>{title}</h3>
+        <p className={styles.featureBody}>{children}</p>
       </div>
     </li>
   );
@@ -110,14 +103,12 @@ function Closer({
   flip?: boolean;
 }) {
   return (
-    <div className="grid items-center gap-6 lg:grid-cols-5 lg:gap-12">
-      <div className={cn("lg:col-span-2", flip && "lg:order-last")}>
-        <h3 className="font-display text-xl font-semibold tracking-tight text-balance">
-          {title}
-        </h3>
-        <p className="mt-2 text-pretty text-ink-2">{text}</p>
+    <div className={styles.closer}>
+      <div className={cn(styles.closerCopy, flip && styles.closerCopyFlip)}>
+        <h3 className={styles.closerTitle}>{title}</h3>
+        <p className={styles.closerText}>{text}</p>
       </div>
-      <div className="lg:col-span-3">{shot}</div>
+      <div className={styles.closerShot}>{shot}</div>
     </div>
   );
 }
@@ -149,30 +140,30 @@ export default function Landing() {
         </ButtonLink>
       }
     >
-      <section className={cn(container, "pt-10 pb-16 md:pt-20 md:pb-24")}>
-        <div className="mx-auto max-w-3xl text-center">
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+      <section className={cn(styles.container, styles.hero)}>
+        <div className={styles.heroInner}>
+          <h1 className={styles.heroTitle}>
             {t("landing.yourJobSearchInGood")}
           </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-lg text-balance text-ink-2">
+          <p className={styles.heroLead}>
             {t("landing.applicationsActivitiesCvsAndLetters")}
           </p>
-          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-            <ButtonLink href={way} variant="primary" className={big}>
+          <div className={styles.heroActions}>
+            <ButtonLink href={way} variant="primary" className={styles.big}>
               {wayIn}
             </ButtonLink>
             {!started && (
-              <Button className={big} busy={busy} onClick={demo}>
+              <Button className={styles.big} busy={busy} onClick={demo}>
                 {t("landing.tryTheDemo")}
               </Button>
             )}
           </div>
-          <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-sm text-ink-3">
-            <li className="inline-flex items-center gap-1.5">
+          <ul className={styles.heroTrust}>
+            <li className={styles.heroTrustItem}>
               <Icon name="check" size="xs" />
               {t("landing.freeNoAccount")}
             </li>
-            <li className="inline-flex items-center gap-1.5">
+            <li className={styles.heroTrustItem}>
               <Icon name="lock" size="xs" />
               {t("landing.yourDataStaysOnYour")}
             </li>
@@ -183,21 +174,18 @@ export default function Landing() {
           phone
           eager
           alt={t("landing.carnetsTodayPageFollowUps")}
-          className="mx-auto mt-12 max-w-sm sm:max-w-none md:mt-16"
+          className={styles.heroShot}
         />
       </section>
 
       <section
-        className={cn(container, "pb-16 md:pb-24")}
+        className={cn(styles.container, styles.section)}
         aria-labelledby="features"
       >
-        <h2
-          id="features"
-          className="text-center font-display text-2xl font-semibold tracking-tight text-balance"
-        >
+        <h2 id="features" className={styles.sectionHeading}>
           {t("landing.everythingYouNeedNothingMore")}
         </h2>
-        <ul className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className={styles.featuresGrid}>
           <Feature
             icon="applications"
             title={t("landing.everyApplicationFollowed")}
@@ -223,16 +211,13 @@ export default function Landing() {
       </section>
 
       <section
-        className={cn(container, "pb-16 md:pb-24")}
+        className={cn(styles.container, styles.section)}
         aria-labelledby="closer"
       >
-        <h2
-          id="closer"
-          className="text-center font-display text-2xl font-semibold tracking-tight"
-        >
+        <h2 id="closer" className={styles.sectionHeading}>
           {t("landing.aCloserLook")}
         </h2>
-        <div className="mt-10 flex flex-col gap-14 md:gap-20">
+        <div className={styles.closerList}>
           <Closer
             title={t("landing.youWriteOnThePage")}
             text={t("landing.theCvIsEditedExactly")}
@@ -249,56 +234,38 @@ export default function Landing() {
         </div>
       </section>
 
-      <section
-        className="border-y border-line bg-surface"
-        aria-labelledby="privacy"
-      >
-        <div
-          className={cn(
-            container,
-            "grid gap-8 py-16 md:grid-cols-[2fr_3fr] md:gap-12 md:py-20",
-          )}
-        >
+      <section className={styles.privacyBand} aria-labelledby="privacy">
+        <div className={cn(styles.container, styles.privacyGrid)}>
           <div>
-            <span className="flex size-10 items-center justify-center rounded-full bg-green-soft text-green">
+            <span className={styles.privacyIcon}>
               <Icon name="lock" />
             </span>
-            <h2
-              id="privacy"
-              className="mt-4 font-display text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
-            >
+            <h2 id="privacy" className={styles.privacyHeading}>
               {t("landing.yourDataStaysOnYour2")}
             </h2>
-            <Link
-              href="/privacy"
-              className="mt-4 inline-block font-medium text-accent underline-offset-2 hover:underline"
-            >
+            <Link href="/privacy" className={styles.privacyLink}>
               {t("landing.readThePrivacyPolicy")}
             </Link>
           </div>
-          <ul className="flex flex-col gap-5 text-ink-2">
+          <ul className={styles.privacyList}>
             <li>
-              <strong className="text-ink">
-                {t("landing.noAccountNoServer")}
-              </strong>{" "}
+              <strong>{t("landing.noAccountNoServer")}</strong>{" "}
               {t("landing.whatYouEnterStaysIn")}
             </li>
             <li>
-              <strong className="text-ink">{t("landing.simpleBackups")}</strong>{" "}
+              <strong>{t("landing.simpleBackups")}</strong>{" "}
               {t("landing.aZipFileToDownload")}
             </li>
             <li>
-              <strong className="text-ink">
-                {t("landing.aiOnlyIfYouWant")}
-              </strong>{" "}
+              <strong>{t("landing.aiOnlyIfYouWant")}</strong>{" "}
               {t("landing.yourRequestsThenGoStraight")}
             </li>
           </ul>
         </div>
       </section>
 
-      <section className={cn(container, "py-16 text-center md:py-24")}>
-        <h2 className="font-display text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+      <section className={cn(styles.container, styles.ctaSection)}>
+        <h2 className={styles.ctaHeading}>
           {started
             ? t("landing.yourNotebookIsWaiting")
             : t("landing.readyToStart")}
@@ -306,7 +273,7 @@ export default function Landing() {
         <ButtonLink
           href={way}
           variant="primary"
-          className={cn(big, "mt-8 w-full sm:w-auto")}
+          className={cn(styles.big, styles.ctaBtn)}
         >
           {wayIn}
         </ButtonLink>

@@ -28,6 +28,7 @@ import { consent } from "~/lib/consent";
 import { readPref, writePref } from "~/lib/prefs";
 import { useStore } from "~/lib/store";
 import { usePathname } from "~/router";
+import styles from "./tour.module.css";
 import { Button } from "./ui";
 
 const PREF = "carnet-tour";
@@ -197,11 +198,7 @@ function Card({ index }: { index: number }) {
   const last = index === stops.length - 1;
   return (
     <>
-      <div
-        ref={ring}
-        aria-hidden
-        className="pointer-events-none invisible fixed z-40 rounded-lg ring-2 ring-accent print:hidden"
-      />
+      <div ref={ring} aria-hidden className={styles.ring} />
       <div
         ref={card}
         role="dialog"
@@ -210,16 +207,16 @@ function Card({ index }: { index: number }) {
         onKeyDown={(e) => {
           if (e.key === "Escape") end();
         }}
-        className="invisible fixed top-0 left-0 z-40 w-80 max-w-[calc(100vw-1.5rem)] animate-pop rounded-lg border border-line bg-surface p-4 text-sm shadow-lg print:hidden"
+        className={styles.card}
       >
-        <p id={`${id}-title`} className="font-semibold text-ink">
+        <p id={`${id}-title`} className={styles.title}>
           {stop.title()}
         </p>
-        <p id={`${id}-text`} className="mt-1 text-ink-2">
+        <p id={`${id}-text`} className={styles.text}>
           {stop.text()}
         </p>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="mr-auto text-xs text-ink-3 tabular-nums">
+        <div className={styles.footer}>
+          <span className={styles.step}>
             {index + 1} / {stops.length}
           </span>
           <Button size="sm" variant="ghost" onClick={end}>

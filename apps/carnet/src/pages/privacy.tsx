@@ -7,17 +7,14 @@ import { ButtonLink } from "~/components/ui";
 import { locale, t, useUiLang } from "~/i18n";
 import { useStore } from "~/lib/store";
 import { useHash } from "~/router";
+import styles from "./privacy.module.css";
 
 const UPDATED = "2026-12-06";
 const SOURCE = "https://github.com/Simon-Fontaine/carnet";
-const link = "font-medium text-accent underline-offset-2 hover:underline";
 
 function H2({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <h2
-      id={id}
-      className="mt-10 scroll-mt-6 font-display text-xl font-semibold tracking-tight text-ink"
-    >
+    <h2 id={id} className={styles.h2}>
       {children}
     </h2>
   );
@@ -25,16 +22,14 @@ function H2({ id, children }: { id?: string; children: ReactNode }) {
 
 function H3({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <h3 id={id} className="mt-6 scroll-mt-6 font-semibold text-ink">
+    <h3 id={id} className={styles.h3}>
       {children}
     </h3>
   );
 }
 
 const Code = ({ children }: { children: ReactNode }) => (
-  <code className="rounded-xs bg-sunken px-1 py-0.5 font-mono text-[0.875em]">
-    {children}
-  </code>
+  <code className={styles.code}>{children}</code>
 );
 
 export default function Privacy() {
@@ -62,14 +57,12 @@ export default function Privacy() {
         </ButtonLink>
       }
     >
-      <article className="mx-auto max-w-2xl px-4 pt-6 pb-16 text-ink-2 sm:px-6 md:pt-12 [&_li]:mt-1.5 [&_p]:mt-3 [&_strong]:text-ink [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
-          {t("privacy.title")}
-        </h1>
-        <p className="mt-1 text-sm text-ink-3">
+      <article className={styles.article}>
+        <h1 className={styles.title}>{t("privacy.title")}</h1>
+        <p className={styles.updated}>
           {t("privacy.updated", { date: updatedDate })}
         </p>
-        <p className="mt-6 text-md">
+        <p className={styles.intro}>
           <RichText
             id="privacy.intro"
             tags={{ strong: (children) => <strong>{children}</strong> }}
@@ -99,7 +92,7 @@ export default function Privacy() {
             id="privacy.analytics.body"
             tags={{
               code: (children) => <Code>{children}</Code>,
-              consent: <ConsentLink className={link} />,
+              consent: <ConsentLink className={styles.link} />,
             }}
           />
         </p>
@@ -132,7 +125,7 @@ export default function Privacy() {
                   href={SOURCE}
                   target="_blank"
                   rel="noreferrer"
-                  className={link}
+                  className={styles.link}
                 >
                   {children}
                 </a>

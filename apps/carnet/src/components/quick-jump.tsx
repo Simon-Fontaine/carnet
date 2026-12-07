@@ -26,6 +26,7 @@ import { navigate } from "~/router";
 import { Icon, type IconName } from "./icons";
 import { openNewApplication } from "./new-application";
 import { attempt } from "./overlays";
+import styles from "./quick-jump.module.css";
 import { dotTones, type Tone } from "./ui";
 
 let opened = false;
@@ -375,11 +376,11 @@ function QuickJumpDialog() {
       onMouseDown={(e) => {
         if (e.target === dialogRef.current) setQuickJump(false);
       }}
-      className="mx-auto mt-[min(12dvh,5rem)] mb-auto max-h-[min(34rem,calc(100dvh-6rem))] w-[min(36rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-line bg-surface p-0 text-ink shadow-lg"
+      className={styles.dialog}
     >
-      <div className="flex max-h-[min(34rem,calc(100dvh-6rem))] flex-col">
-        <div className="flex items-center gap-2.5 border-b border-line px-3.5 py-2.5">
-          <Icon name="search" size="sm" className="shrink-0 text-ink-3" />
+      <div className={styles.shell}>
+        <div className={styles.header}>
+          <Icon name="search" size="sm" className={styles.searchIcon} />
           <input
             ref={inputRef}
             type="text"
@@ -415,7 +416,7 @@ function QuickJumpDialog() {
                 execute(activeItem);
               }
             }}
-            className="h-8 min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-ink-3 focus:outline-none"
+            className={styles.input}
           />
           {query && (
             <button
@@ -426,32 +427,23 @@ function QuickJumpDialog() {
                 setActiveIndex(0);
                 inputRef.current?.focus();
               }}
-              className="flex size-6 shrink-0 items-center justify-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink"
+              className={styles.clearBtn}
             >
               <Icon name="x" size="xs" />
             </button>
           )}
-          <kbd className="hidden rounded-xs border border-line bg-sunken px-1.5 py-0.5 font-mono text-2xs text-ink-3 sm:inline">
-            Esc
-          </kbd>
+          <kbd className={styles.kbd}>Esc</kbd>
         </div>
 
-        <div
-          ref={listRef}
-          id={listId}
-          role="listbox"
-          className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-1.5"
-        >
+        <div ref={listRef} id={listId} role="listbox" className={styles.list}>
           {groups.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm text-ink-3">
+            <p className={styles.empty}>
               {t("quickJump.nothingMatches", { query: query.trim() })}
             </p>
           ) : (
             groups.map((group) => (
-              <div key={group.name} className="mb-1.5 last:mb-0">
-                <div className="px-2.5 pt-1.5 pb-1 text-xs font-medium tracking-wide text-ink-3 uppercase">
-                  {group.name}
-                </div>
+              <div key={group.name} className={styles.group}>
+                <div className={styles.groupLabel}>{group.name}</div>
                 {group.entries.map(({ item, index }) => {
                   const active = index === clampedIndex;
                   return (
@@ -465,35 +457,28 @@ function QuickJumpDialog() {
                       onMouseEnter={() => setActiveIndex(index)}
                       onClick={() => execute(item)}
                       className={cn(
-                        "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-base transition-colors",
-                        active ? "bg-accent-soft text-ink" : "text-ink-2",
+                        styles.option,
+                        active && styles.optionActive,
                       )}
                     >
                       {item.tone ? (
                         <span
                           aria-hidden="true"
-                          className={cn(
-                            "mx-0.5 size-2 shrink-0 rounded-full",
-                            dotTones[item.tone],
-                          )}
+                          className={cn(styles.dot, dotTones[item.tone])}
                         />
                       ) : (
                         <Icon
                           name={item.icon}
                           size="sm"
                           className={cn(
-                            "shrink-0",
-                            active ? "text-accent" : "text-ink-3",
+                            styles.itemIcon,
+                            active && styles.itemIconActive,
                           )}
                         />
                       )}
-                      <span className="min-w-0 flex-1 truncate font-medium text-ink">
-                        {item.label}
-                      </span>
+                      <span className={styles.itemLabel}>{item.label}</span>
                       {item.meta && (
-                        <span className="max-w-[45%] shrink-0 truncate text-xs text-ink-3">
-                          {item.meta}
-                        </span>
+                        <span className={styles.itemMeta}>{item.meta}</span>
                       )}
                     </button>
                   );

@@ -28,6 +28,7 @@ import { NewApplicationDialog, openNewApplication } from "./new-application";
 import { Notices } from "./notices";
 import { MenuSeparator, Popover } from "./overlays";
 import { openQuickJump } from "./quick-jump";
+import styles from "./shell.module.css";
 import {
   AboutLinks,
   DisplayItems,
@@ -101,16 +102,7 @@ function isActive(pathname: string, href: string) {
 }
 
 const navClass = (active: boolean) =>
-  cn(
-    // Below large screens the sidebar shows only the icon: centre it.
-    "group flex h-9 items-center justify-center gap-3 rounded-md px-2.5 text-base transition-colors duration-150 lg:justify-start",
-    active
-      ? "bg-surface font-medium text-ink shadow-sm"
-      : "text-ink-2 hover:bg-hover hover:text-ink",
-  );
-
-const navIconClass = (active: boolean) =>
-  active ? "text-accent" : "text-ink-3 group-hover:text-ink-2";
+  cn(styles.navItem, active && styles.navItemActive);
 
 /**
  * A page's count as a badge on its icon, where the icon stands alone: the
@@ -129,10 +121,8 @@ function IconCount({
   return (
     <span
       className={cn(
-        "absolute left-1/2 ml-2 min-w-4 rounded-full px-1 text-center text-2xs leading-4 tabular-nums",
-        kind === "today"
-          ? "bg-accent text-accent-ink"
-          : "border border-line bg-sunken text-ink-2",
+        styles.iconCount,
+        kind === "today" ? styles.iconCountToday : styles.iconCountOpen,
         className,
       )}
     >
@@ -157,24 +147,21 @@ function NavLink({
       title={label}
       aria-current={active ? "page" : undefined}
       data-tour={item.href}
-      className={cn("relative", navClass(active))}
+      className={navClass(active)}
     >
-      <Icon name={item.icon} className={navIconClass(active)} />
-      <span className="hidden flex-1 truncate lg:inline">{label}</span>
-      <span className="sr-only lg:hidden">{label}</span>
+      <Icon name={item.icon} className={styles.navIcon} />
+      <span className={styles.navLabel}>{label}</span>
+      <span className={styles.srOnlyCompact}>{label}</span>
       {item.count && count ? (
         <IconCount
           kind={item.count}
           count={count}
-          className="top-1 lg:hidden"
+          className={styles.iconCountNav}
         />
       ) : null}
       {count ? (
         <span
-          className={cn(
-            "hidden min-w-5 rounded-full px-1.5 text-center text-xs font-medium tabular-nums lg:inline",
-            active ? "bg-accent-soft text-accent" : "bg-sunken text-ink-2",
-          )}
+          className={cn(styles.wideCount, active && styles.wideCountActive)}
         >
           {count}
         </span>
@@ -196,11 +183,9 @@ function AssistantButton() {
       onClick={toggleAssistant}
       className={navClass(open)}
     >
-      <Icon name="sparkles" className={navIconClass(open)} />
-      <span className="hidden flex-1 truncate text-left lg:inline">
-        {label}
-      </span>
-      <span className="sr-only lg:hidden">{label}</span>
+      <Icon name="sparkles" className={styles.navIcon} />
+      <span className={cn(styles.navLabel, styles.navLabelLeft)}>{label}</span>
+      <span className={styles.srOnlyCompact}>{label}</span>
     </button>
   );
 }
@@ -230,7 +215,7 @@ function AssistantPanel() {
       <div
         aria-hidden="true"
         onMouseDown={closeAssistant}
-        className="fixed inset-0 z-40 hidden bg-ink/20 backdrop-blur-[1px] md:block xl:hidden print:hidden"
+        className={styles.assistantBackdrop}
       />
       <aside
         ref={panel}
@@ -244,11 +229,11 @@ function AssistantPanel() {
           )
             closeAssistant();
         }}
-        className="fixed inset-0 z-50 flex shrink-0 flex-col bg-surface outline-none md:left-auto md:w-96 md:border-l md:border-line md:shadow-lg xl:sticky xl:z-auto xl:h-dvh xl:shadow-none print:hidden"
+        className={styles.assistantPanel}
       >
         <Suspense
           fallback={
-            <div className="flex flex-1 items-center justify-center text-ink-3">
+            <div className={styles.assistantLoading}>
               <Spinner />
             </div>
           }
@@ -276,7 +261,7 @@ function TabBar({
     <nav
       aria-label={t("shell.navigation")}
       inert={inert}
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
+      className={styles.tabBar}
     >
       {tabs.map((item) => {
         const active = isActive(pathname, item.href);
@@ -287,31 +272,29 @@ function TabBar({
             href={item.href}
             aria-current={active ? "page" : undefined}
             data-tour={item.href}
-            className={cn(
-              "relative flex h-14 flex-col items-center justify-center gap-0.5 text-2xs font-medium",
-              active ? "text-accent" : "text-ink-2",
-            )}
+            className={cn(styles.tabLink, active && styles.tabActive)}
           >
             <Icon name={item.icon} />
-            <span className="max-w-full truncate px-1">{item.label()}</span>
+            <span className={styles.tabLabel}>{item.label()}</span>
             {item.count && count > 0 && (
-              <IconCount kind={item.count} count={count} className="top-1.5" />
+              <IconCount
+                kind={item.count}
+                count={count}
+                className={styles.iconCountTab}
+              />
             )}
           </Link>
         );
       })}
       <Popover
         align="end"
-        className="mb-2"
+        className={styles.morePopover}
         button={(props) => (
           <button
             type="button"
             {...props}
             data-tour="more"
-            className={cn(
-              "flex h-14 w-full flex-col items-center justify-center gap-0.5 text-2xs font-medium",
-              moreActive ? "text-accent" : "text-ink-2",
-            )}
+            className={cn(styles.tabMoreBtn, moreActive && styles.tabActive)}
           >
             <Icon name="more" />
             {t("shell.more")}
@@ -327,7 +310,7 @@ function TabBar({
 function MoreMenu({ items, close }: { items: NavItem[]; close: () => void }) {
   const pathname = usePathname();
   return (
-    <div className="flex flex-col">
+    <div className={styles.menuStack}>
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
@@ -336,17 +319,12 @@ function MoreMenu({ items, close }: { items: NavItem[]; close: () => void }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             onClick={close}
-            className={cn(
-              "flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-base transition-colors",
-              active
-                ? "bg-accent-soft font-medium text-accent"
-                : "hover:bg-hover",
-            )}
+            className={cn(styles.moreItem, active && styles.moreItemActive)}
           >
             <Icon
               name={item.icon}
               size="sm"
-              className={active ? "text-accent" : "text-ink-3"}
+              className={active ? styles.moreIconActive : styles.moreIcon}
             />
             {item.label()}
           </Link>
@@ -382,26 +360,23 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [metrics.companies, loc]);
 
   return (
-    <div className="flex min-h-dvh">
-      <a
-        href="#main"
-        className="sr-only z-50 rounded-md bg-surface px-3 py-2 shadow-md focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-      >
+    <div className={styles.shell}>
+      <a href="#main" className={styles.skipLink}>
         {t("shell.skipToContent")}
       </a>
-      <aside className="sticky top-0 hidden h-dvh w-16 shrink-0 flex-col border-r border-line bg-sunken px-2.5 py-4 md:flex lg:w-60 lg:px-3 print:hidden">
-        <div className="mb-5">
+      <aside className={styles.sidebar}>
+        <div className={styles.logoWrap}>
           <Logo />
         </div>
         <button
           type="button"
           onClick={openNewApplication}
           title={t("common.newApplication")}
-          className={buttonClass("primary", "md", "mb-3 h-9")}
+          className={buttonClass("primary", "md", styles.newAppBtn)}
         >
           <Icon name="plus" />
-          <span className="hidden lg:inline">{t("common.newApplication")}</span>
-          <span className="sr-only lg:hidden">
+          <span className={styles.wideLabel}>{t("common.newApplication")}</span>
+          <span className={styles.srOnlyCompact}>
             {t("common.newApplication")}
           </span>
         </button>
@@ -409,21 +384,14 @@ export function Shell({ children }: { children: ReactNode }) {
           type="button"
           onClick={openQuickJump}
           title={t("quickJump.title")}
-          className="mb-4 flex h-8 items-center justify-center gap-2 rounded-md border border-line bg-surface px-2 text-sm text-ink-3 shadow-sm transition-colors hover:border-line-strong hover:text-ink lg:justify-start"
+          className={styles.searchBtn}
         >
-          <Icon name="search" size="sm" className="shrink-0" />
-          <span className="hidden flex-1 truncate text-left lg:inline">
-            {t("common.search")}
-          </span>
-          <span className="sr-only lg:hidden">{t("quickJump.title")}</span>
-          <kbd className="hidden rounded-xs border border-line bg-sunken px-1 font-mono text-2xs text-ink-3 lg:inline">
-            Ctrl K
-          </kbd>
+          <Icon name="search" size="sm" className={styles.searchIcon} />
+          <span className={styles.searchLabel}>{t("common.search")}</span>
+          <span className={styles.srOnlyCompact}>{t("quickJump.title")}</span>
+          <kbd className={styles.kbd}>Ctrl K</kbd>
         </button>
-        <nav
-          aria-label={t("shell.navigation")}
-          className="flex flex-col gap-0.5"
-        >
+        <nav aria-label={t("shell.navigation")} className={styles.nav}>
           {nav.map((item) => (
             <NavLink
               key={item.href}
@@ -433,15 +401,15 @@ export function Shell({ children }: { children: ReactNode }) {
             />
           ))}
         </nav>
-        <div className="mt-auto flex flex-col gap-2">
-          <div className="flex flex-col gap-0.5">
+        <div className={styles.sidebarFooter}>
+          <div className={styles.nav}>
             <AssistantButton />
             <NavLink
               item={settingsItem}
               active={isActive(pathname, settingsItem.href)}
             />
           </div>
-          <div className="flex justify-center lg:hidden">
+          <div className={styles.compactMenuWrap}>
             <Popover
               button={(props) => (
                 <button
@@ -449,21 +417,21 @@ export function Shell({ children }: { children: ReactNode }) {
                   {...props}
                   title={t("shell.displayAndPrivacy")}
                   aria-label={t("shell.displayAndPrivacy")}
-                  className="flex h-9 w-full items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+                  className={styles.compactMenuBtn}
                 >
                   <Icon name="more" />
                 </button>
               )}
             >
               {(close) => (
-                <div className="flex flex-col">
+                <div className={styles.menuStack}>
                   <DisplayItems close={close} />
                 </div>
               )}
             </Popover>
           </div>
           {/* Preferences and a compact info popover for About, Privacy, AGPL and credit. */}
-          <div className="mt-2 hidden items-center justify-between gap-1.5 border-t border-line pt-3 lg:flex">
+          <div className={styles.prefsBar}>
             <ThemeSwitch />
             <LanguageSwitch />
             <Popover
@@ -478,7 +446,7 @@ export function Shell({ children }: { children: ReactNode }) {
               )}
             >
               {(close) => (
-                <div className="flex min-w-56 flex-col">
+                <div className={styles.aboutMenuStack}>
                   <AboutLinks close={close} />
                 </div>
               )}
@@ -486,15 +454,15 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col" inert={covered}>
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-bg/95 px-4 backdrop-blur md:hidden print:hidden">
+      <div className={styles.contentCol} inert={covered}>
+        <header className={styles.mobileHeader}>
           <Logo withName />
-          <div className="flex items-center gap-1.5">
+          <div className={styles.mobileActions}>
             <IconButton
               icon="search"
               label={t("quickJump.title")}
               onClick={openQuickJump}
-              className="size-9"
+              className={styles.mobileIconBtn}
             />
             <IconButton
               icon="sparkles"
@@ -502,12 +470,12 @@ export function Shell({ children }: { children: ReactNode }) {
               aria-pressed={assistant.open}
               data-tour="assistant"
               onClick={toggleAssistant}
-              className="size-9"
+              className={styles.mobileIconBtn}
             />
             <button
               type="button"
               onClick={openNewApplication}
-              className={buttonClass("primary", "md", "h-9")}
+              className={buttonClass("primary", "md", styles.mobileNewBtn)}
             >
               <Icon name="plus" />
               {t("common.application")}
@@ -515,11 +483,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <Notices />
-        <main
-          id="main"
-          tabIndex={-1}
-          className="min-w-0 flex-1 pb-20 outline-none md:pb-0"
-        >
+        <main id="main" tabIndex={-1} className={styles.main}>
           {children}
         </main>
       </div>
@@ -536,9 +500,5 @@ export function Shell({ children }: { children: ReactNode }) {
  * A form narrows itself.
  */
 export function Page({ children }: { children: ReactNode }) {
-  return (
-    <div className="mx-auto w-full max-w-300 px-4 pt-6 pb-16 sm:px-6 md:pt-10 lg:px-10">
-      {children}
-    </div>
-  );
+  return <div className={styles.page}>{children}</div>;
 }

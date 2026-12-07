@@ -1,0 +1,19 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Landscape report preview sheet on screen; raw browser margins when printed. */
+@layer features {
+  .sheet {
+    width: 277mm;
+    background-color: var(--doc-paper);
+    padding: 12mm;
+    box-shadow: var(--shadow-paper);
+  }
+}
+
+@media print {
+  .sheet {
+    width: auto;
+    padding: 0;
+    box-shadow: none;
+  }
+}

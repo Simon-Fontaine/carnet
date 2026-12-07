@@ -15,6 +15,7 @@ import { Spinner } from "~/components/ui";
 import { t, useUiLang } from "~/i18n";
 import { shallowEqual, useStoreSelector, useStoreStatus } from "~/lib/store";
 import { match, navigate, usePathname } from "~/router";
+import styles from "./app.module.css";
 
 const TodayPage = lazy(() => import("~/pages/today"));
 const ApplicationsPage = lazy(() => import("~/pages/applications/page"));
@@ -131,7 +132,7 @@ const routes: Route[] = [
 
 function Loading() {
   return (
-    <div className="flex min-h-[50dvh] items-center justify-center text-ink-3">
+    <div className={styles.loading}>
       <Spinner size={20} />
     </div>
   );
@@ -220,7 +221,7 @@ export function App() {
   if (loadIssues) {
     return (
       <ErrorBoundary>
-        <div className="contents">
+        <div className={styles.contents}>
           <LoadRecovery issues={loadIssues} raw={rawOnError} />
           <Toaster />
         </div>
@@ -231,11 +232,11 @@ export function App() {
   const page = <Suspense fallback={<Loading />}>{node}</Suspense>;
   return (
     <ErrorBoundary>
-      <div className="contents">
+      <div className={styles.contents}>
         {framed ? (
           <Shell>{page}</Shell>
         ) : (
-          <div id="main" tabIndex={-1} className="outline-none">
+          <div id="main" tabIndex={-1} className={styles.unframedMain}>
             {page}
           </div>
         )}

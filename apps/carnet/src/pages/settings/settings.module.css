@@ -1,0 +1,242 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Settings page layout, storage & backup cards, delays form, erase confirmation. */
+@layer features {
+  .cards {
+    display: flex;
+    max-width: 60rem;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .aiLoading {
+    display: flex;
+    justify-content: center;
+    padding-block: 1.5rem;
+    color: var(--ink-3);
+  }
+
+  .defaultHint {
+    margin-top: 0.25rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+
+  .delaysGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+
+    @media (min-width: 48rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .daysField {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .daysLabel {
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+
+  .daysRow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .daysInput {
+    width: 5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .daysUnit {
+    color: var(--ink-2);
+  }
+
+  .errorText {
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--red);
+  }
+
+  .interfaceRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .interfaceControls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .interfaceLinks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 1rem;
+    row-gap: 0.5rem;
+  }
+
+  .accentLink {
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--accent);
+    text-underline-offset: 2px;
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .subStack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .eraseBody {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .metaText {
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-2);
+  }
+
+  .faintText {
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+
+  .faintInline {
+    color: var(--ink-3);
+  }
+
+  .persisted {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-2);
+  }
+
+  .checkIcon {
+    flex-shrink: 0;
+    color: var(--green);
+  }
+
+  .protectionRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    row-gap: 0.5rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+  }
+
+  .protectionText {
+    color: var(--ink-2);
+  }
+
+  .warningBox {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    background-color: var(--amber-soft);
+    padding: 0.625rem 0.75rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink);
+  }
+
+  .warningIcon {
+    margin-top: 0.125rem;
+    flex-shrink: 0;
+    color: var(--amber);
+  }
+
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    border-top: 1px solid var(--line);
+    padding-top: 1.25rem;
+  }
+
+  .sectionTitle {
+    font-weight: 500;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .syncStatus {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+  }
+
+  .folderIcon {
+    color: var(--ink-3);
+  }
+
+  .folderName {
+    font-weight: 500;
+  }
+
+  .profileNote {
+    border-top: 1px solid var(--line);
+    padding-top: 1.25rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+
+  .inlineLink {
+    color: var(--accent);
+    text-underline-offset: 2px;
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .selfStart {
+    align-self: flex-start;
+  }
+}

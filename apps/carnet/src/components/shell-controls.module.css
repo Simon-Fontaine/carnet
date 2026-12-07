@@ -1,0 +1,145 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Shared controls used in both the app shell and public frame. */
+@layer features {
+  .langBtn {
+    display: flex;
+    height: 1.75rem;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    padding-inline: 0.5rem;
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    font-weight: 500;
+    color: var(--ink);
+    transition: border-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--line-strong);
+      }
+    }
+  }
+
+  .langChevron {
+    color: var(--ink-3);
+  }
+
+  .langOption {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .langCode {
+    width: 1.5rem;
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    font-weight: 600;
+    color: var(--ink-3);
+    text-transform: uppercase;
+  }
+
+  .langCheck {
+    margin-left: auto;
+    color: var(--accent);
+  }
+
+  .privacyNote {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    color: var(--ink-3);
+  }
+
+  .lockIcon {
+    flex-shrink: 0;
+  }
+
+  .aboutLink {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    border-radius: var(--radius-sm);
+    padding: 0.5rem 0.625rem;
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--hover);
+      }
+    }
+  }
+
+  .aboutIcon {
+    color: var(--ink-3);
+  }
+
+  .creditWrap {
+    padding: 0.25rem 0.625rem 0.375rem;
+  }
+
+  .displayRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.375rem 0.625rem;
+  }
+
+  .credit {
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    color: var(--ink-3);
+    text-underline-offset: 2px;
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--ink-2);
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding-inline: 0.375rem;
+  }
+
+  .logoMark {
+    display: flex;
+    width: 2rem;
+    height: 2rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-lg);
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .logoName {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    line-height: var(--leading-lg);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+
+  .logoNameCompactHidden {
+    display: none;
+
+    @media (min-width: 64rem) {
+      display: inline;
+    }
+  }
+}

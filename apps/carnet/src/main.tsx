@@ -4,6 +4,7 @@ import "./fonts.css";
 import "./styles.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
+import statusStyles from "./components/status-page.module.css";
 import { loadLocale, t, uiLang } from "./i18n";
 import { collectGarbage } from "./lib/files";
 import { askPersistence, getMeta, loadMeta } from "./lib/meta";
@@ -14,11 +15,9 @@ const root = createRoot(document.getElementById("root") as HTMLElement);
 
 function Unavailable() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-3 px-6">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">
-        {t("main.storageTitle")}
-      </h1>
-      <p className="text-ink-2">{t("main.storageBody")}</p>
+    <main className={statusStyles.unavailable}>
+      <h1 className={statusStyles.heading}>{t("main.storageTitle")}</h1>
+      <p className={statusStyles.body}>{t("main.storageBody")}</p>
     </main>
   );
 }

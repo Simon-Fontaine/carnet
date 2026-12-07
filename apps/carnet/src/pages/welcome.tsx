@@ -21,6 +21,7 @@ import { type Lang, t, uiLang, useUiLang } from "~/i18n";
 import { startWith } from "~/lib/actions";
 import { startDemo } from "~/lib/demo";
 import { navigate, useSearchParams } from "~/router";
+import styles from "./welcome.module.css";
 
 const ImportCv = lazy(() =>
   import("~/ai/import-cv").then((m) => ({ default: m.ImportCv })),
@@ -47,18 +48,18 @@ function Choice({
       disabled={busy}
       onClick={onClick}
       aria-expanded={open}
-      className="flex w-full items-start gap-4 rounded-lg border border-line bg-surface p-4 text-left shadow-sm transition-colors hover:border-line-strong hover:bg-hover disabled:opacity-60 aria-expanded:border-accent aria-expanded:bg-surface"
+      className={styles.choice}
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+      <span className={styles.choiceIcon}>
         {busy ? <Spinner /> : <Icon name={icon} />}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{title}</span>
-        <span className="mt-0.5 block text-ink-2">{children}</span>
+      <span className={styles.choiceBody}>
+        <span className={styles.choiceTitle}>{title}</span>
+        <span className={styles.choiceDesc}>{children}</span>
       </span>
       <Icon
         name={open ? "chevronDown" : "chevronRight"}
-        className="mt-2.5 shrink-0 text-ink-3"
+        className={styles.choiceChevron}
       />
     </button>
   );
@@ -99,10 +100,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
   };
 
   return (
-    <form
-      onSubmit={submit}
-      className="mt-3 grid gap-4 rounded-lg border border-line bg-surface p-5 sm:grid-cols-2"
-    >
+    <form onSubmit={submit} className={styles.form}>
       <Field label={t("welcome.fullName")}>
         <Input
           value={name}
@@ -150,7 +148,7 @@ function ProfileForm({ lang }: { lang: Lang }) {
           autoComplete="address-level2"
         />
       </Field>
-      <div className="flex items-end justify-end">
+      <div className={styles.formActions}>
         <Button
           type="submit"
           variant="primary"
@@ -187,24 +185,18 @@ export default function Welcome() {
 
   return (
     <PublicFrame>
-      <div className="mx-auto max-w-2xl px-4 pt-6 pb-16 sm:px-6 md:pt-12">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">
-          {t("welcome.welcomeToCarnet")}
-        </h1>
-        <p className="mt-3 flex items-start gap-2 text-md text-ink-2">
-          <Icon name="lock" className="mt-0.5 shrink-0 text-green" />
+      <div className={styles.wrap}>
+        <h1 className={styles.title}>{t("welcome.welcomeToCarnet")}</h1>
+        <p className={styles.privacyNote}>
+          <Icon name="lock" className={styles.privacyIcon} />
           <span>
-            <strong className="text-ink">
-              {t("welcome.yourDataStaysOnYour")}
-            </strong>{" "}
+            <strong>{t("welcome.yourDataStaysOnYour")}</strong>{" "}
             {t("welcome.carnetStoresItInThis")}
           </span>
         </p>
 
-        <h2 className="mt-10 font-semibold">
-          {t("welcome.howWouldYouLikeTo")}
-        </h2>
-        <div className="mt-3 flex flex-col gap-3">
+        <h2 className={styles.subheading}>{t("welcome.howWouldYouLikeTo")}</h2>
+        <div className={styles.choices}>
           <div>
             <Choice
               icon="profile"
@@ -242,7 +234,7 @@ export default function Welcome() {
           </Choice>
         </div>
 
-        <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-line pt-6 text-ink-2">
+        <div className={styles.restoreRow}>
           <span>{t("welcome.alreadyHaveACarnetBackup")}</span>
           <RestoreButton />
         </div>

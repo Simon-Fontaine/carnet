@@ -3,9 +3,8 @@ import type { ReactNode } from "react";
 import { t } from "~/i18n";
 import { Link } from "~/router";
 import { ConsentLink } from "./consent";
+import styles from "./public-frame.module.css";
 import { Credit, LanguageSwitch, Logo, ThemeSwitch } from "./shell-controls";
-
-const footerLink = "underline-offset-2 hover:text-ink-2 hover:underline";
 
 export function PublicFrame({
   children,
@@ -15,42 +14,39 @@ export function PublicFrame({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <a
-        href="#content"
-        className="sr-only z-50 rounded-md bg-surface px-3 py-2 shadow-md focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-      >
+    <div className={styles.frame}>
+      <a href="#content" className={styles.skipLink}>
         {t("shell.skipToContent")}
       </a>
-      <header className="mx-auto flex w-full max-w-300 items-center gap-3 px-4 py-4 sm:px-6 lg:px-10">
+      <header className={styles.header}>
         <Logo withName />
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+        <div className={styles.controls}>
           <ThemeSwitch />
           <LanguageSwitch />
           {/* Small screens: no room. The landing has its own buttons. */}
-          {action && <div className="hidden sm:block">{action}</div>}
+          {action && <div className={styles.actionWrap}>{action}</div>}
         </div>
       </header>
-      <main id="content" className="flex-1 text-md">
+      <main id="content" className={styles.main}>
         {children}
       </main>
-      <footer className="mx-auto flex w-full max-w-300 flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-4 py-6 text-sm text-ink-3 sm:px-6 lg:px-10">
-        <Link href="/about" className={footerLink}>
+      <footer className={styles.footer}>
+        <Link href="/about" className={styles.footerLink}>
           {t("publicFrame.about")}
         </Link>
-        <Link href="/privacy" className={footerLink}>
+        <Link href="/privacy" className={styles.footerLink}>
           {t("nav.privacy")}
         </Link>
-        <ConsentLink className={footerLink} />
+        <ConsentLink className={styles.footerLink} />
         <a
           href="https://github.com/Simon-Fontaine/carnet"
           target="_blank"
           rel="noreferrer"
-          className={footerLink}
+          className={styles.footerLink}
         >
           {t("shell.sourceCodeAgpl30")}
         </a>
-        <Credit className="sm:ml-auto" />
+        <Credit className={styles.credit} />
       </footer>
     </div>
   );

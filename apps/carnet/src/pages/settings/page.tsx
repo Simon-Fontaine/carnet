@@ -11,6 +11,7 @@ import { t } from "~/i18n";
 import { addAccent, removeAccent, updateSettings } from "~/lib/actions";
 import { useStore } from "~/lib/store";
 import { useHash } from "~/router";
+import styles from "./settings.module.css";
 import { DataCard, EraseCard } from "./storage";
 
 const AiSettings = lazy(() => import("~/ai/settings"));
@@ -36,7 +37,7 @@ function AccentCard() {
         }}
         onRemove={removeAccent}
       />
-      <p className="mt-1 text-sm text-ink-3">
+      <p className={styles.defaultHint}>
         {t("settings.default", { defaultAccent: colourName(defaultAccent) })}
       </p>
     </Card>
@@ -75,11 +76,11 @@ function DaysField({
     }
   };
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-ink-2">
+    <div className={styles.daysField}>
+      <label htmlFor={id} className={styles.daysLabel}>
         {label}
       </label>
-      <div className="flex items-center gap-2">
+      <div className={styles.daysRow}>
         <Input
           id={id}
           type="number"
@@ -92,12 +93,12 @@ function DaysField({
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => e.key === "Enter" && commit()}
-          className="w-20 tabular-nums"
+          className={styles.daysInput}
         />
-        <span className="text-ink-2">{unit}</span>
+        <span className={styles.daysUnit}>{unit}</span>
       </div>
       {error && (
-        <span id={`${id}-error`} className="text-sm text-red">
+        <span id={`${id}-error`} className={styles.errorText}>
           {t("settings.betweenAnd365DaysNot", { min })}
         </span>
       )}
@@ -113,7 +114,7 @@ function DelaysCard() {
       title={t("settings.followingApplications")}
       description={t("settings.anAcknowledgementDoesntCountAs")}
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className={styles.delaysGrid}>
         <DaysField
           label={t("settings.showNoResponseAfter")}
           unit={t("settings.days")}
@@ -142,11 +143,11 @@ export default function SettingsPage() {
   return (
     <Page>
       <PageHeader title={t("nav.settings")} />
-      <div className="flex max-w-240 flex-col gap-6">
+      <div className={styles.cards}>
         <DataCard />
         <Suspense
           fallback={
-            <div className="flex justify-center py-6 text-ink-3">
+            <div className={styles.aiLoading}>
               <Spinner />
             </div>
           }
@@ -156,16 +157,16 @@ export default function SettingsPage() {
         <AccentCard />
         <DelaysCard />
         <Card title={t("settings.interface")}>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-4">
+          <div className={styles.interfaceRow}>
+            <div className={styles.interfaceControls}>
               <LanguageSwitch />
               <ThemeSwitch />
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className={styles.interfaceLinks}>
               <Button size="sm" variant="ghost" onClick={startTour}>
                 {t("settings.replayTheTour")}
               </Button>
-              <ConsentLink className="text-sm text-accent underline-offset-2 hover:underline" />
+              <ConsentLink className={styles.accentLink} />
             </div>
           </div>
         </Card>

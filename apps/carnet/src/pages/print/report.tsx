@@ -9,6 +9,7 @@ import { buildReport, reportFile, reportText } from "~/lib/report";
 import { useStore } from "~/lib/store";
 import { useSearchParams } from "~/router";
 import { readPeriod } from "../report/period";
+import styles from "./report.module.css";
 
 export default function PrintReport() {
   const store = useStore();
@@ -32,7 +33,7 @@ export default function PrintReport() {
       report
       autoPrint={params.get("auto") === "1"}
     >
-      <div className="w-[277mm] bg-paper p-[12mm] shadow-paper print:w-auto print:p-0 print:shadow-none">
+      <div className={styles.sheet}>
         <ReportDocument report={report} />
       </div>
     </PrintFrame>

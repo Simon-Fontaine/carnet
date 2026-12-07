@@ -29,6 +29,7 @@ import {
   undoFolderRestore,
 } from "~/lib/sync";
 import { Link } from "~/router";
+import styles from "./settings.module.css";
 
 const when = (iso: string) =>
   iso ? `${compact(iso.slice(0, 10))} (${relative(iso.slice(0, 10))})` : "";
@@ -55,7 +56,7 @@ function Contents() {
   }, []);
   const files = store.files.filter((f) => f.sha).length;
   return (
-    <p className="text-sm text-ink-2">
+    <p className={styles.metaText}>
       {[
         tPlural("common.count.applications", store.applications.length),
         tPlural("common.count.activities", store.activities.length),
@@ -63,7 +64,7 @@ function Contents() {
         tPlural("common.count.files", files),
       ].join(" · ")}
       {usage !== null && (
-        <span className="text-ink-3"> · {formatSize(usage)}</span>
+        <span className={styles.faintInline}> · {formatSize(usage)}</span>
       )}
     </p>
   );
@@ -75,14 +76,14 @@ function Protection() {
   const [asking, start] = useTransition();
   if (meta.persisted)
     return (
-      <p className="flex items-center gap-1.5 text-sm text-ink-2">
-        <Icon name="check" size="sm" className="shrink-0 text-green" />
+      <p className={styles.persisted}>
+        <Icon name="check" size="sm" className={styles.checkIcon} />
         {t("settings.theBrowserWontEmptyCarnet")}
       </p>
     );
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-      <span className="text-ink-2">
+    <div className={styles.protectionRow}>
+      <span className={styles.protectionText}>
         {t("settings.theBrowserMayEmptyCarnet")}
       </span>
       <Button
@@ -153,15 +154,15 @@ function SyncFolder() {
 
   const state = meta.syncState;
   return (
-    <div className="flex flex-col gap-3">
+    <div className={styles.subStack}>
       {state === "off" ? (
-        <p className="text-sm text-ink-2">
+        <p className={styles.metaText}>
           {t("settings.carnetSavesEverythingToA")}
         </p>
       ) : (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Icon name="folder" className="text-ink-3" />
-          <span className="font-medium">{meta.syncName}</span>
+        <div className={styles.syncStatus}>
+          <Icon name="folder" className={styles.folderIcon} />
+          <span className={styles.folderName}>{meta.syncName}</span>
           {state === "on" && <Badge tone="green">{t("settings.on")}</Badge>}
           {state === "permission" && (
             <Badge tone="amber">{t("settings.accessNeeded")}</Badge>
@@ -171,16 +172,16 @@ function SyncFolder() {
           )}
           {state === "error" && <Badge tone="red">{t("settings.error")}</Badge>}
           {meta.lastSyncAt && (
-            <span className="text-sm text-ink-3">
+            <span className={styles.faintText}>
               {t("settings.lastSaved", { lastSyncAt: when(meta.lastSyncAt) })}
             </span>
           )}
         </div>
       )}
       {state === "error" && (
-        <p className="text-sm text-red">{meta.syncError}</p>
+        <p className={styles.errorText}>{meta.syncError}</p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className={styles.actions}>
         {state === "permission" && (
           <Button
             busy={busy === "reconnect"}
@@ -261,9 +262,9 @@ function SyncFolder() {
         }
       >
         {picked?.existing && (
-          <div className="flex flex-col gap-3">
+          <div className={styles.subStack}>
             <IncomingDetails incoming={picked.existing} />
-            <p className="text-sm text-ink-2">
+            <p className={styles.metaText}>
               {t("settings.useTheFolderReplacesThis")}
             </p>
           </div>
@@ -284,16 +285,12 @@ export function DataCard() {
       title={t("settings.yourData")}
       description={t("settings.everythingIsInThisBrowser")}
     >
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-3">
+      <div className={styles.stack}>
+        <div className={styles.subStack}>
           <Contents />
           <Protection />
-          <p className="flex items-start gap-2 rounded-md bg-amber-soft px-3 py-2.5 text-sm text-ink">
-            <Icon
-              name="warning"
-              size="sm"
-              className="mt-0.5 shrink-0 text-amber"
-            />
+          <p className={styles.warningBox}>
+            <Icon name="warning" size="sm" className={styles.warningIcon} />
             <span>
               {t("settings.clearingYourBrowsingDataAlso")}
               {safari && ` ${t("settings.safariAlsoClearsASite")}`}
@@ -301,12 +298,12 @@ export function DataCard() {
           </p>
         </div>
 
-        <section className="flex flex-col gap-3 border-t border-line pt-5">
-          <h3 className="font-medium">{t("settings.backup")}</h3>
-          <p className="text-sm text-ink-2">
+        <section className={styles.section}>
+          <h3 className={styles.sectionTitle}>{t("settings.backup")}</h3>
+          <p className={styles.metaText}>
             {t("settings.oneFileWithEverythingTo")}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className={styles.actions}>
             <Button
               variant="primary"
               icon="download"
@@ -317,7 +314,7 @@ export function DataCard() {
             </Button>
             <RestoreButton />
           </div>
-          <p className="text-sm text-ink-3">
+          <p className={styles.faintText}>
             {meta.lastBackupAt
               ? t("settings.lastBackup", {
                   lastBackupAt: when(meta.lastBackupAt),
@@ -327,18 +324,17 @@ export function DataCard() {
         </section>
 
         {syncSupported() && (
-          <section className="flex flex-col gap-3 border-t border-line pt-5">
-            <h3 className="font-medium">{t("settings.automaticBackup")}</h3>
+          <section className={styles.section}>
+            <h3 className={styles.sectionTitle}>
+              {t("settings.automaticBackup")}
+            </h3>
             <SyncFolder />
           </section>
         )}
 
-        <p className="border-t border-line pt-5 text-sm text-ink-3">
+        <p className={styles.profileNote}>
           {t("settings.yourProfileAloneForA")}
-          <Link
-            href="/profile"
-            className="text-accent underline-offset-2 hover:underline"
-          >
+          <Link href="/profile" className={styles.inlineLink}>
             {t("nav.profile")}
           </Link>
           {t("settings.page")}
@@ -410,12 +406,12 @@ export function EraseCard() {
           </>
         }
       >
-        <div className="flex flex-col gap-4">
+        <div className={styles.eraseBody}>
           <Button
             size="sm"
             icon="download"
             busy={backingUp}
-            className="self-start"
+            className={styles.selfStart}
             onClick={() => startBackup(backUp)}
           >
             {t("settings.downloadABackupFirst")}

@@ -1,0 +1,87 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Top-of-page notice banners (demo, backup reminder, sync, update, save failure). */
+@layer features {
+  .stack {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .notice {
+    border-bottom: 1px solid var(--line);
+    background-color: var(--sunken);
+
+    &[data-tone="warning"] {
+      border-bottom-color: color-mix(in oklch, var(--amber) 30%, transparent);
+      background-color: var(--amber-soft);
+    }
+
+    &[data-tone="error"] {
+      border-bottom-color: color-mix(in oklch, var(--red) 30%, transparent);
+      background-color: var(--red-soft);
+    }
+  }
+
+  .inner {
+    margin-inline: auto;
+    display: flex;
+    max-width: 75rem;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 1rem;
+    row-gap: 0.5rem;
+    padding: 0.625rem 1rem;
+
+    @media (min-width: 40rem) {
+      padding-inline: 1.5rem;
+    }
+
+    @media (min-width: 64rem) {
+      padding-inline: 2.5rem;
+    }
+  }
+
+  .message {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 18rem;
+    align-items: flex-start;
+    gap: 0.625rem;
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
+  }
+
+  .icon {
+    margin-top: 0.125rem;
+    color: var(--ink-3);
+  }
+
+  .iconWarning {
+    color: var(--amber);
+  }
+
+  .iconError {
+    color: var(--red);
+  }
+
+  .text {
+    min-width: 0;
+  }
+
+  .muted {
+    color: var(--ink-2);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+@media print {
+  .notice {
+    display: none;
+  }
+}
