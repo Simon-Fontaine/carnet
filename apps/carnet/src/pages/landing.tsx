@@ -82,6 +82,7 @@ function Chapter({
   text,
   points,
   flip = false,
+  device = false,
   children,
 }: {
   id: string;
@@ -91,6 +92,8 @@ function Chapter({
   text: string;
   points: string[];
   flip?: boolean;
+  /** A phone screenshot, shown in a device frame rather than on a stage. */
+  device?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -116,7 +119,9 @@ function Chapter({
           ))}
         </ul>
       </div>
-      <div className={styles.stage}>{children}</div>
+      <div className={cn(styles.stage, device && styles.stageDevice)}>
+        {children}
+      </div>
     </article>
   );
 }
@@ -219,6 +224,7 @@ export default function Landing() {
         <Chapter
           id="daily"
           index="01"
+          device
           kicker={t("landing.everyDay")}
           title={t("landing.knowWhatToDoNext")}
           text={t("landing.todayGathersYourFollowUps")}
@@ -232,7 +238,7 @@ export default function Landing() {
             name="today-phone"
             small="today"
             alt={t("landing.carnetsTodayPageFollowUps")}
-            className={cn(styles.stageShot, styles.stagePhone)}
+            className={cn(styles.stageShot, styles.phoneShot)}
           />
         </Chapter>
         <Chapter
@@ -308,12 +314,17 @@ export default function Landing() {
       </section>
 
       <section className={cn(styles.container, styles.closing)}>
-        <div className={styles.closingPanel}>
+        <div className={styles.closingInner}>
           <h2 className={styles.closingHeading}>
             {started
               ? t("landing.yourNotebookIsWaiting")
               : t("landing.readyToStart")}
           </h2>
+          {!started && (
+            <p className={styles.closingText}>
+              {t("landing.readyInAMinuteNo")}
+            </p>
+          )}
           {actions}
         </div>
       </section>
