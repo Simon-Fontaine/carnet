@@ -1,0 +1,32 @@
+@layer reset, tokens, base, core, primitives, features;
+
+@layer features {
+  .inner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    border-top: 2px solid var(--line);
+    padding-block: 1.75rem;
+    font-size: var(--text-meta);
+    color: var(--ink-2);
+
+    @media (width >= 48rem) {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+
+  .list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 1.5rem;
+  }
+
+  .item {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+  }
+}

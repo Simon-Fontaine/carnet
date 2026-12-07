@@ -1,0 +1,38 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Shared timeline entry typography for experience and education sections. */
+@layer features {
+  .title {
+    font-size: 1.5rem;
+  }
+
+  .titleCompact {
+    font-size: 1.25rem;
+  }
+
+  .meta {
+    margin-top: 0.375rem;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+    font-size: var(--text-meta);
+    color: var(--ink-2);
+  }
+
+  .org {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .summary {
+    margin-top: 1rem;
+  }
+
+  .bullets {
+    margin-top: 1rem;
+  }
+
+  .tech {
+    margin-top: 1.25rem;
+  }
+}

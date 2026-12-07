@@ -15,6 +15,7 @@ import { brandIcons, socialNames } from "@/components/icons";
 import { buttonClass, container } from "@/components/ui";
 import type { Content } from "@/lib/content";
 import { cvPageHref } from "@/lib/cv";
+import styles from "./hero.module.css";
 
 export function Hero({ content }: { content: Content }) {
   const { profile, site, say, t, locale, email, social } = content;
@@ -55,79 +56,59 @@ export function Hero({ content }: { content: Content }) {
 
   return (
     <section id="top" aria-labelledby="hero-title" tabIndex={-1}>
-      <div
-        className={cn(
-          container,
-          "pt-[clamp(3rem,9vw,6.5rem)] pb-[clamp(2rem,5vw,3.5rem)]",
-        )}
-      >
-        <p className="flex items-center gap-2.5 font-semibold">
-          <span
-            className="size-2.5 shrink-0 rounded-full bg-success"
-            aria-hidden="true"
-          />
+      <div className={cn(container, styles.inner)}>
+        <p className={styles.availability}>
+          <span className={styles.dot} aria-hidden="true" />
           {say(site.availability)}
         </p>
-        <h1
-          id="hero-title"
-          className="mt-5 text-[clamp(3rem,10vw,6rem)] leading-none font-extrabold tracking-[-0.03em]"
-        >
+        <h1 id="hero-title" className={styles.name}>
           {profile.name}
         </h1>
-        <p className="mt-6 font-display text-[clamp(1.375rem,3vw,1.75rem)] leading-tight font-semibold tracking-snug">
+        <p className={styles.headline}>
           {role}
           {specialties && (
-            <span className="mt-1 block text-muted-foreground">
-              {specialties}
-            </span>
+            <span className={styles.specialties}>{specialties}</span>
           )}
         </p>
 
         {/* On a phone the buttons and the facts come before the longer
             paragraph, so they are on the first screen. */}
-        <div className="mt-8 flex flex-col">
-          <p className="max-w-2xl text-lg leading-relaxed">
-            {say(profile.summary)}
-          </p>
-          <p className="order-2 mt-8 max-w-2xl leading-relaxed text-muted-foreground sm:order-none sm:mt-4">
-            {say(site.about)}
-          </p>
+        <div className={styles.body}>
+          <p className={styles.summary}>{say(profile.summary)}</p>
+          <p className={styles.about}>{say(site.about)}</p>
 
           {/* The analytics card keeps clear of these buttons (consent.tsx).
               One line from 390 px: the text buttons drop their icons on a
               phone, and the profiles wrap together, never one alone. */}
-          <div
-            className="mt-8 flex flex-wrap items-center gap-2.5 sm:mt-9"
-            data-keep-clear
-          >
+          <div className={styles.actions} data-keep-clear>
             <Link href={cvPageHref(locale)} className={buttonClass("primary")}>
-              <Icon glyph={Paper} size="lg" className="max-sm:hidden" />
+              <Icon glyph={Paper} size="lg" className={styles.buttonIcon} />
               {t.actions.viewCv}
             </Link>
             <a href={`mailto:${email}`} className={buttonClass("secondary")}>
-              <Icon glyph={Mail} size="lg" className="max-sm:hidden" />
+              <Icon glyph={Mail} size="lg" className={styles.buttonIcon} />
               {t.actions.contact}
             </a>
-            <span className="flex gap-2.5">
-              {social.map((link) => (
+            <span className={styles.social}>
+              {social.map((item) => (
                 <a
-                  key={link.id}
-                  href={link.url}
+                  key={item.id}
+                  href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={buttonClass("secondary", { icon: true })}
-                  aria-label={`${socialNames[link.id]} ${t.labels.newTab}`}
+                  aria-label={`${socialNames[item.id]} ${t.labels.newTab}`}
                 >
-                  <Icon glyph={brandIcons[link.id]} size="lg" />
+                  <Icon glyph={brandIcons[item.id]} size="lg" />
                 </a>
               ))}
             </span>
           </div>
 
-          <dl className="order-1 mt-8 flex flex-wrap gap-x-8 gap-y-3 sm:order-none sm:mt-12">
+          <dl className={styles.facts}>
             {facts.map(({ glyph, label, value }) => (
-              <div key={label} className="flex items-center gap-2.5">
-                <Icon glyph={glyph} size="lg" className="text-accent" />
+              <div key={label} className={styles.fact}>
+                <Icon glyph={glyph} size="lg" className={styles.factIcon} />
                 <dt className="sr-only">{label}</dt>
                 <dd>{value}</dd>
               </div>

@@ -7,17 +7,13 @@ import type { ReactNode } from "react";
 import { ExternalLink, Section, TechList } from "@/components/section";
 import { BulletList, InlineList, subhead } from "@/components/ui";
 import type { Content, Site } from "@/lib/content";
-
-/** A filled surface: the facts of a featured project, each smaller project. */
-const panel = "rounded-panel bg-surface p-[clamp(1.25rem,3vw,1.75rem)]";
+import styles from "./projects.module.css";
 
 /** One line of a featured project's facts: its label, then the value. */
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-[0.875rem] font-label text-muted-foreground">
-        {label}
-      </dt>
+      <dt className={styles.factLabel}>{label}</dt>
       <dd>{children}</dd>
     </div>
   );
@@ -39,7 +35,7 @@ export function ProjectsSection({ content }: { content: Content }) {
   // The demo or product page is the entry's link.
   const links = (project: Entry) =>
     (project.repository || project.url) && (
-      <p className="mt-5 flex flex-wrap gap-x-6 gap-y-1 font-semibold">
+      <p className={styles.links}>
         {project.url && (
           <ExternalLink href={project.url} newTabLabel={t.labels.newTab}>
             {t.actions.demo}
@@ -60,28 +56,31 @@ export function ProjectsSection({ content }: { content: Content }) {
     <Section id="projects" title={t.sections.projects}>
       {/* Featured projects: the story on one side, the facts on the other.
           The sides alternate from one project to the next. */}
-      <div className="grid gap-16">
+      <div className={styles.featuredList}>
         {featured.map((project, index) => {
           const screenshots = look(project).screenshots ?? [];
           return (
             <article
               key={project.id}
               aria-labelledby={`project-${project.id}`}
-              className="grid items-start gap-x-12 gap-y-7 lg:grid-cols-12"
+              className={styles.featured}
             >
               <div
-                className={cn("lg:col-span-7", index % 2 === 1 && "lg:order-2")}
+                className={cn(
+                  styles.story,
+                  index % 2 === 1 && styles.storySecond,
+                )}
               >
                 <h3
                   id={`project-${project.id}`}
-                  className="text-[clamp(1.75rem,4vw,2.25rem)]"
+                  className={styles.featuredTitle}
                 >
                   {say(project.title)}
                 </h3>
-                <p className="mt-4 text-lg">{say(project.summary)}</p>
+                <p className={styles.featuredSummary}>{say(project.summary)}</p>
                 {project.highlights && (
                   <>
-                    <h4 className={cn(subhead, "mt-7")}>
+                    <h4 className={cn(subhead, styles.contributionHeading)}>
                       {t.labels.contribution}
                     </h4>
                     <BulletList
@@ -89,14 +88,14 @@ export function ProjectsSection({ content }: { content: Content }) {
                         id,
                         text: say(text),
                       }))}
-                      className="mt-3"
+                      className={styles.bullets}
                     />
                   </>
                 )}
               </div>
-              <div className={cn(panel, "lg:col-span-5")}>
+              <div className={cn(styles.panel, styles.factsPanel)}>
                 {screenshots.length > 0 && (
-                  <div className="mb-6 grid gap-3">
+                  <div className={styles.screenshots}>
                     {screenshots.map((shot) => {
                       const src = tr(shot.src, locale);
                       return (
@@ -107,13 +106,13 @@ export function ProjectsSection({ content }: { content: Content }) {
                           width={1440}
                           height={900}
                           sizes="(min-width: 1024px) 26rem, 92vw"
-                          className="h-auto w-full rounded-tile border border-border/60"
+                          className={styles.shot}
                         />
                       );
                     })}
                   </div>
                 )}
-                <dl className="grid gap-3.5">
+                <dl className={styles.facts}>
                   <Fact label={t.labels.context}>{say(project.note)}</Fact>
                   {project.period && (
                     <Fact label={t.labels.date}>{date(project)}</Fact>
@@ -131,39 +130,43 @@ export function ProjectsSection({ content }: { content: Content }) {
 
       {others.length > 0 && (
         <>
-          <h3 className={cn(subhead, "mt-16")}>{t.labels.moreProjects}</h3>
-          <ul className="mt-5 grid gap-5 md:grid-cols-2">
+          <h3 className={cn(subhead, styles.othersHeading)}>
+            {t.labels.moreProjects}
+          </h3>
+          <ul className={styles.othersGrid}>
             {others.map((project) => {
               const { image } = look(project);
               return (
-                <li key={project.id} className={panel}>
+                <li key={project.id} className={styles.panel}>
                   <article>
-                    <div className="flex items-center gap-4">
+                    <div className={styles.otherHeader}>
                       {image && (
                         <Image
                           src={image.src}
                           alt={say(image.alt)}
                           width={48}
                           height={48}
-                          className="size-12 shrink-0 rounded-tile bg-white object-contain p-1"
+                          className={styles.logo}
                         />
                       )}
-                      <div className="min-w-0">
-                        <h4 className="font-display text-2xl leading-tight font-bold tracking-tight">
+                      <div className={styles.otherMetaWrap}>
+                        <h4 className={styles.otherTitle}>
                           {say(project.title)}
                         </h4>
-                        <p className="text-meta text-muted-foreground">
+                        <p className={styles.otherSubtitle}>
                           {[say(project.note), lowerFirst(date(project))]
                             .filter(Boolean)
                             .join(", ")}
                         </p>
                       </div>
                     </div>
-                    <p className="mt-4">{say(project.summary)}</p>
+                    <p className={styles.otherSummary}>
+                      {say(project.summary)}
+                    </p>
                     <TechList
                       items={project.tags ?? []}
                       label={t.labels.technologies}
-                      className="mt-4"
+                      className={styles.otherTech}
                     />
                     {links(project)}
                   </article>

@@ -1,0 +1,149 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Featured alternating project stories and secondary project cards. */
+@layer features {
+  .panel {
+    border-radius: var(--radius-panel);
+    background-color: var(--fill);
+    padding: clamp(1.25rem, 3vw, 1.75rem);
+  }
+
+  .factLabel {
+    font-size: 0.875rem;
+    font-weight: var(--font-weight-label);
+    color: var(--ink-2);
+  }
+
+  .links {
+    margin-top: 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+    row-gap: 0.25rem;
+    font-weight: 600;
+  }
+
+  .featuredList {
+    display: grid;
+    gap: 4rem;
+  }
+
+  .featured {
+    display: grid;
+    align-items: start;
+    column-gap: 3rem;
+    row-gap: 1.75rem;
+
+    @media (width >= 64rem) {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+  }
+
+  .story {
+    @media (width >= 64rem) {
+      grid-column: span 7 / span 7;
+    }
+  }
+
+  .storySecond {
+    @media (width >= 64rem) {
+      order: 2;
+    }
+  }
+
+  .factsPanel {
+    @media (width >= 64rem) {
+      grid-column: span 5 / span 5;
+    }
+  }
+
+  .featuredTitle {
+    font-size: clamp(1.75rem, 4vw, 2.25rem);
+  }
+
+  .featuredSummary {
+    margin-top: 1rem;
+    font-size: 1.125rem;
+  }
+
+  .contributionHeading {
+    margin-top: 1.75rem;
+  }
+
+  .bullets {
+    margin-top: 0.75rem;
+  }
+
+  .screenshots {
+    margin-bottom: 1.5rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .shot {
+    height: auto;
+    width: 100%;
+    border-radius: var(--radius-tile);
+    border: 1px solid color-mix(in oklch, var(--line) 60%, transparent);
+  }
+
+  .facts {
+    display: grid;
+    gap: 0.875rem;
+  }
+
+  .othersHeading {
+    margin-top: 4rem;
+  }
+
+  .othersGrid {
+    margin-top: 1.25rem;
+    display: grid;
+    gap: 1.25rem;
+
+    @media (width >= 48rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .otherHeader {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .logo {
+    width: 3rem;
+    height: 3rem;
+    flex-shrink: 0;
+    border-radius: var(--radius-tile);
+    background-color: #fff;
+    object-fit: contain;
+    padding: 0.25rem;
+  }
+
+  .otherMetaWrap {
+    min-width: 0;
+  }
+
+  .otherTitle {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  .otherSubtitle {
+    font-size: var(--text-meta);
+    color: var(--ink-2);
+  }
+
+  .otherSummary {
+    margin-top: 1rem;
+  }
+
+  .otherTech {
+    margin-top: 1rem;
+  }
+}

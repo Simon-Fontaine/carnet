@@ -1,0 +1,39 @@
+@layer reset, tokens, base, core, primitives, features;
+
+@layer features {
+  .intro {
+    max-width: 42rem;
+    font-size: 1.125rem;
+  }
+
+  .emailWrap {
+    margin-top: 1.75rem;
+  }
+
+  .email {
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 5.4vw, 2.75rem);
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: var(--tracking-snug);
+    word-break: break-all;
+  }
+
+  .actions {
+    margin-top: 1.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+  }
+
+  .linkedin {
+    margin-top: 1.75rem;
+    color: var(--ink-2);
+  }
+
+  .linkedinLink {
+    font-weight: 600;
+    color: var(--ink);
+  }
+}

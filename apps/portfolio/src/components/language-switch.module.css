@@ -1,0 +1,7 @@
+@layer reset, tokens, base, core, primitives, features;
+
+@layer features {
+  .link {
+    padding-inline: 0.75rem;
+  }
+}

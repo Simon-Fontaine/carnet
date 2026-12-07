@@ -7,25 +7,20 @@ import { ExternalLink, Section } from "@/components/section";
 import { buttonClass, link } from "@/components/ui";
 import type { Content } from "@/lib/content";
 import { cvPageHref } from "@/lib/cv";
+import styles from "./contact.module.css";
 
 export function ContactSection({ content }: { content: Content }) {
   const { email, social, t, locale } = content;
-  const linkedin = social.find((link) => link.id === "linkedin");
+  const linkedin = social.find((item) => item.id === "linkedin");
   return (
     <Section id="contact" title={t.sections.contact}>
-      <p className="max-w-2xl text-lg">{t.contact.text}</p>
-      <p className="mt-7">
-        <a
-          href={`mailto:${email}`}
-          className={cn(
-            link,
-            "font-display text-[clamp(1.5rem,5.4vw,2.75rem)] leading-tight font-bold tracking-snug break-all",
-          )}
-        >
+      <p className={styles.intro}>{t.contact.text}</p>
+      <p className={styles.emailWrap}>
+        <a href={`mailto:${email}`} className={cn(link, styles.email)}>
           {email}
         </a>
       </p>
-      <div className="mt-7 flex flex-wrap items-center gap-2.5" data-keep-clear>
+      <div className={styles.actions} data-keep-clear>
         <CopyButton
           value={email}
           label={t.actions.copyEmail}
@@ -37,12 +32,12 @@ export function ContactSection({ content }: { content: Content }) {
         </Link>
       </div>
       {linkedin && (
-        <p className="mt-7 text-muted-foreground">
+        <p className={styles.linkedin}>
           {t.contact.linkedin}{" "}
           <ExternalLink
             href={linkedin.url}
             newTabLabel={t.labels.newTab}
-            className="font-semibold text-foreground"
+            className={styles.linkedinLink}
           >
             LinkedIn
           </ExternalLink>

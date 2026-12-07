@@ -1,0 +1,26 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Two overlapping labels share one grid cell so the button never resizes. */
+@layer features {
+  .button {
+    display: inline-grid;
+  }
+
+  .label {
+    grid-column-start: 1;
+    grid-row-start: 1;
+    transition:
+      opacity 120ms ease,
+      translate 240ms var(--ease-out);
+  }
+
+  .leaveUp {
+    translate: 0 -0.5rem;
+    opacity: 0;
+  }
+
+  .enterBelow {
+    translate: 0 0.5rem;
+    opacity: 0;
+  }
+}

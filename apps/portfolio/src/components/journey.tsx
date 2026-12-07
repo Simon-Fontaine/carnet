@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "@/i18n/config";
 import { type StepId, sectionIcons } from "./icons";
+import styles from "./journey.module.css";
 import { LanguageSwitch } from "./language-switch";
 import { ThemeToggle } from "./theme-toggle";
 import { buttonClass, container } from "./ui";
@@ -111,18 +112,15 @@ function Steps({
   onNavigate?: (id: string) => void;
 }) {
   return (
-    <div className="relative pl-3.5">
+    <div className={styles.stepsWrap}>
       {/* Reading progress: a track that fills as the page scrolls. */}
-      <span
-        className="absolute inset-y-2 left-0 w-0.5 overflow-hidden rounded-full bg-border"
-        aria-hidden="true"
-      >
+      <span className={styles.progressTrack} aria-hidden="true">
         <span
-          className="block h-full origin-top bg-accent"
+          className={styles.progressFill}
           style={{ transform: `scaleY(${home ? progress : 0})` }}
         />
       </span>
-      <ol className="grid gap-0.5">
+      <ol className={styles.stepsList}>
         {steps.map((step, index) => {
           const current = home && index === active;
           return (
@@ -131,17 +129,12 @@ function Steps({
                 href={`/${locale}#${step.id}`}
                 aria-current={current ? "location" : undefined}
                 onClick={() => onNavigate?.(step.id)}
-                className={cn(
-                  "flex min-h-11 items-center gap-3 rounded-tile px-3 font-[550] transition-[background-color,color]",
-                  current
-                    ? "bg-accent-soft text-foreground"
-                    : "text-muted-foreground hover:bg-surface hover:text-foreground",
-                )}
+                className={styles.stepLink}
               >
                 <Icon
                   glyph={sectionIcons[step.id]}
                   size="lg"
-                  className={current ? "text-accent" : undefined}
+                  className={current ? styles.stepIconActive : undefined}
                 />
                 {step.label}
               </a>
@@ -181,10 +174,7 @@ export function Journey({
   );
   const dialog = useRef<HTMLDialogElement>(null);
   const brand = (
-    <a
-      href={`/${locale}`}
-      className="inline-flex min-h-11 items-center px-3 font-display text-title font-bold tracking-tight"
-    >
+    <a href={`/${locale}`} className={styles.brand}>
       {name}
     </a>
   );
@@ -213,7 +203,7 @@ export function Journey({
   return (
     <>
       {/* Large screens: fixed rail */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-rail flex-col justify-between gap-8 overflow-y-auto px-5 pt-7 pb-5 xl:flex print:hidden">
+      <aside className={styles.rail}>
         {brand}
         <nav aria-label={labels.nav}>
           <Steps
@@ -224,9 +214,9 @@ export function Journey({
             progress={progress}
           />
         </nav>
-        <div className="grid gap-2">
+        <div className={styles.railFooter}>
           {cvLink}
-          <div className="flex items-center justify-between">
+          <div className={styles.railControls}>
             <LanguageSwitch locale={locale} label={labels.language} />
             <ThemeToggle label={labels.theme} />
           </div>
@@ -234,10 +224,10 @@ export function Journey({
       </aside>
 
       {/* Smaller screens: sticky top bar with a progress line */}
-      <header className="sticky top-0 z-40 h-topbar bg-background/90 backdrop-blur-md xl:hidden print:hidden">
-        <div className={cn(container, "flex h-full items-center")}>
-          <span className="-ml-3">{brand}</span>
-          <div className="-mr-3 ml-auto flex items-center">
+      <header className={styles.topbar}>
+        <div className={cn(container, styles.topbarInner)}>
+          <span className={styles.brandOffset}>{brand}</span>
+          <div className={styles.topbarActions}>
             <LanguageSwitch locale={locale} label={labels.language} compact />
             <ThemeToggle label={labels.theme} />
             <button
@@ -251,12 +241,9 @@ export function Journey({
             </button>
           </div>
         </div>
-        <span
-          className="absolute inset-x-0 bottom-0 h-0.5 bg-border"
-          aria-hidden="true"
-        >
+        <span className={styles.topbarProgress} aria-hidden="true">
           <span
-            className="block h-full origin-left bg-accent"
+            className={styles.topbarProgressFill}
             style={{ transform: `scaleX(${home ? progress : 0})` }}
           />
         </span>
@@ -265,21 +252,21 @@ export function Journey({
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: backdrop click is a mouse shortcut; keyboard users have Escape (native) and the close button. */}
       <dialog
         ref={dialog}
-        className="menu-dialog m-0 ml-auto h-dvh max-h-none w-[min(21rem,100vw)] max-w-none bg-background text-foreground"
+        className={styles.menuDialog}
         aria-label={labels.menu}
         onClick={(event) => {
           // A click on the backdrop (outside the panel) closes the menu.
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
       >
-        <div className="flex h-full flex-col gap-6 p-5">
-          <div className="flex items-center justify-between">
-            <span className="-ml-3">{brand}</span>
+        <div className={styles.menuInner}>
+          <div className={styles.menuHeader}>
+            <span className={styles.brandOffset}>{brand}</span>
             <button
               type="button"
               className={buttonClass("ghost", {
                 icon: true,
-                className: "-mr-2",
+                className: styles.menuClose,
               })}
               aria-label={labels.close}
               onClick={() => dialog.current?.close()}
@@ -297,7 +284,7 @@ export function Journey({
               onNavigate={closeAndFocus}
             />
           </nav>
-          <div className="mt-auto grid">{cvLink}</div>
+          <div className={styles.menuFooter}>{cvLink}</div>
         </div>
       </dialog>
     </>

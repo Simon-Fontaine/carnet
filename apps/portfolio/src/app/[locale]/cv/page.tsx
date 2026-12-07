@@ -12,6 +12,7 @@ import { isLocale } from "@/i18n/config";
 import { getContent } from "@/lib/content";
 import { cvFileName, cvHref } from "@/lib/cv";
 import { alternates } from "@/lib/site";
+import styles from "./cv.module.css";
 import { PrintButton, PrintTitle } from "./print-title";
 import "@fontsource/source-sans-3/400.css";
 import "@fontsource/source-sans-3/400-italic.css";
@@ -44,27 +45,19 @@ export default async function CvPage({ params }: PageProps<"/[locale]/cv">) {
   const view = resolveCv(site.cv, profile, locale);
 
   return (
-    <div className={cn(container, "py-16 sm:py-24 print:max-w-none print:p-0")}>
+    <div className={cn(container, styles.page)}>
       <PrintTitle title={stem(cvFileName(locale))} />
-      <div className="cv-chrome flex flex-col gap-6">
-        <Link
-          href={`/${locale}`}
-          className={cn(
-            link,
-            "inline-flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground",
-          )}
-        >
+      <div className={cn("cv-chrome", styles.chrome)}>
+        <Link href={`/${locale}`} className={cn(link, styles.back)}>
           <Icon glyph={ArrowLeft} size="sm" />
           {t.cv.back}
         </Link>
-        <div className="flex flex-wrap items-end justify-between gap-6">
+        <div className={styles.headerRow}>
           <div>
-            <h1 className="text-4xl sm:text-5xl">{t.cv.title}</h1>
-            <p className="mt-4 text-lg text-muted-foreground">
-              {t.cv.description}
-            </p>
+            <h1 className={styles.title}>{t.cv.title}</h1>
+            <p className={styles.description}>{t.cv.description}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className={styles.actions}>
             <a
               href={cvHref(locale)}
               download
@@ -80,8 +73,8 @@ export default async function CvPage({ params }: PageProps<"/[locale]/cv">) {
           </div>
         </div>
       </div>
-      <div className="mt-10 overflow-hidden print:m-0 print:overflow-visible">
-        <div className="cv-sheet w-fit shadow-[0_1px_2px_rgb(40_28_12/0.08),0_10px_30px_-8px_rgb(40_28_12/0.18)] [zoom:0.43] min-[480px]:[zoom:0.56] sm:[zoom:0.78] md:[zoom:1]">
+      <div className={styles.sheetWrap}>
+        <div className={cn("cv-sheet", styles.sheet)}>
           <CvPaper view={view} />
         </div>
       </div>

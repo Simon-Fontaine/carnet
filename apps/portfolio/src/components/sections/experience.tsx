@@ -4,6 +4,7 @@ import { ExternalLink, Section, TechList } from "@/components/section";
 import { Timeline, TimelineItem } from "@/components/timeline";
 import { BulletList } from "@/components/ui";
 import type { Content } from "@/lib/content";
+import styles from "./entry.module.css";
 
 export function ExperienceSection({ content }: { content: Content }) {
   const { profile, say, t, locale } = content;
@@ -20,9 +21,9 @@ export function ExperienceSection({ content }: { content: Content }) {
               lang={locale}
               present={t.labels.present}
             >
-              <h3 className="text-2xl">{say(job.title)}</h3>
-              <p className="mt-1.5 flex flex-wrap gap-x-3 text-meta text-muted-foreground">
-                <span className="font-semibold text-foreground">
+              <h3 className={styles.title}>{say(job.title)}</h3>
+              <p className={styles.meta}>
+                <span className={styles.org}>
                   {job.url ? (
                     <ExternalLink href={job.url} newTabLabel={t.labels.newTab}>
                       {organization}
@@ -33,21 +34,21 @@ export function ExperienceSection({ content }: { content: Content }) {
                 </span>
                 <span>{formatPlace(job.location, locale)}</span>
               </p>
-              {summary && <p className="mt-4">{summary}</p>}
+              {summary && <p className={styles.summary}>{summary}</p>}
               {job.highlights && (
                 <BulletList
                   items={job.highlights.map(({ id, text }) => ({
                     id,
                     text: say(text),
                   }))}
-                  className="mt-4"
+                  className={styles.bullets}
                 />
               )}
               {job.tags && (
                 <TechList
                   items={job.tags}
                   label={t.labels.technologies}
-                  className="mt-5"
+                  className={styles.tech}
                 />
               )}
             </TimelineItem>

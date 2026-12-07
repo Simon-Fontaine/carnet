@@ -1,0 +1,20 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Theme toggle icon swap: shows the theme you would switch to. */
+@layer features {
+  .moon {
+    display: block;
+  }
+
+  .sun {
+    display: none;
+  }
+
+  :global(.dark) .moon {
+    display: none;
+  }
+
+  :global(.dark) .sun {
+    display: block;
+  }
+}

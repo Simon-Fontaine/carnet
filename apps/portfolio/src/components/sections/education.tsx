@@ -3,6 +3,7 @@ import { entriesOf } from "@carnet/core/profile";
 import { ExternalLink, Section } from "@/components/section";
 import { Timeline, TimelineItem } from "@/components/timeline";
 import type { Content } from "@/lib/content";
+import styles from "./entry.module.css";
 
 export function EducationSection({ content }: { content: Content }) {
   const { profile, say, t, locale } = content;
@@ -19,11 +20,11 @@ export function EducationSection({ content }: { content: Content }) {
               lang={locale}
               present={t.labels.present}
             >
-              <h3 className={summary ? "text-2xl" : "text-xl"}>
+              <h3 className={summary ? styles.title : styles.titleCompact}>
                 {say(item.title)}
               </h3>
-              <p className="mt-1.5 flex flex-wrap gap-x-3 text-meta text-muted-foreground">
-                <span className="font-semibold text-foreground">
+              <p className={styles.meta}>
+                <span className={styles.org}>
                   {item.url ? (
                     <ExternalLink href={item.url} newTabLabel={t.labels.newTab}>
                       {school}
@@ -34,7 +35,7 @@ export function EducationSection({ content }: { content: Content }) {
                 </span>
                 <span>{formatPlace(item.location, locale)}</span>
               </p>
-              {summary && <p className="mt-4">{summary}</p>}
+              {summary && <p className={styles.summary}>{summary}</p>}
             </TimelineItem>
           );
         })}

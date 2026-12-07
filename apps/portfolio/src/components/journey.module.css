@@ -1,0 +1,214 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Navigation rail (wide screens), top bar and slide-in menu dialog (smaller screens). */
+@layer features {
+  .stepsWrap {
+    position: relative;
+    padding-left: 0.875rem;
+  }
+
+  .progressTrack {
+    position: absolute;
+    inset-block: 0.5rem;
+    left: 0;
+    width: 0.125rem;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: var(--line);
+  }
+
+  .progressFill {
+    display: block;
+    height: 100%;
+    transform-origin: top;
+    background-color: var(--accent);
+  }
+
+  .stepsList {
+    display: grid;
+    gap: 0.125rem;
+  }
+
+  .stepLink {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: var(--radius-tile);
+    padding-inline: 0.75rem;
+    font-weight: 550;
+    color: var(--ink-2);
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+
+    &:hover {
+      background-color: var(--fill);
+      color: var(--ink);
+    }
+
+    &[aria-current="location"] {
+      background-color: var(--accent-soft);
+      color: var(--ink);
+    }
+  }
+
+  .stepIconActive {
+    color: var(--accent);
+  }
+
+  .brand {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    padding-inline: 0.75rem;
+    font-family: var(--font-display);
+    font-size: var(--text-title);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  .rail {
+    position: fixed;
+    inset-block: 0;
+    left: 0;
+    z-index: 40;
+    display: none;
+    width: var(--spacing-rail);
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
+    overflow-y: auto;
+    padding: 1.75rem 1.25rem 1.25rem;
+
+    @media (width >= 80rem) {
+      display: flex;
+    }
+  }
+
+  .railFooter {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .railControls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: var(--spacing-topbar);
+    background-color: color-mix(in oklch, var(--bg) 90%, transparent);
+    backdrop-filter: blur(12px);
+
+    @media (width >= 80rem) {
+      display: none;
+    }
+  }
+
+  .topbarInner {
+    display: flex;
+    height: 100%;
+    align-items: center;
+  }
+
+  .brandOffset {
+    margin-left: -0.75rem;
+  }
+
+  .topbarActions {
+    margin-right: -0.75rem;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+  }
+
+  .topbarProgress {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 0.125rem;
+    background-color: var(--line);
+  }
+
+  .topbarProgressFill {
+    display: block;
+    height: 100%;
+    transform-origin: left;
+    background-color: var(--accent);
+  }
+
+  /* Native <dialog> drawer that slides in and out from the right edge. */
+  .menuDialog {
+    margin: 0 0 0 auto;
+    height: 100dvh;
+    max-height: none;
+    width: min(21rem, 100vw);
+    max-width: none;
+    background-color: var(--bg);
+    color: var(--ink);
+    translate: 100% 0;
+    transition:
+      translate 240ms var(--ease-out),
+      overlay 240ms allow-discrete,
+      display 240ms allow-discrete;
+
+    &[open] {
+      translate: 0 0;
+
+      @starting-style {
+        translate: 100% 0;
+      }
+    }
+
+    &::backdrop {
+      background: oklch(0.15 0.01 55 / 0);
+      transition:
+        background-color 240ms ease,
+        overlay 240ms allow-discrete,
+        display 240ms allow-discrete;
+    }
+
+    &[open]::backdrop {
+      background: oklch(0.15 0.01 55 / 0.45);
+
+      @starting-style {
+        background: oklch(0.15 0.01 55 / 0);
+      }
+    }
+  }
+
+  .menuInner {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding: 1.25rem;
+  }
+
+  .menuHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .menuClose {
+    margin-right: -0.5rem;
+  }
+
+  .menuFooter {
+    margin-top: auto;
+    display: grid;
+  }
+}
+
+@media print {
+  .rail,
+  .topbar {
+    display: none;
+  }
+}

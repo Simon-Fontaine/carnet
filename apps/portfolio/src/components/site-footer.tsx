@@ -5,31 +5,32 @@ import { socialNames } from "@/components/icons";
 import { ExternalLink } from "@/components/section";
 import { container, LinkIcon, link } from "@/components/ui";
 import type { Content } from "@/lib/content";
+import styles from "./site-footer.module.css";
 
 export function SiteFooter({ content }: { content: Content }) {
   const { profile, social, t, locale } = content;
   return (
     <footer className={container}>
-      <div className="flex flex-col gap-3 border-t-2 py-7 text-meta text-muted-foreground md:flex-row md:items-center md:justify-between">
+      <div className={styles.inner}>
         <p>{t.footer.copyright(new Date().getFullYear(), profile.name)}</p>
         <nav aria-label={t.footer.links}>
-          <ul className="flex flex-wrap items-center gap-x-6">
-            {social.map((link) => (
-              <li key={link.id} className="flex min-h-11 items-center">
-                <ExternalLink href={link.url} newTabLabel={t.labels.newTab}>
-                  {socialNames[link.id]}
+          <ul className={styles.list}>
+            {social.map((item) => (
+              <li key={item.id} className={styles.item}>
+                <ExternalLink href={item.url} newTabLabel={t.labels.newTab}>
+                  {socialNames[item.id]}
                 </ExternalLink>
               </li>
             ))}
-            <li className="flex min-h-11 items-center">
+            <li className={styles.item}>
               <Link href={`/${locale}/privacy`} className={link}>
                 {t.footer.privacy}
               </Link>
             </li>
-            <li className="flex min-h-11 items-center">
+            <li className={styles.item}>
               <ConsentLink label={t.consent.title} />
             </li>
-            <li className="flex min-h-11 items-center">
+            <li className={styles.item}>
               <a href={`/${locale}#top`} className={link}>
                 {t.actions.backToTop}
                 <LinkIcon glyph={ArrowUp} />
