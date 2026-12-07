@@ -1,7 +1,0 @@
-/* Only the semantic colours of styles.css exist: Tailwind's default palette
-   and fonts are switched off so nothing else creeps in. Imported before the
-   shared tokens, which then add the documents' colours. */
-@theme {
-  --color-*: initial;
-  --font-*: initial;
-}

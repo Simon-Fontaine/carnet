@@ -1,5 +1,4 @@
-/* Minimal modern CSS reset shared by Carnet and the portfolio.
-   Replaces Tailwind Preflight inside `@layer reset`. */
+/* Minimal modern CSS reset shared by Carnet and the portfolio inside `@layer reset`. */
 @layer reset {
   *,
   ::before,

@@ -37,7 +37,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "tailwind-merge": "^3.7.0",
     "zod": "4.6.7"
   },
   "peerDependencies": {

@@ -8,7 +8,7 @@ One npm workspace: two apps and the package they share.
 | [`apps/carnet`](apps/carnet) | [carnet.simonfontaine.com](https://carnet.simonfontaine.com): a free job-search app that keeps everything in the browser | Vite 8, offline PWA |
 | [`packages/core`](packages/core) | `@carnet/core`: the profile format, the CV and letter templates, design tokens and icons | TypeScript, zod |
 
-Both apps use React 19 and Tailwind CSS 4.
+Both apps use React 19 and native layered CSS Modules.
 
 ## Carnet
 

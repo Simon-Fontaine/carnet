@@ -12,7 +12,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
@@ -77,7 +76,7 @@ const headers = Object.fromEntries(
 );
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), offline()],
+  plugins: [react(), offline()],
   resolve: { alias: { "~": here("src") } },
   build: {
     target: "es2023",

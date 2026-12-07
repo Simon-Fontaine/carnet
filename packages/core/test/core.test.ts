@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { cn } from "../src/cn.ts";
 import {
   bulletKey,
   cvEdit,
@@ -32,6 +33,13 @@ import {
   parseProfile,
 } from "../src/profile.ts";
 import { frenchSpacing, NBSP, tr, typeset, withLang } from "../src/text.ts";
+
+describe("@carnet/core/cn", () => {
+  it("joins truthy class names and skips falsy values", () => {
+    assert.equal(cn("a", false, null, undefined, "", "b"), "a b");
+    assert.equal(cn(false, undefined), "");
+  });
+});
 
 describe("@carnet/core/text", () => {
   it("resolves multilingual text with fallbacks", () => {
