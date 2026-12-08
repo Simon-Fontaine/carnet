@@ -21,15 +21,31 @@ type BatchEntry = Extract<
   { kind: "doc_edits" | "actions" | "profile" }
 >;
 
-const BATCH_PREFIX: Record<BatchEntry["kind"], { acc: string; ref: string }> = {
-  doc_edits: { acc: "Accepted", ref: "Refused" },
-  actions: { acc: "Accepted actions", ref: "Refused actions" },
-  profile: { acc: "Accepted profile updates", ref: "Refused profile updates" },
+const BATCH_PREFIX: Record<
+  BatchEntry["kind"],
+  { acc: string; ref: string; undone: string }
+> = {
+  doc_edits: {
+    acc: "Accepted",
+    ref: "Refused",
+    undone: "Undone, pending again",
+  },
+  actions: {
+    acc: "Accepted actions",
+    ref: "Refused actions",
+    undone: "Undone actions, pending again",
+  },
+  profile: {
+    acc: "Accepted profile updates",
+    ref: "Refused profile updates",
+    undone: "Undone profile updates, pending again",
+  },
 };
 
 /**
  * Summarize newly decided proposals (per proposal id, so partial acceptance
  * across multiple turns is always reported cleanly) and mark them reported.
+ * A decision undone once reported is reported too: pending again.
  */
 export function unreportedDecisions(conversation: Conversation): {
   report: string;
@@ -45,8 +61,18 @@ export function unreportedDecisions(conversation: Conversation): {
     if (entry.kind === "draft_message") continue;
 
     if (entry.kind === "create_doc") {
+      if (!entry.decision) {
+        if (!entry.reportedDecision) continue;
+        // Undone: the document it created is deleted.
+        const { reportedDecision: _r, ...pending } = entry;
+        lines.push(
+          `Undone creating document: "${entry.proposal.spec.title}" (deleted, pending again).`,
+        );
+        nextProposals[id] = pending;
+        changed = true;
+        continue;
+      }
       if (
-        !entry.decision ||
         entry.decision === "stale" ||
         entry.decision === entry.reportedDecision
       )
@@ -64,10 +90,17 @@ export function unreportedDecisions(conversation: Conversation): {
     const reported = { ...(entry.reported ?? {}) };
     const acc: string[] = [];
     const ref: string[] = [];
+    const undone: string[] = [];
     let batchChanged = false;
 
     for (const p of entry.proposals) {
       const current = entry.decisions[p.id];
+      if (current === undefined && reported[p.id]) {
+        undone.push(p.label);
+        delete reported[p.id];
+        batchChanged = true;
+        continue;
+      }
       if (current !== "accepted" && current !== "refused") continue;
       if (reported[p.id] === current) continue;
       if (current === "accepted") acc.push(p.label);
@@ -80,6 +113,7 @@ export function unreportedDecisions(conversation: Conversation): {
       const labels = BATCH_PREFIX[entry.kind];
       if (acc.length) lines.push(`${labels.acc}: ${acc.join("; ")}.`);
       if (ref.length) lines.push(`${labels.ref}: ${ref.join("; ")}.`);
+      if (undone.length) lines.push(`${labels.undone}: ${undone.join("; ")}.`);
       nextProposals[id] = { ...entry, reported };
       changed = true;
     }

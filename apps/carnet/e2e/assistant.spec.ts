@@ -441,6 +441,18 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
         );
       })
       .toBe(true);
+    // The next message tells the assistant what was decided, then undone.
+    let thanked = 0;
+    const thank = async () => {
+      await drawer.getByLabel("Message à l'assistant").fill("Merci !");
+      await drawer.getByRole("button", { name: "Envoyer" }).click();
+      await expect(
+        drawer.getByText("Bien noté. Autre chose à revoir ?"),
+      ).toHaveCount(++thanked);
+      const request = calls.filter((c) => c.provider === "anthropic").at(-1);
+      return lastUserText(request?.body);
+    };
+    expect(await thank()).toContain("Accepted actions:");
 
     // Undo reverts the Action Review Card cleanly back to pending (not "Refused"), so it can be accepted again.
     await page
@@ -460,6 +472,9 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
         );
       })
       .toBe(false);
+    const told = await thank();
+    expect(told).toContain("Undone actions, pending again:");
+    expect(told).not.toContain("Accepted actions:");
     await acceptActionBtn.click();
     await expect(drawer.getByText("Acceptée").first()).toBeVisible();
     await expect(
@@ -611,11 +626,11 @@ test("beside every page: a follow-up from Today, drafted and copied", async ({
         /L'assistant n'a pas réussi à formuler sa proposition/,
       ),
     ).toBeVisible();
+    const thanks = profileDrawer.getByText("Bien noté. Autre chose à revoir ?");
+    const before = await thanks.count();
     await profileDrawer.getByLabel("Message à l'assistant").fill("Merci !");
     await profileDrawer.getByRole("button", { name: "Envoyer" }).click();
-    await expect(
-      profileDrawer.getByText("Bien noté. Autre chose à revoir ?"),
-    ).toBeVisible();
+    await expect(thanks).toHaveCount(before + 1);
   });
 
   await test.step("starters, and Escape closes it", async () => {

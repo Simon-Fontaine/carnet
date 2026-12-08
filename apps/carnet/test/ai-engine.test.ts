@@ -446,6 +446,20 @@ describe("ai/chat & ai/proposals unified persistence and undo state machine", ()
     assert.equal(rep2.report, "Refused: Résumé.");
     assert.equal(unreportedDecisions(rep2.conversation).report, "");
 
+    // Undone once reported, p1 is pending again: the assistant is told, once.
+    const rep3 = unreportedDecisions(
+      updateBatchDecisions(rep2.conversation, "call-1", { p1: undefined }),
+    );
+    assert.equal(rep3.report, "Undone, pending again: Titre.");
+    assert.equal(unreportedDecisions(rep3.conversation).report, "");
+    // Accepted again later, it is reported again.
+    assert.equal(
+      unreportedDecisions(
+        updateBatchDecisions(rep3.conversation, "call-1", { p1: "accepted" }),
+      ).report,
+      "Accepted: Titre.",
+    );
+
     // Undo on ActionBatchRecord clears both decision AND persisted navigation link.
     let withAction = newConversation("@carnet", "sys", "fr");
     withAction.proposals["act-1"] = {
@@ -496,6 +510,16 @@ describe("ai/chat & ai/proposals unified persistence and undo state machine", ()
       undefined,
     );
     assert.equal(unreportedDecisions(withAction).report, "");
+    // Undone after the assistant heard of it: it hears of the Undo too.
+    const heard = unreportedDecisions(
+      updateBatchDecisions(withAction, "act-1", { "act-1-0": "accepted" }),
+    ).conversation;
+    assert.equal(
+      unreportedDecisions(
+        updateBatchDecisions(heard, "act-1", { "act-1-0": undefined }),
+      ).report,
+      "Undone actions, pending again: Créer Acme.",
+    );
 
     // Undo on CreateDocRecord clears decision AND createdDocId back to pending.
     let withDoc = newConversation("@carnet", "sys", "fr");
@@ -515,11 +539,20 @@ describe("ai/chat & ai/proposals unified persistence and undo state machine", ()
         : undefined,
       "d-123",
     );
+    // Reported, then undone: the assistant hears the document is gone.
+    withDoc = unreportedDecisions(withDoc).conversation;
     withDoc = updateCreateDocDecision(withDoc, "doc-call", undefined);
     if (withDoc.proposals["doc-call"]?.kind === "create_doc") {
       assert.equal(withDoc.proposals["doc-call"].decision, undefined);
       assert.equal(withDoc.proposals["doc-call"].createdDocId, undefined);
     }
+    const undoneDoc = unreportedDecisions(withDoc);
+    assert.equal(
+      undoneDoc.report,
+      'Undone creating document: "Lettre Acme" (deleted, pending again).',
+    );
+    assert.equal(unreportedDecisions(undoneDoc.conversation).report, "");
+    withDoc = undoneDoc.conversation;
 
     // Draft message logged flag persists and reverts cleanly.
     const draft = { application: "app1", subject: "Suivi", body: "Bonjour" };
