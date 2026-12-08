@@ -107,7 +107,7 @@ export function LetterPanel({
                 }
               />
             </Field>
-            <Field label="Date">
+            <Field label={t("common.date")}>
               {readOnly ? (
                 <Input value={short(doc.date)} disabled />
               ) : (
