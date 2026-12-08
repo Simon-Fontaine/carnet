@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { t } from "~/i18n";
 import { setMeta, useMeta } from "~/lib/meta";
 import { browserName, printsLikeChrome, printWhenReady } from "~/lib/print";
+import { shortcuts } from "~/lib/shortcuts";
 import { Link } from "~/router";
 import { Icon } from "./icons";
 import styles from "./print-frame.module.css";
@@ -21,7 +22,9 @@ function Guide({ fileName, report }: { fileName: string; report: boolean }) {
     <div className={styles.guide}>
       <h2 className={styles.guideTitle}>{t("printFrame.saveAsPdf")}</h2>
       <ol className={styles.guideSteps}>
-        <li>{t("printFrame.clickPrintPdfOrCtrl")}</li>
+        <li>
+          {t("printFrame.clickPrintPdfOrKeys", { keys: shortcuts.print })}
+        </li>
         {browser === "safari" ? (
           <li>{t("printFrame.choosePdfThenSaveAs")}</li>
         ) : (

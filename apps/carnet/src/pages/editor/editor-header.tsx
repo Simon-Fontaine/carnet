@@ -27,6 +27,7 @@ import { describe } from "~/lib/dates";
 import { openFile } from "~/lib/files";
 import { useMedia } from "~/lib/media";
 import type { Pagination } from "~/lib/paginate";
+import { shortcuts } from "~/lib/shortcuts";
 import { useStore } from "~/lib/store";
 import { type Doc, fileDocumentId, isSentFile, type Lang } from "~/lib/types";
 import { navigate, useSearchParams } from "~/router";
@@ -303,13 +304,13 @@ export function EditorHeader({
             <div className={styles.historyGroup}>
               <IconButton
                 icon="undo"
-                label={t("editor.undoCtrlZ")}
+                label={t("editor.undoKeys", { keys: shortcuts.undo })}
                 onClick={history.undo}
                 disabled={!history.canUndo || reviewing}
               />
               <IconButton
                 icon="redo"
-                label={t("editor.redoCtrlY")}
+                label={t("editor.redoKeys", { keys: shortcuts.redo })}
                 onClick={history.redo}
                 disabled={!history.canRedo || reviewing}
               />
@@ -346,7 +347,7 @@ export function EditorHeader({
                         <IconButton
                           icon="undo"
                           size="sm"
-                          label={t("editor.undoCtrlZ")}
+                          label={t("editor.undoKeys", { keys: shortcuts.undo })}
                           onClick={() => {
                             close();
                             history.undo();
@@ -356,7 +357,7 @@ export function EditorHeader({
                         <IconButton
                           icon="redo"
                           size="sm"
-                          label={t("editor.redoCtrlY")}
+                          label={t("editor.redoKeys", { keys: shortcuts.redo })}
                           onClick={() => {
                             close();
                             history.redo();
@@ -375,7 +376,7 @@ export function EditorHeader({
                     print(true);
                   }}
                 >
-                  {t("editor.quickPrint")}
+                  {t("editor.quickPrint", { keys: shortcuts.print })}
                 </MenuItem>
                 <MenuItem
                   icon="copy"

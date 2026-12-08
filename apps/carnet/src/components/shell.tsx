@@ -23,6 +23,7 @@ import {
 import { attentionCount, isOpen } from "~/lib/insights";
 import { useMedia } from "~/lib/media";
 import { useResizablePanel } from "~/lib/panel";
+import { shortcuts } from "~/lib/shortcuts";
 import { useStoreSelector } from "~/lib/store";
 import { Link, usePathname } from "~/router";
 import { Icon, type IconName } from "./icons";
@@ -461,7 +462,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </Tooltip>
           <Tooltip
             label={t("quickJump.title")}
-            shortcut="Ctrl K"
+            shortcut={shortcuts.quickJump}
             block
             disabled={!iconOnly}
           >
@@ -475,7 +476,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className={styles.srOnlyCompact}>
                 {t("quickJump.title")}
               </span>
-              <kbd className={styles.kbd}>Ctrl K</kbd>
+              <kbd className={styles.kbd}>{shortcuts.quickJump}</kbd>
             </button>
           </Tooltip>
           <nav

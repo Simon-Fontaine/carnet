@@ -1472,6 +1472,38 @@ test.describe("tablet", () => {
   });
 });
 
+test.describe("on a Mac", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  });
+
+  test("shortcuts read ⌘, and work with it", async ({ page }) => {
+    const demo = await startDemo(page);
+    await expect(
+      page.getByRole("button", { name: /^Rechercher/ }).locator("kbd"),
+    ).toHaveText("⌘K");
+    await page.keyboard.press("Meta+k");
+    await expect(
+      page.getByRole("dialog", { name: "Accès rapide" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.goto(`/editor/${draft(demo, "cv").id}`);
+    const undo = page.getByRole("button", { name: "Annuler (⌘Z)" });
+    const redo = page.getByRole("button", { name: "Rétablir (⌘⇧Z)" });
+    await page.locator(".paper [contenteditable]").nth(2).click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(" x");
+    await page.locator("body").click({ position: { x: 5, y: 300 } });
+    await page.keyboard.press("Meta+z");
+    await expect(undo).toBeDisabled();
+    await page.keyboard.press("Meta+Shift+z");
+    await expect(redo).toBeDisabled();
+    await expect(undo).toBeEnabled();
+  });
+});
+
 test.describe("offline", () => {
   test.use({ serviceWorkers: "allow" });
 

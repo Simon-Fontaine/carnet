@@ -182,8 +182,8 @@ export function useDocument(
     };
   }, [save]);
 
-  // Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) outside the texts being typed in
-  // (disabled while reviewing AI proposals).
+  // Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z (⌘ on a Mac), outside the texts being
+  // typed in (disabled while reviewing AI proposals).
   useEffect(() => {
     if (readOnly) return;
     const onKey = (event: KeyboardEvent) => {
