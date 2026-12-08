@@ -1,0 +1,95 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Public CV preview page: responsive sheet zoom on screen, exact A4 in print. */
+@layer features {
+  .page {
+    padding-block: 4rem;
+
+    @media (width >= 40rem) {
+      padding-block: 6rem;
+    }
+  }
+
+  .chrome {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .back {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+
+    &:hover {
+      color: var(--ink);
+    }
+  }
+
+  .headerRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+
+  .title {
+    font-size: 2.25rem;
+
+    @media (width >= 40rem) {
+      font-size: 3rem;
+    }
+  }
+
+  .description {
+    margin-top: 1rem;
+    font-size: 1.125rem;
+    color: var(--ink-2);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+  }
+
+  .sheetWrap {
+    margin-top: 2.5rem;
+    overflow: hidden;
+  }
+
+  .sheet {
+    width: fit-content;
+    box-shadow: var(--shadow-paper);
+    zoom: 0.43;
+
+    @media (width >= 480px) {
+      zoom: 0.56;
+    }
+
+    @media (width >= 40rem) {
+      zoom: 0.78;
+    }
+
+    @media (width >= 48rem) {
+      zoom: 1;
+    }
+  }
+}
+
+@media print {
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .sheetWrap {
+    margin: 0;
+    overflow: visible;
+  }
+}

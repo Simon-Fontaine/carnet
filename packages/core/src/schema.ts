@@ -28,11 +28,12 @@ const langCode = z
   .regex(patterns.lang)
   .describe('BCP-47 language code, e.g. "fr", "en", "nl", "de".');
 
-const text = z
+export const profileTextSchema = z
   .union([z.string().max(4000), z.record(langCode, z.string().max(4000))])
   .describe(
     'The same text in every language ("Java"), or one per language ({ "fr": "Projets", "en": "Projects", "nl": "Projecten" }).',
   );
+const text = profileTextSchema;
 
 const id = z
   .string()
@@ -124,6 +125,18 @@ const section = z.discriminatedUnion("kind", [
   }),
 ]);
 
+export const profileContactSchema = z.strictObject({
+  email: z.string().max(200).optional(),
+  phone: z
+    .string()
+    .max(40)
+    .optional()
+    .describe("Private: left out of public exports."),
+  location: place.optional(),
+  website: webUrl.optional(),
+  links: z.array(link).max(10).optional(),
+});
+
 export const profileSchema = z.strictObject({
   $schema: z.string().max(200).optional(),
   format: z.literal(PROFILE_FORMAT),
@@ -141,17 +154,7 @@ export const profileSchema = z.strictObject({
   name: z.string().min(1).max(100),
   headline: text,
   summary: text.optional(),
-  contact: z.strictObject({
-    email: z.string().max(200).optional(),
-    phone: z
-      .string()
-      .max(40)
-      .optional()
-      .describe("Private: left out of public exports."),
-    location: place.optional(),
-    website: webUrl.optional(),
-    links: z.array(link).max(10).optional(),
-  }),
+  contact: profileContactSchema,
   photo: z
     .string()
     .max(600_000)
@@ -159,6 +162,11 @@ export const profileSchema = z.strictObject({
     .optional()
     .describe("A small square picture, as a data: URL."),
   sections: z.array(section).max(20),
+});
+
+/** Profile inside Carnet's local store: allows an empty name before onboarding finishes. */
+export const storedProfileSchema = profileSchema.extend({
+  name: z.string().max(100),
 });
 
 export type ProfileText = z.infer<typeof text>;

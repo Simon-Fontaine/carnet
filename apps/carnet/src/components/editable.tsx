@@ -19,17 +19,13 @@ import {
   useRef,
   useState,
 } from "react";
+import styles from "./editable.module.css";
 
 /**
  * Text that can be edited on the page: a tint on hover, an outline on focus,
  * the placeholder while empty. Outlines never change the layout.
  */
-export const editableClass =
-  "cursor-text rounded-[2px] outline outline-offset-[1pt] outline-transparent [transition:outline-color_150ms,background-color_150ms] hover:bg-mark/6 focus:bg-mark/4 focus:outline-mark/55 empty:before:text-doc-placeholder empty:before:italic empty:before:content-[attr(data-placeholder)]";
-
-/** A text adapted for this document only (shown while editing, never printed). */
-const adaptedClass =
-  "underline decoration-mark/75 decoration-dotted decoration-[1.2px] underline-offset-[2.5pt]";
+export const editableClass = styles.editable;
 
 const registry = new Map<string, HTMLElement>();
 
@@ -177,7 +173,7 @@ export function Editable({
   return (
     <Tag
       ref={ref}
-      className={cn(editableClass, adapted && adaptedClass, className)}
+      className={cn(editableClass, adapted && styles.adapted, className)}
       contentEditable="plaintext-only"
       suppressContentEditableWarning
       spellCheck

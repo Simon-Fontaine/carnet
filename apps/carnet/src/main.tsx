@@ -1,32 +1,23 @@
 import "@fontsource-variable/figtree/wght.css";
-import "@fontsource-variable/bricolage-grotesque/wght.css";
-// The documents' typeface (CVs, letters, report): the weights they use.
-import "@fontsource/source-sans-3/latin-400.css";
-import "@fontsource/source-sans-3/latin-ext-400.css";
-import "@fontsource/source-sans-3/latin-400-italic.css";
-import "@fontsource/source-sans-3/latin-ext-400-italic.css";
-import "@fontsource/source-sans-3/latin-600.css";
-import "@fontsource/source-sans-3/latin-ext-600.css";
-import "@fontsource/source-sans-3/latin-700.css";
-import "@fontsource/source-sans-3/latin-ext-700.css";
+import "@fontsource-variable/figtree/wght-italic.css";
+import "./fonts.css";
 import "./styles.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
+import statusStyles from "./components/status-page.module.css";
 import { loadLocale, t, uiLang } from "./i18n";
 import { collectGarbage } from "./lib/files";
 import { askPersistence, getMeta, loadMeta } from "./lib/meta";
-import { flushed, getStore, loadStore } from "./lib/store";
+import { flushed, getStore, getStoreStatus, loadStore } from "./lib/store";
 import { resumeSync } from "./lib/sync";
 
 const root = createRoot(document.getElementById("root") as HTMLElement);
 
 function Unavailable() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-3 px-6">
-      <h1 className="font-display text-2xl font-semibold">
-        {t("main.storageTitle")}
-      </h1>
-      <p className="text-ink-2">{t("main.storageBody")}</p>
+    <main className={statusStyles.unavailable}>
+      <h1 className={statusStyles.heading}>{t("main.storageTitle")}</h1>
+      <p className={statusStyles.body}>{t("main.storageBody")}</p>
     </main>
   );
 }
@@ -76,12 +67,18 @@ async function start() {
     return;
   }
   root.render(<App />);
-  void collectGarbage(getStore()).catch(() => {});
-  void resumeSync().catch(() => {});
-  // Once someone keeps data here, ask the browser not to clear it under
-  // storage pressure (once; Réglages shows the answer and can ask again).
-  if (getStore().startedAt && !getStore().demo && getMeta().persisted === null)
-    void askPersistence();
+  if (!getStoreStatus().loadIssues) {
+    void collectGarbage(getStore()).catch(() => {});
+    void resumeSync().catch(() => {});
+    // Once someone keeps data here, ask the browser not to clear it under
+    // storage pressure (once; Réglages shows the answer and can ask again).
+    if (
+      getStore().startedAt &&
+      !getStore().demo &&
+      getMeta().persisted === null
+    )
+      void askPersistence();
+  }
   if (import.meta.env.PROD && "serviceWorker" in navigator) registerWorker();
 }
 

@@ -23,9 +23,6 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
-      "suspicious": {
-        "noUnknownAtRules": "off"
-      },
       "style": {
         "noDescendingSpecificity": "off"
       },
@@ -44,7 +41,7 @@
   },
   "css": {
     "parser": {
-      "tailwindDirectives": true
+      "cssModules": true
     }
   },
   "assist": {

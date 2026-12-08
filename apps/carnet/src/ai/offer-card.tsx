@@ -9,9 +9,11 @@ import { attempt, toast, undoToast } from "~/components/overlays";
 import { Button, Card, IconButton, Spinner, Textarea } from "~/components/ui";
 import { t, useUiLang } from "~/i18n";
 import { saveOffer } from "~/lib/actions";
+import { useMedia } from "~/lib/media";
 import { now } from "~/lib/store";
 import type { Application, OfferSummary } from "~/lib/types";
 import { activities } from "./answer";
+import styles from "./cards.module.css";
 import { summarizeOffer, type Target } from "./chat";
 import { keyOf, useConnection } from "./connection";
 import { Notice } from "./frame";
@@ -19,37 +21,98 @@ import type { Activity } from "./llm";
 import { readOffer } from "./prompt";
 import { costOf, formatCost, providers, type Usage } from "./providers";
 
-export function OfferLists({ offer }: { offer: OfferSummary }) {
-  const rows: [string, string[]][] = [
-    [t("ai.missions"), offer.missions],
-    [t("ai.askedFor"), offer.requirements],
-    [t("ai.keywords"), offer.keywords],
-  ];
+function offerMeta(offer: OfferSummary): string {
+  return [
+    offer.contract,
+    offer.language && t("ai.language", { language: offer.language }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function OfferLists({
+  offer,
+  collapsible = false,
+  showMeta = true,
+}: {
+  offer: OfferSummary;
+  /** Compact long summaries (especially on phones) with an expand toggle. */
+  collapsible?: boolean;
+  /** Show contract & language footer (hidden when the wrapping card displays them). */
+  showMeta?: boolean;
+}) {
+  const narrow = useMedia("(width < 48rem)");
+  const [expanded, setExpanded] = useState(false);
+
+  const bulletGroups: [string, string[]][] = (
+    [
+      [t("ai.missions"), offer.missions],
+      [t("ai.askedFor"), offer.requirements],
+    ] as [string, string[]][]
+  ).filter(([, items]) => items.length > 0);
+
+  const totalBullets = offer.missions.length + offer.requirements.length;
+  const limit = narrow ? 2 : 5;
+  const canCollapse = collapsible && totalBullets > limit;
+  const isCompact = canCollapse && !expanded;
+
+  let remaining = isCompact ? (narrow ? 2 : 4) : Number.POSITIVE_INFINITY;
+  const visibleGroups: [string, string[]][] = [];
+  for (const [label, items] of bulletGroups) {
+    if (remaining <= 0) break;
+    const shown = items.slice(0, remaining);
+    remaining -= shown.length;
+    if (shown.length) visibleGroups.push([label, shown]);
+  }
+  const shownBullets = visibleGroups.reduce(
+    (sum, [, items]) => sum + items.length,
+    0,
+  );
+  const hiddenCount = totalBullets - shownBullets;
+
   return (
-    <dl className="flex flex-col gap-2 text-sm">
-      {rows
-        .filter(([, items]) => items.length)
-        .map(([label, items]) => (
-          <div key={label}>
-            <dt className="font-medium text-ink-2">{label}</dt>
-            <dd>
-              <ul className="list-disc pl-4 text-ink">
-                {items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </dd>
-          </div>
-        ))}
-      {(offer.contract || offer.language) && (
-        <div className="text-ink-3">
-          {[
-            offer.contract,
-            offer.language && t("ai.language", { language: offer.language }),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+    <dl className={styles.offerDl}>
+      {offer.keywords.length > 0 && (
+        <div>
+          <dt className={styles.offerDt}>{t("ai.keywords")}</dt>
+          <dd className={styles.offerKeywords}>
+            {offer.keywords.map((kw) => (
+              <span key={kw} className={styles.offerKeyword}>
+                {kw}
+              </span>
+            ))}
+          </dd>
         </div>
+      )}
+      {visibleGroups.map(([label, items]) => (
+        <div key={label}>
+          <dt className={styles.offerDt}>{label}</dt>
+          <dd>
+            <ul className={styles.offerUl}>
+              {items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      ))}
+      {canCollapse && (
+        <div>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className={styles.offerMoreBtn}
+          >
+            <Icon name={expanded ? "chevronDown" : "chevronRight"} size="xs" />
+            {expanded
+              ? t("application.showLess")
+              : t("application.showFullSummary", { count: hiddenCount })}
+          </button>
+        </div>
+      )}
+      {showMeta && offerMeta(offer) && (
+        <div className={styles.offerMeta}>{offerMeta(offer)}</div>
       )}
     </dl>
   );
@@ -124,17 +187,11 @@ export function OfferCard({
     step !== "busy"
   )
     return (
-      <div
-        className={
-          expanded
-            ? "text-sm"
-            : "rounded-lg border border-line bg-sunken/45 px-3 py-2 text-sm"
-        }
-      >
+      <div className={expanded ? styles.offerExpanded : styles.offerBox}>
         {!expanded && (
-          <div className="flex items-center gap-2">
-            <Icon name="check" size="sm" className="text-green" />
-            <span className="flex-1 text-ink-2">
+          <div className={styles.offerSavedRow}>
+            <Icon name="check" size="sm" className={styles.iconGreen} />
+            <span className={styles.offerSavedText}>
               {t("ai.offerSummarySaved")}
             </span>
             <Button
@@ -149,16 +206,18 @@ export function OfferCard({
         {(expanded || step === "open") && (
           <div
             className={
-              expanded
-                ? "flex flex-col gap-3"
-                : "mt-2 flex flex-col gap-2 border-t border-line pt-2"
+              expanded ? styles.offerExpandedStack : styles.offerCollapsedStack
             }
           >
-            <OfferLists offer={application.offer} />
+            <OfferLists
+              offer={application.offer}
+              collapsible={expanded}
+              showMeta={!expanded}
+            />
             {!noticed ? (
               <Notice target={target} />
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <div className={styles.offerActionsWrap}>
                 {canRead && (
                   <Button
                     size="sm"
@@ -191,23 +250,19 @@ export function OfferCard({
   if (!noticed) return <Notice target={target} />;
 
   return (
-    <div
-      className={
-        expanded
-          ? "text-sm"
-          : "rounded-lg border border-line bg-sunken/45 p-3 text-sm"
-      }
-    >
+    <div className={expanded ? styles.offerExpanded : styles.offerBoxPad}>
       {step === "review" && candidate ? (
         <>
-          <p className="mb-2 font-medium">{t("ai.isThisSummaryOfThe")}</p>
+          <p className={styles.offerReviewTitle}>
+            {t("ai.isThisSummaryOfThe")}
+          </p>
           <OfferLists offer={candidate} />
           {cost !== undefined && (
-            <p className="mt-2 text-xs text-ink-3">
+            <p className={styles.offerCost}>
               {providers[target.provider].label} · {formatCost(cost, lang)}
             </p>
           )}
-          <div className="mt-3 flex gap-2">
+          <div className={styles.offerReviewActions}>
             <Button
               size="sm"
               variant="primary"
@@ -230,9 +285,9 @@ export function OfferCard({
           </div>
         </>
       ) : step === "busy" ? (
-        <div className="flex items-center gap-2 text-ink-2">
+        <div className={styles.offerBusyRow}>
           <Spinner size={13} />
-          <span className="flex-1">
+          <span className={styles.offerFlex1}>
             {activity ? activities[activity]() : t("ai.readingTheOffer")}
           </span>
           <Button
@@ -250,8 +305,8 @@ export function OfferCard({
             if (text.trim().length > 40) void read({ text });
           }}
         >
-          {error && <p className="mb-2 text-red">{error}</p>}
-          <label htmlFor="offer-text" className="font-medium">
+          {error && <p className={styles.offerError}>{error}</p>}
+          <label htmlFor="offer-text" className={styles.offerLabel}>
             {t("ai.textOfTheOffer")}
           </label>
           <Textarea
@@ -260,9 +315,9 @@ export function OfferCard({
             onChange={(e) => setText(e.target.value)}
             maxLength={30000}
             placeholder={t("ai.pasteTheTextOfThe")}
-            className="mt-1 max-h-48 w-full"
+            className={styles.offerTextarea}
           />
-          <div className="mt-2 flex gap-2">
+          <div className={styles.offerFormActions}>
             <Button
               size="sm"
               type="submit"
@@ -282,15 +337,17 @@ export function OfferCard({
         </form>
       ) : (
         <>
-          <p className="text-ink-2">{t("ai.theOfferHasntBeenRead")}</p>
+          <p className={styles.offerIdleText}>
+            {t("ai.theOfferHasntBeenRead")}
+          </p>
           {!canRead && application.offerUrl && (
-            <p className="mt-1 text-ink-3">
+            <p className={styles.offerIdleNote}>
               {t("ai.cantOpenAGivenAddress", {
                 label: providers[target.provider].label,
               })}
             </p>
           )}
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className={styles.offerIdleActions}>
             {canRead && (
               <Button
                 size="sm"
@@ -334,10 +391,12 @@ export function ApplicationOfferCard({
       (application.kind === "offer" || Boolean(application.offerUrl)));
   if (!canShow) return null;
 
+  const meta = application.offer ? offerMeta(application.offer) : "";
+
   return (
     <Card
       title={t("application.offerSummary")}
-      description={application.offer?.contract || undefined}
+      description={meta || undefined}
       actions={
         application.offer ? (
           <IconButton
@@ -360,7 +419,9 @@ export function ApplicationOfferCard({
       {target ? (
         <OfferCard application={application} target={target} expanded />
       ) : (
-        application.offer && <OfferLists offer={application.offer} />
+        application.offer && (
+          <OfferLists offer={application.offer} collapsible showMeta={false} />
+        )
       )}
     </Card>
   );

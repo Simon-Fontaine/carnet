@@ -23,12 +23,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { MonthPicker } from "~/components/date-field";
 import { Icon } from "~/components/icons";
+import { MonthPicker } from "~/components/month-picker";
 import { undoToast } from "~/components/overlays";
+import { PhoneField } from "~/components/phone-field";
 import { SortableList } from "~/components/sortable";
 import { Button, Checkbox, IconButton, OptionalMark } from "~/components/ui";
-import { type Lang, t, tPlural, uiLang } from "~/i18n";
+import { type Lang, t, uiLang } from "~/i18n";
+import styles from "./fields.module.css";
 
 /** The language(s) actively maintained in the profile, and the 1–2 currently shown. */
 export interface Writing {
@@ -41,13 +43,8 @@ export const WritingContext = createContext<Writing>({
   shown: ["fr"],
 });
 
-const box =
-  "w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft disabled:bg-sunken disabled:text-ink-3";
-const lineBox = cn(box, "h-8");
-const areaBox = cn(
-  box,
-  "min-h-16 resize-none py-1.5 leading-relaxed field-sizing-content",
-);
+const lineBox = cn(styles.box, styles.lineBox);
+const areaBox = cn(styles.box, styles.areaBox);
 
 const inLangLabel = (lang: Lang) => {
   const ui = uiLang();
@@ -129,27 +126,31 @@ export function FieldLabel({
   children: ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "mb-1 flex flex-wrap items-baseline gap-x-2",
-        hidden && "sr-only",
-      )}
-    >
-      <label htmlFor={htmlFor} className="text-sm font-medium text-ink-2">
+    <div className={cn(styles.fieldHeader, hidden && "sr-only")}>
+      <label htmlFor={htmlFor} className={styles.fieldLabel}>
         {children}
       </label>
-      {hint && <span className="text-sm text-ink-3">{hint}</span>}
+      {hint && <span className={styles.fieldHint}>{hint}</span>}
     </div>
   );
 }
 
-function LangTag({ lang, missing }: { lang: Lang; missing: boolean }) {
+function LangTag({
+  lang,
+  missing,
+  multiline,
+}: {
+  lang: Lang;
+  missing: boolean;
+  multiline?: boolean;
+}) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute top-2 right-2 text-2xs font-semibold",
-        missing ? "text-amber" : "text-ink-3",
+        styles.langTag,
+        multiline ? styles.langTagMulti : styles.langTagLine,
+        missing && styles.langTagMissing,
       )}
     >
       {lang.toUpperCase()}
@@ -158,7 +159,6 @@ function LangTag({ lang, missing }: { lang: Lang; missing: boolean }) {
 }
 
 /** Side by side, the field still to translate is tinted, and says so. */
-const missingBox = "border-amber/50 bg-amber-soft/60";
 const sideLabel = (label: string, lang: Lang, missing: boolean) =>
   `${label} (${inLangLabel(lang)}${missing ? t("profile.toTranslate") : ""})`;
 
@@ -233,7 +233,7 @@ export function TextField({
       <FieldLabel htmlFor={`${id}-${langs[0]}`} hint={hint} hidden={hideLabel}>
         {label}
       </FieldLabel>
-      <div className={cn("grid gap-2", side && "sm:grid-cols-2")}>
+      <div className={cn(styles.langGrid, side && styles.langGridSide)}>
         {langs.map((lang) => {
           const fallback =
             typeof draft === "object"
@@ -262,15 +262,20 @@ export function TextField({
               change(writeText(draft, lang, e.target.value, writing.languages)),
             onBlur: flush,
           };
-          const className = cn(multi && "pr-8", missing && missingBox);
+          const className = cn(
+            multi && styles.withLangTag,
+            missing && styles.missingBox,
+          );
           return (
-            <div key={lang} className="relative">
+            <div key={lang} className={styles.inputWrap}>
               {multiline ? (
                 <textarea {...props} className={cn(areaBox, className)} />
               ) : (
                 <input {...props} className={cn(lineBox, className)} />
               )}
-              {multi && <LangTag lang={lang} missing={missing} />}
+              {multi && (
+                <LangTag lang={lang} missing={missing} multiline={multiline} />
+              )}
             </div>
           );
         })}
@@ -296,7 +301,7 @@ export function PlainField({
   onChange: (value: string) => void;
   placeholder?: string;
   maxLength: number;
-  type?: "text" | "email" | "tel";
+  type?: "text" | "email";
   autoComplete?: string;
 }) {
   const id = useId();
@@ -317,6 +322,30 @@ export function PlainField({
         onBlur={flush}
         className={lineBox}
       />
+    </div>
+  );
+}
+
+/** The phone number and its country code, saved shortly after typing. */
+export function PhoneLine({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint?: ReactNode;
+  value: string | undefined;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const { draft, change, flush } = useDebounced(value ?? "", onChange);
+  return (
+    <div>
+      <FieldLabel htmlFor={id} hint={hint}>
+        {label}
+      </FieldLabel>
+      <PhoneField id={id} value={draft} onChange={change} onBlur={flush} />
     </div>
   );
 }
@@ -382,10 +411,10 @@ export function UrlField({
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && commit()}
-        className={cn(lineBox, error && "border-red")}
+        className={cn(lineBox, error && styles.errorBorder)}
       />
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-sm text-red">
+        <p id={`${id}-error`} className={styles.errorText}>
           {t("profile.aWebAddressLikeHttps")}
         </p>
       )}
@@ -408,10 +437,10 @@ export function PeriodFields({
   const endId = useId();
   const present = value?.end === "present";
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className={styles.periodGrid}>
       <div>
-        <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
-          <label htmlFor={startId} className="text-sm font-medium text-ink-2">
+        <div className={styles.periodHeader}>
+          <label htmlFor={startId} className={styles.fieldLabel}>
             {t("profile.start")}
             {optional && <OptionalMark />}
           </label>
@@ -430,8 +459,8 @@ export function PeriodFields({
         />
       </div>
       <div>
-        <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
-          <label htmlFor={endId} className="text-sm font-medium text-ink-2">
+        <div className={styles.periodHeader}>
+          <label htmlFor={endId} className={styles.fieldLabel}>
             {t("profile.end")}
             <OptionalMark />
           </label>
@@ -447,7 +476,7 @@ export function PeriodFields({
               )
             }
             label={
-              <span className="whitespace-nowrap text-xs text-ink-2">
+              <span className={styles.ongoingLabel}>
                 {t("profile.ongoing")}
               </span>
             }
@@ -512,23 +541,16 @@ export function TagsField({
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && commit()}
-        className={cn(lineBox, error && "border-red")}
+        className={cn(lineBox, error && styles.errorBorder)}
       />
-      {error && <p className="mt-1 text-sm text-red">{error}</p>}
+      {error && <p className={styles.errorText}>{error}</p>}
     </div>
   );
 }
 
-const lines = (text: string) =>
-  text
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
 /**
- * A skill group's items, one per line. Side by side, line 3 in the first
- * language pairs with line 3 in the second language, preserving every other
- * language in the profile.
+ * A skill group's items, edited row by row so every item keeps all its
+ * languages cleanly paired and drag-reorderable without line mismatches.
  */
 export function ItemsField({
   label,
@@ -539,120 +561,126 @@ export function ItemsField({
   value: ProfileText[];
   onChange: (value: ProfileText[]) => void;
 }) {
-  const writing = useContext(WritingContext);
-  const id = useId();
-  const groupRef = useRef<HTMLDivElement>(null);
-  const langs = writing.shown;
-  const multi = writing.languages.length > 1;
-  const side = langs.length > 1;
-  const buildMap = () => {
-    const out: Record<string, string> = {};
-    for (const l of langs)
-      out[l] = value.map((item) => tr(item, l, writing.languages)).join("\n");
-    return out;
-  };
-  const [texts, setTexts] = useState<Record<string, string>>(buildMap);
-  const [error, setError] = useState("");
-  const shownKey = langs.join(",");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: sync when items or visible languages change
-  useEffect(() => {
-    setTexts(buildMap());
-    setError("");
-  }, [value, shownKey]);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const counterRef = useRef(0);
+  const [keys, setKeys] = useState<string[]>(() =>
+    value.map(() => `i-${++counterRef.current}`),
+  );
+  const [focusKey, setFocusKey] = useState<string | null>(null);
 
-  const commit = () => {
-    let next: ProfileText[];
-    if (langs.length === 2) {
-      const [firstLang, secondLang] = langs;
-      const a = lines(texts[firstLang] ?? "");
-      const b = lines(texts[secondLang] ?? "");
-      if (a.length !== b.length) {
-        const ui = uiLang();
-        const aName = langName(firstLang, ui);
-        const bName = langName(secondLang, ui);
-        return setError(
-          tPlural("profile.linesMismatch", a.length, {
-            aName,
-            bCount: b.length,
-            bName,
-          }),
-        );
+  // Keep stable React row keys aligned if value changes externally (undo, AI, import).
+  useEffect(() => {
+    setKeys((prev) => {
+      if (prev.length === value.length) return prev;
+      if (prev.length < value.length) {
+        return [
+          ...prev,
+          ...Array.from(
+            { length: value.length - prev.length },
+            () => `i-${++counterRef.current}`,
+          ),
+        ];
       }
-      const sameLength = a.length === value.length;
-      next = a.map((itemA, i) => {
-        const itemB = b[i];
-        const base = sameLength ? value[i] : undefined;
-        let updated = writeText(base, firstLang, itemA, writing.languages);
-        updated = writeText(updated, secondLang, itemB, writing.languages);
-        return updated ?? itemA;
-      });
-    } else {
-      const active = langs[0];
-      // Preserve multilingual entries by matching existing text first, then index only when count matches.
-      const pool = new Map<string, ProfileText[]>();
-      for (const old of value) {
-        const key = tr(old, active, writing.languages);
-        pool.set(key, [...(pool.get(key) ?? []), old]);
-      }
-      const nextLines = lines(texts[active] ?? "");
-      const sameLength = nextLines.length === value.length;
-      next = nextLines.map((item, i) => {
-        const matched = pool.get(item)?.shift();
-        if (matched !== undefined) return matched;
-        const old = sameLength ? value[i] : undefined;
-        if (old === undefined) return item;
-        return writeText(old, active, item, writing.languages) ?? item;
-      });
-    }
-    if (next.length > 60) return setError(t("profile.n60AtMost"));
-    setError("");
-    if (JSON.stringify(next) !== JSON.stringify(value)) onChange(next);
+      return prev.slice(0, value.length);
+    });
+  }, [value.length]);
+
+  const rows = value.map((text, index) => ({
+    key: keys[index] ?? `i-fallback-${index}`,
+    index,
+    text,
+  }));
+
+  const add = () => {
+    if (value.length >= 60) return;
+    const key = `i-${++counterRef.current}`;
+    setKeys((prev) => [...prev, key]);
+    setFocusKey(key);
+    onChange([...value, ""]);
   };
 
   return (
-    <div ref={groupRef}>
-      <FieldLabel htmlFor={`${id}-${langs[0]}`} hint={t("profile.onePerLine")}>
-        {label}
-      </FieldLabel>
-      <div className={cn("grid gap-2", side && "sm:grid-cols-2")}>
-        {langs.map((lang) => {
-          const missing =
-            multi &&
-            value.some((item) => isMissingLang(item, lang, writing.languages));
-          return (
-            <div key={lang} className="relative">
-              <textarea
-                id={`${id}-${lang}`}
-                lang={lang}
-                spellCheck
-                value={texts[lang] ?? ""}
-                aria-label={multi ? sideLabel(label, lang, missing) : undefined}
-                data-missing={missing || undefined}
-                aria-invalid={Boolean(error) || undefined}
-                onChange={(e) => {
-                  setTexts({ ...texts, [lang]: e.target.value });
-                  if (error) setError("");
+    <div>
+      <FieldLabel>{label}</FieldLabel>
+      <div className={styles.listStack}>
+        <SortableList
+          items={rows}
+          getId={(row) => row.key}
+          onMove={(from, to) => {
+            setKeys((prev) => move(prev, from, to));
+            onChange(move(value, from, to));
+          }}
+        >
+          {(row, handle) => (
+            <div className={styles.sortableRow}>
+              <span
+                {...handle}
+                title={t("profile.dragToReorder")}
+                className={styles.grip}
+              >
+                <Icon name="grip" size="sm" />
+              </span>
+              <div className={styles.rowField}>
+                <TextField
+                  label={`${label} ${row.index + 1}`}
+                  hideLabel
+                  maxLength={200}
+                  autoFocus={focusKey === row.key}
+                  value={row.text}
+                  onChange={(nextText) =>
+                    onChange(
+                      value.map((x, i) =>
+                        i === row.index ? (nextText ?? "") : x,
+                      ),
+                    )
+                  }
+                />
+              </div>
+              <IconButton
+                icon="trash"
+                label={t("profile.deleteThisItem")}
+                size="sm"
+                className={styles.rowDelete}
+                onClick={() => {
+                  const removed = row.text;
+                  const removedAt = row.index;
+                  const removedKey = row.key;
+                  setKeys((prev) => prev.filter((_, i) => i !== removedAt));
+                  onChange(value.filter((_, i) => i !== removedAt));
+                  undoToast(t("profile.itemDeletedFromTheProfile"), () => {
+                    const current = valueRef.current;
+                    if (current.length >= 60) return;
+                    const next = [...current];
+                    const pos = Math.min(removedAt, next.length);
+                    next.splice(pos, 0, removed);
+                    setKeys((prev) => {
+                      const nextKeys = [...prev];
+                      nextKeys.splice(
+                        Math.min(removedAt, nextKeys.length),
+                        0,
+                        removedKey,
+                      );
+                      return nextKeys;
+                    });
+                    onChange(next);
+                  });
                 }}
-                onBlur={(e) => {
-                  if (
-                    !groupRef.current?.contains(e.relatedTarget as Node | null)
-                  )
-                    commit();
-                }}
-                className={cn(
-                  areaBox,
-                  "min-h-20",
-                  multi && "pr-8",
-                  missing && missingBox,
-                  error && "border-red",
-                )}
               />
-              {multi && <LangTag lang={lang} missing={missing} />}
             </div>
-          );
-        })}
+          )}
+        </SortableList>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon="plus"
+          disabled={value.length >= 60}
+          className={styles.selfStart}
+          onClick={add}
+        >
+          {t("common.add")}
+        </Button>
       </div>
-      {error && <p className="mt-1 text-sm text-red">{error}</p>}
     </div>
   );
 }
@@ -674,22 +702,22 @@ export function BulletsField({
       <FieldLabel hint={t("profile.eachCvPicksItsOwn")}>
         {t("profile.points")}
       </FieldLabel>
-      <div className="flex flex-col gap-2">
+      <div className={styles.listStackMd}>
         <SortableList
           items={items}
           getId={(h) => h.id}
           onMove={(a, b) => set(move(items, a, b))}
         >
           {(h, handle) => (
-            <div className="group/row flex items-start gap-1.5 pb-2">
+            <div className={cn(styles.sortableRow, styles.sortableRowMd)}>
               <span
                 {...handle}
                 title={t("profile.dragToReorder")}
-                className="mt-2 cursor-grab touch-none rounded-xs text-ink-3 opacity-50 group-hover/row:opacity-100 focus-visible:opacity-100"
+                className={styles.grip}
               >
                 <Icon name="grip" size="sm" />
               </span>
-              <div className="min-w-0 flex-1">
+              <div className={styles.rowField}>
                 <TextField
                   label={`${t("profile.point")} ${items.indexOf(h) + 1}`}
                   hideLabel
@@ -708,7 +736,7 @@ export function BulletsField({
                 icon="trash"
                 label={t("profile.deleteThisPoint")}
                 size="sm"
-                className="mt-0.5 pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100"
+                className={styles.rowDelete}
                 onClick={() => {
                   const index = items.findIndex((x) => x.id === h.id);
                   set(items.filter((x) => x.id !== h.id));
@@ -728,7 +756,7 @@ export function BulletsField({
           size="sm"
           variant="ghost"
           icon="plus"
-          className="self-start"
+          className={styles.selfStart}
           disabled={items.length >= 30}
           onClick={() =>
             set([...items, { id: newId(items.map((x) => x.id)), text: "" }])

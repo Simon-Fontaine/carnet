@@ -82,26 +82,10 @@ docs/              APP.md (decisions), GIT.md (branches, commits, releases)
 
 ## Design and UI
 
-- **Tokens.** Colours come from `packages/core/src/tokens.css`, light and dark,
-  each text colour AA on its background, used through the apps' utility names
-  (`bg-surface`, `text-ink-2`, `border-line`, `bg-accent-soft`…). No raw
-  colour in a component: a new colour is a token, in both themes.
-- **Scales.** Carnet's text sizes and radii are in
-  `apps/carnet/src/styles.css`. Radii: `rounded-xs` 5 px, `sm` 6, `md` 8,
-  `lg` 12, `xl` 16 (bare `rounded` is off the scale). Prefer Tailwind's
-  default classes and the scale to arbitrary values: a sub-pixel difference is
-  fine. Documents are the exception: CVs, letters and the record are set in
-  exact points and millimetres, and their PDFs must not move.
-- **Concentric radii.** A rounded element inside another follows
-  `inner = outer − padding − border`, on the scale: `rounded-md border p-0.5`
-  (8 − 2 − 1) gives children `rounded-xs`. When the padding is at least the
-  outer radius (a card with `p-4`), the formula gives zero or less, and the
-  child keeps its normal control radius rather than turning square. Cards and
-  floating panels are `rounded-lg`, dialogs `rounded-xl`.
-- **One page width.** Page content sits in `max-w-300` (1200 px) with
-  `px-4 sm:px-6 lg:px-10`: the app's pages (`Page` in `shell.tsx`), the public
-  pages (`PublicFrame`), notices and the print bar. A page may narrow its own
-  text column inside it. The editor takes the full width.
+- **Tokens & layers.** Styles are native layered CSS (`@layer reset, tokens, base, core, primitives, features;`) with co-located `*.module.css` files; every CSS Module opens with that `@layer` order line so chunk ordering never changes specificity. Colours and shadows come from `packages/core/src/tokens.css`, light and dark, each text colour AA on its background (`var(--surface)`, `var(--ink-2)`, `var(--line)`, `var(--accent-soft)`…). No raw colour in a component: a new colour is a token, in both themes. No `!important`: use `@layer` ordering, or unlayered rules for `[hidden]`, print, coarse-pointer anti-zoom and `prefers-reduced-motion`.
+- **Scales.** Carnet's text sizes, line heights and radii live in `apps/carnet/src/styles.css` (`--text-xs` through `--text-6xl`, `--radius-xs` 5 px, `sm` 6, `md` 8, `lg` 12, `xl` 16) on a 4 px spacing grid. Documents are the exception: CVs, letters and the record are set in exact points and millimetres, and their PDFs must not move.
+- **Concentric radii.** A rounded element inside another follows `inner = outer − padding − border`, on the scale: `--radius-md` with a 1 px border and 2 px padding (8 − 2 − 1) gives children `--radius-xs`. When the padding is at least the outer radius (a card with 16 px padding), the formula gives zero or less, and the child keeps its normal control radius rather than turning square. Cards and floating panels use `--radius-lg`, dialogs `--radius-xl`.
+- **One page width.** Page content sits in `max-width: 75rem` (1200 px) with `1rem` / `1.5rem` / `2.5rem` horizontal padding: the app's pages (`Page` in `shell.tsx`), the public pages (`PublicFrame`), notices and the print bar. A page may narrow its own text column inside it. The editor takes the full width.
 - **Type.** Figtree for the interface, Bricolage Grotesque for display
   headings, Source Sans 3 for documents. In French, a no-break space
   (U+00A0) goes before `: ; ! ?` and `»`, and after `«`. `t()`, `tPlural()`

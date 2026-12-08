@@ -6,8 +6,8 @@
  *   automatically adapts context & starters to the current page.
  * - Inside the document editor: defaults to this document's own thread
  *   (`doc.id`) with a 1-click header switcher to `"Job search"` (`@carnet`),
- *   keeping full agent tools available in both scopes and live blue-diff
- *   canvas proposals when editing the open document.
+ *   keeping full agent tools available in both scopes and persisting live
+ *   blue-diff proposals cleanly across reloads.
  */
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "~/components/icons";
@@ -27,39 +27,36 @@ import {
   DraftCard,
   ProfileBatchCard,
 } from "./action-card";
-import { BatchCard, proposeBatch } from "./answer";
+import { BatchCard } from "./answer";
+import styles from "./assistant.module.css";
 import {
-  type BatchRecord,
   type Conversation,
   type Decision,
-  type Handled,
   saveConversation,
   type Target,
 } from "./chat";
+import { Composer, Starters } from "./composer";
 import { useConnection } from "./connection";
 import { type ContextPart, workspaceParts } from "./context";
 import { accept as acceptDocEdit, type Proposal } from "./edits";
-import {
-  AssistantFrame,
-  Composer,
-  type Head,
-  Loading,
-  Notice,
-  Starters,
-  Thread,
-  useChat,
-} from "./frame";
-import type { ToolCall } from "./llm";
+import { AssistantFrame, type Head, Loading, Notice } from "./frame";
 import { OfferCard } from "./offer-card";
 import { PasteMode } from "./paste-mode";
 import { agentPrompt, readMessage, unifiedStarters } from "./prompt";
-import { providers } from "./providers";
 import {
-  unifiedToolSpecs,
-  validateActionBatch,
-  validateCreateDoc,
-  validateProfileBatch,
-} from "./tools";
+  handleToolCall,
+  pendingEditorProposals,
+  setDraftLogged,
+  stripTrailingFailedTurn,
+  syncLiveEditorDecisions,
+  unreportedDecisions,
+  updateBatchDecisions,
+  updateCreateDocDecision,
+} from "./proposals";
+import { providers } from "./providers";
+import { Thread } from "./thread";
+import { unifiedToolSpecs } from "./tools";
+import { useChat } from "./use-chat";
 
 export interface EditorBridge {
   doc: Doc;
@@ -80,71 +77,6 @@ export interface AssistantProps {
 }
 
 const URL_RE = /https?:\/\/\S+/i;
-
-/** Summarize any newly decided proposals so the assistant knows what the person accepted/refused. */
-function unreportedDecisions(conversation: Conversation) {
-  const lines: string[] = [];
-  const next: Conversation = {
-    ...conversation,
-    batches: { ...conversation.batches },
-    actionBatches: { ...(conversation.actionBatches ?? {}) },
-    profileBatches: { ...(conversation.profileBatches ?? {}) },
-    docProposals: { ...(conversation.docProposals ?? {}) },
-  };
-
-  for (const [id, batch] of Object.entries(next.batches)) {
-    if (batch.reported || !Object.keys(batch.decisions).length) continue;
-    const list = (d: Decision) =>
-      batch.proposals
-        .filter((p) => batch.decisions[p.id] === d)
-        .map((p) => p.label);
-    const acc = list("accepted");
-    const ref = list("refused");
-    if (acc.length) lines.push(`Accepted: ${acc.join("; ")}.`);
-    if (ref.length) lines.push(`Refused: ${ref.join("; ")}.`);
-    next.batches[id] = { ...batch, reported: true };
-  }
-
-  for (const [id, batch] of Object.entries(next.actionBatches ?? {})) {
-    if (batch.reported || !Object.keys(batch.decisions).length) continue;
-    const list = (d: Decision) =>
-      batch.proposals
-        .filter((p) => batch.decisions[p.id] === d)
-        .map((p) => p.label);
-    const acc = list("accepted");
-    const ref = list("refused");
-    if (acc.length) lines.push(`Accepted actions: ${acc.join("; ")}.`);
-    if (ref.length) lines.push(`Refused actions: ${ref.join("; ")}.`);
-    if (next.actionBatches)
-      next.actionBatches[id] = { ...batch, reported: true };
-  }
-
-  for (const [id, batch] of Object.entries(next.profileBatches ?? {})) {
-    if (batch.reported || !Object.keys(batch.decisions).length) continue;
-    const list = (d: Decision) =>
-      batch.proposals
-        .filter((p) => batch.decisions[p.id] === d)
-        .map((p) => p.label);
-    const acc = list("accepted");
-    const ref = list("refused");
-    if (acc.length) lines.push(`Accepted profile updates: ${acc.join("; ")}.`);
-    if (ref.length) lines.push(`Refused profile updates: ${ref.join("; ")}.`);
-    if (next.profileBatches)
-      next.profileBatches[id] = { ...batch, reported: true };
-  }
-
-  for (const [id, rec] of Object.entries(next.docProposals ?? {})) {
-    if (rec.reported || !rec.decision) continue;
-    lines.push(
-      rec.decision === "accepted"
-        ? `Created document: "${rec.proposal.spec.title}" [${rec.createdDocId ?? ""}].`
-        : `Refused creating document: "${rec.proposal.spec.title}".`,
-    );
-    if (next.docProposals) next.docProposals[id] = { ...rec, reported: true };
-  }
-
-  return { report: lines.join("\n"), conversation: next };
-}
 
 function UnifiedChat({
   editor,
@@ -167,391 +99,203 @@ function UnifiedChat({
   const { ask } = useAssistant();
   const threadId = editor && scope === "doc" ? editor.doc.id : OVERVIEW;
   const editorKind = editor && scope === "doc" ? editor.doc.kind : undefined;
+  const pendingRef = useRef<Proposal[]>(editor?.proposals ?? []);
+  pendingRef.current = editor?.proposals ?? [];
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
+
   const chat = useChat(
     threadId,
     () => agentPrompt(uiLang(), "api", editorKind),
     target,
+    {
+      onRestart: () => {
+        const current = editorRef.current;
+        if (!current || scope !== "doc") return;
+        // Clear pending proposals that belonged to the restarted conversation (keep paste-mode proposals).
+        const kept = current.proposals.filter((p) => p.source === "paste");
+        if (kept.length !== current.proposals.length) {
+          pendingRef.current = kept;
+          current.onProposals(kept);
+        }
+      },
+      onRestore: (before) => {
+        const current = editorRef.current;
+        if (!current || scope !== "doc") return;
+        const restored = pendingEditorProposals(
+          before,
+          current.doc.id,
+          current.decisions,
+        );
+        if (restored.length) {
+          const existingIds = new Set(current.proposals.map((p) => p.id));
+          const merged = [
+            ...current.proposals,
+            ...restored.filter((p) => !existingIds.has(p.id)),
+          ];
+          pendingRef.current = merged;
+          current.onProposals(merged);
+        }
+      },
+    },
   );
   const { conversation, setConversation } = chat;
   const noticed = connection.prefs.noticeSeen;
-  const pendingRef = useRef<Proposal[]>(editor?.proposals ?? []);
-  pendingRef.current = editor?.proposals ?? [];
+
+  // Hydrate pending live-editor proposals on load/reload (and reconcile cross-tab decisions).
+  const hydratedStampRef = useRef<string>("");
+  const liveDocId = editor?.doc.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-hydrates when conversation loads or updates across tabs
+  useEffect(() => {
+    if (!conversation || !editor || scope !== "doc" || !liveDocId || chat.busy)
+      return;
+    const stamp = `${conversation.id}:${conversation.updatedAt}`;
+    if (hydratedStampRef.current === stamp) return;
+    hydratedStampRef.current = stamp;
+
+    const fromThread = pendingEditorProposals(
+      conversation,
+      liveDocId,
+      editor.decisions,
+    );
+    const pasteOnly = editor.proposals.filter((p) => p.source === "paste");
+    const next = [...pasteOnly, ...fromThread];
+    const same =
+      next.length === editor.proposals.length &&
+      next.every((p, i) => p.id === editor.proposals[i]?.id);
+    if (!same) {
+      pendingRef.current = next;
+      editor.onProposals(next);
+    }
+  }, [conversation, liveDocId, scope, chat.busy]);
 
   // Sync live editor proposal decisions into the active document conversation.
   const editorDecisions = editor?.decisions;
-  const liveDocId = editor?.doc.id;
   // biome-ignore lint/correctness/useExhaustiveDependencies: syncs editor decisions into saved batches
   useEffect(() => {
     if (!conversation || !editorDecisions || !liveDocId) return;
-    let changed = false;
-    const batches: Record<string, BatchRecord> = {};
-    for (const [id, batch] of Object.entries(conversation.batches)) {
-      if (batch.documentId && batch.documentId !== liveDocId) {
-        batches[id] = batch;
-        continue;
-      }
-      const decisions = { ...batch.decisions };
-      for (const p of batch.proposals) {
-        const d = editorDecisions[p.id];
-        if (d && decisions[p.id] !== d) {
-          decisions[p.id] = d;
-          changed = true;
-        }
-      }
-      batches[id] = { ...batch, decisions };
-    }
-    if (!changed) return;
-    const next = { ...conversation, batches };
-    setConversation(next);
-    void saveConversation(next);
+    const synced = syncLiveEditorDecisions(
+      conversation,
+      liveDocId,
+      editorDecisions,
+    );
+    if (!synced) return;
+    setConversation(synced);
+    void saveConversation(synced);
   }, [editorDecisions, liveDocId]);
 
   const mutateConversation = (recipe: (c: Conversation) => Conversation) => {
     setConversation((prev) => {
       if (!prev) return prev;
       const next = recipe(prev);
-      void saveConversation(next);
+      if (next !== prev) void saveConversation(next);
       return next;
     });
   };
 
-  /** Apply one external-doc proposal directly to its draft document (with Undo). */
+  /** Apply one external-doc proposal directly to its draft document (with Undo back to pending). */
   const acceptExternalDocEdit = (callId: string, proposalId: string) => {
     if (!conversation) return;
-    const batch = conversation.batches[callId];
-    const proposal = batch?.proposals.find((p) => p.id === proposalId);
-    const targetDocId = batch?.documentId;
-    if (!batch || !proposal || !targetDocId) return;
+    const entry = conversation.proposals[callId];
+    if (entry?.kind !== "doc_edits" || !entry.documentId) return;
+    const proposal = entry.proposals.find((p) => p.id === proposalId);
+    if (!proposal) return;
     const currentStore = getStore();
-    const doc = currentStore.documents.find((d) => d.id === targetDocId);
+    const doc = currentStore.documents.find((d) => d.id === entry.documentId);
     if (!doc || doc.sentAt) {
-      mutateConversation((c) => ({
-        ...c,
-        batches: {
-          ...c.batches,
-          [callId]: {
-            ...c.batches[callId],
-            decisions: {
-              ...c.batches[callId].decisions,
-              [proposalId]: "stale",
-            },
-          },
-        },
-      }));
+      mutateConversation((c) =>
+        updateBatchDecisions(c, callId, { [proposalId]: "stale" }),
+      );
       return;
     }
     const before = structuredClone(doc);
-    const nextDoc = acceptDocEdit(doc, proposal, {
-      profile: currentStore.profile,
-      settings: currentStore.settings,
-    });
+    const nextDoc = acceptDocEdit(doc, proposal, currentStore);
     if (!nextDoc) {
-      mutateConversation((c) => ({
-        ...c,
-        batches: {
-          ...c.batches,
-          [callId]: {
-            ...c.batches[callId],
-            decisions: {
-              ...c.batches[callId].decisions,
-              [proposalId]: "stale",
-            },
-          },
-        },
-      }));
+      mutateConversation((c) =>
+        updateBatchDecisions(c, callId, { [proposalId]: "stale" }),
+      );
       return;
     }
     try {
       saveDoc(nextDoc);
-      mutateConversation((c) => ({
-        ...c,
-        batches: {
-          ...c.batches,
-          [callId]: {
-            ...c.batches[callId],
-            decisions: {
-              ...c.batches[callId].decisions,
-              [proposalId]: "accepted",
-            },
-          },
-        },
-      }));
+      mutateConversation((c) =>
+        updateBatchDecisions(c, callId, { [proposalId]: "accepted" }),
+      );
       undoToast(proposal.label, () => {
         saveDoc(before);
-        mutateConversation((c) => ({
-          ...c,
-          batches: {
-            ...c.batches,
-            [callId]: {
-              ...c.batches[callId],
-              decisions: {
-                ...c.batches[callId].decisions,
-                [proposalId]: "refused",
-              },
-            },
-          },
-        }));
+        mutateConversation((c) =>
+          updateBatchDecisions(c, callId, { [proposalId]: undefined }),
+        );
       });
     } catch (error) {
       toastError(error);
     }
   };
 
-  const refuseExternalDocEdit = (callId: string, proposalId: string) => {
-    mutateConversation((c) => ({
-      ...c,
-      batches: {
-        ...c.batches,
-        [callId]: {
-          ...c.batches[callId],
-          decisions: {
-            ...c.batches[callId].decisions,
-            [proposalId]: "refused",
-          },
-        },
-      },
-    }));
-  };
-
-  const handle = (call: ToolCall, currentPrompt = ""): Handled => {
+  /** Apply all pending external-doc edits atomically with a single snapshot and Undo back to pending. */
+  const acceptAllExternalDocEdits = (callId: string) => {
+    if (!conversation) return;
+    const entry = conversation.proposals[callId];
+    if (entry?.kind !== "doc_edits" || !entry.documentId) return;
+    const pending = entry.proposals.filter((p) => !entry.decisions[p.id]);
+    if (!pending.length) return;
     const currentStore = getStore();
-    if (call.name === "propose_edits") {
-      const obj =
-        call.input && typeof call.input === "object"
-          ? (call.input as { documentId?: unknown; edits?: unknown })
-          : null;
-      const rawEdits = Array.isArray(obj?.edits) ? obj.edits : null;
-      if (!rawEdits) {
-        return {
-          result: {
-            callId: call.id,
-            name: call.name,
-            isError: true,
-            content:
-              'Nothing shown: expected {"edits": [ ... ]} with valid operations.',
-          },
-          retry: true,
-        };
-      }
-      const requestedId =
-        typeof obj?.documentId === "string" && obj.documentId.trim()
-          ? obj.documentId.trim()
-          : undefined;
-      const targetsOpenEditor =
-        Boolean(editor) && (!requestedId || requestedId === editor?.doc.id);
-      const targetDoc = targetsOpenEditor
-        ? editor?.doc
-        : requestedId
-          ? currentStore.documents.find((d) => d.id === requestedId)
-          : undefined;
-      if (!targetDoc) {
-        return {
-          result: {
-            callId: call.id,
-            name: call.name,
-            isError: true,
-            content:
-              "No target document found. Pass documentId of a draft document from the Documents index, or call create_document first.",
-          },
-          retry: true,
-        };
-      }
-      if (targetDoc.sentAt) {
-        return {
-          result: {
-            callId: call.id,
-            name: call.name,
-            isError: true,
-            content: `Document "${targetDoc.title}" was already sent and is read-only. Propose creating a new draft with create_document instead.`,
-          },
-          retry: true,
-        };
-      }
-      const app = targetDoc.applicationId
-        ? (currentStore.applications.find(
-            (a) => a.id === targetDoc.applicationId,
-          ) ?? null)
-        : null;
-      const pending = targetsOpenEditor ? pendingRef.current : [];
-      const { proposals, errors } = proposeBatch(
-        targetDoc,
-        pending,
-        rawEdits,
-        app,
-        call.id,
+    const doc = currentStore.documents.find((d) => d.id === entry.documentId);
+    if (!doc || doc.sentAt) {
+      const stale = Object.fromEntries(
+        pending.map((p) => [p.id, "stale" as const]),
       );
-      if (!proposals.length) {
-        return {
-          result: {
-            callId: call.id,
-            name: call.name,
-            isError: true,
-            content: `No edit could be applied:\n${errors.join("\n")}\nUse only keys from the document state.`,
-          },
-          retry: true,
-        };
-      }
-      if (targetsOpenEditor && editor) {
-        const nextPending = [...pendingRef.current, ...proposals];
-        pendingRef.current = nextPending;
-        editor.onProposals(nextPending);
-      }
-      const note = errors.length ? ` Skipped: ${errors.join(" ")}` : "";
-      return {
-        result: {
-          callId: call.id,
-          name: call.name,
-          content: targetsOpenEditor
-            ? `Shown ${proposals.length} proposed changes on the page, waiting for the person's decision.${note}`
-            : `Shown ${proposals.length} proposed changes for "${targetDoc.title}" in a review card, waiting for the person's decision.${note}`,
-        },
-        batch: {
-          documentId: targetsOpenEditor ? undefined : targetDoc.id,
-          proposals,
-          errors,
-          decisions: {},
-        },
-        retry: false,
-      };
+      mutateConversation((c) => updateBatchDecisions(c, callId, stale));
+      return;
     }
-
-    if (call.name === "propose_actions") {
-      const { proposals, errors } = validateActionBatch(
-        call.input,
-        currentStore,
-        call.id,
-      );
-      if (!proposals.length) {
-        return {
-          result: {
-            callId: call.id,
-            name: call.name,
-            isError: true,
-            content: `No action could be proposed:\n${errors.join("\n")}`,
-          },
-          retry: true,
-        };
+    const before = structuredClone(doc);
+    let currentDoc = doc;
+    const updates: Record<string, Decision> = {};
+    const appliedIds: string[] = [];
+    for (const p of pending) {
+      const next = acceptDocEdit(currentDoc, p, currentStore);
+      if (next) {
+        currentDoc = next;
+        updates[p.id] = "accepted";
+        appliedIds.push(p.id);
+      } else {
+        updates[p.id] = "stale";
       }
-      const note = errors.length ? ` Skipped: ${errors.join(" ")}` : "";
-      return {
-        result: {
-          callId: call.id,
-          name: call.name,
-          content: `Shown ${proposals.length} proposed actions in a review card, waiting for the person's decision.${note}`,
-        },
-        actionBatch: { proposals, errors, decisions: {} },
-        retry: false,
-      };
     }
-
-    if (call.name === "propose_profile_edits") {
-      const said = [
-        ...(conversation?.items ?? [])
-          .filter((i) => i.kind === "user")
-          .map((i) => i.text),
-        currentPrompt,
-      ]
-        .filter(Boolean)
-        .join("\n");
-      const { proposals, errors } = validateProfileBatch(
-        call.input,
-        currentStore,
-        said,
-        call.id,
-      );
-      if (!proposals.length) {
-        return {
-          result: {
-            callId: call.id,
-            name: call.name,
-            isError: true,
-            content: `No profile edit could be proposed:\n${errors.join("\n")}`,
-          },
-          retry: true,
-        };
+    try {
+      if (appliedIds.length) saveDoc(currentDoc);
+      mutateConversation((c) => updateBatchDecisions(c, callId, updates));
+      if (appliedIds.length) {
+        undoToast(tPlural("ai.proposedChanges", appliedIds.length), () => {
+          saveDoc(before);
+          const revert = Object.fromEntries(
+            appliedIds.map((id) => [id, undefined]),
+          );
+          mutateConversation((c) => updateBatchDecisions(c, callId, revert));
+        });
       }
-      const note = errors.length ? ` Skipped: ${errors.join(" ")}` : "";
-      return {
-        result: {
-          callId: call.id,
-          name: call.name,
-          content: `Shown ${proposals.length} proposed profile updates in a review card, waiting for the person's decision.${note}`,
-        },
-        profileBatch: { proposals, errors, decisions: {} },
-        retry: false,
-      };
+    } catch (error) {
+      toastError(error);
     }
-
-    if (call.name === "create_document") {
-      const { proposal, error } = validateCreateDoc(
-        call.input,
-        currentStore,
-        call.id,
-      );
-      if (!proposal) {
-        return {
-          result: {
-            callId: call.id,
-            name: call.name,
-            isError: true,
-            content: error ?? "Invalid create_document arguments.",
-          },
-          retry: true,
-        };
-      }
-      return {
-        result: {
-          callId: call.id,
-          name: call.name,
-          content: `Shown proposal to create ${proposal.spec.kind} "${proposal.spec.title}" in a review card, waiting for the person's decision.`,
-        },
-        docProposal: { proposal },
-        retry: false,
-      };
-    }
-
-    if (call.name === "draft_message") {
-      const draft = readMessage(call.input);
-      if (!draft) {
-        return {
-          result: {
-            callId: call.id,
-            name: call.name,
-            isError: true,
-            content:
-              'Nothing shown: expected {"application": "", "subject": "", "body": "…"} with a body.',
-          },
-          retry: true,
-        };
-      }
-      return {
-        result: {
-          callId: call.id,
-          name: call.name,
-          content:
-            "Shown to the person in a card, to copy, open in their e-mail app, or log as a follow-up.",
-        },
-        retry: false,
-      };
-    }
-
-    return {
-      result: {
-        callId: call.id,
-        name: call.name,
-        isError: true,
-        content: `Unknown tool ${call.name}.`,
-      },
-      retry: true,
-    };
   };
 
-  const send = (message: string) => {
+  const refuseExternalDocEdit = (callId: string, proposalId: string) => {
+    mutateConversation((c) =>
+      updateBatchDecisions(c, callId, { [proposalId]: "refused" }),
+    );
+  };
+
+  const sendWithConversation = (message: string, base: Conversation) => {
     const text = message.trim();
-    if (!conversation || !noticed || !text) return false;
+    if (!noticed || !text) return false;
     if (editor && scope === "doc" && editor.proposals.length > 0) return false;
 
-    const { report, conversation: updated } = unreportedDecisions(conversation);
+    const synced =
+      editor && scope === "doc"
+        ? (syncLiveEditorDecisions(base, editor.doc.id, editor.decisions) ??
+          base)
+        : base;
+    const { report, conversation: updated } = unreportedDecisions(synced);
     const editorCtx =
       editor && scope === "doc"
         ? {
@@ -585,18 +329,23 @@ function UnifiedChat({
       tools: unifiedToolSpecs,
       readUrls: providers[target.provider].readsUrls && URL_RE.test(text),
       handle: (call) => {
-        const handled = handle(call, text);
-        if (handled.batch && !handled.batch.documentId)
-          proposedDoc += handled.batch.proposals.length;
-        else if (
-          handled.batch ||
-          handled.actionBatch ||
-          handled.profileBatch ||
-          handled.docProposal
-        )
-          proposedCards++;
-        else if (call.name === "draft_message" && !handled.result.isError)
-          drafted++;
+        const { handled, liveProposals } = handleToolCall({
+          call,
+          store: getStore(),
+          conversation: updated,
+          currentPrompt: text,
+          editorDoc: editor?.doc,
+          pendingEditor: pendingRef.current,
+        });
+        if (liveProposals && editor) {
+          pendingRef.current = liveProposals;
+          editor.onProposals(liveProposals);
+        }
+        const entry = handled.proposal;
+        if (entry?.kind === "doc_edits" && liveProposals)
+          proposedDoc += entry.proposals.length;
+        else if (entry?.kind === "draft_message") drafted++;
+        else if (entry) proposedCards++;
         return handled;
       },
       done: () =>
@@ -608,6 +357,18 @@ function UnifiedChat({
               ? t("ai.proposalsReadyToReview")
               : t("ai.theAssistantAnswered"),
     });
+  };
+
+  const send = (message: string) => {
+    if (!conversation) return false;
+    return sendWithConversation(message, conversation);
+  };
+
+  const retryLast = () => {
+    if (!conversation || chat.busy) return;
+    const prepared = stripTrailingFailedTurn(conversation);
+    if (!prepared) return;
+    sendWithConversation(prepared.prompt, prepared.conversation);
   };
 
   // A request handed over by a page (e.g. Today's "Draft a follow-up") runs once ready.
@@ -666,17 +427,20 @@ function UnifiedChat({
         conversation={conversation}
         draft={chat.draft}
         status={chat.status}
+        onRetry={waitingEditorReview ? undefined : retryLast}
         call={(call) => {
-          if (call.name === "propose_edits") {
-            const batch = conversation.batches[call.id];
-            if (!batch) return null;
-            const isLive =
-              Boolean(editor) &&
-              (!batch.documentId || batch.documentId === editor?.doc.id);
-            if (isLive && editor) {
+          const entry = conversation.proposals[call.id];
+
+          if (call.name === "propose_edits" && entry?.kind === "doc_edits") {
+            // Older batches may name no document: in a document's own thread
+            // they are its; in the workspace thread, nobody knows whose.
+            const targetId =
+              entry.documentId ??
+              (conversation.id === OVERVIEW ? undefined : conversation.id);
+            if (editor && targetId === editor.doc.id) {
               return (
                 <BatchCard
-                  batch={batch}
+                  batch={entry}
                   pendingIds={livePendingIds}
                   decisions={editor.decisions}
                   onAccept={editor.onAccept}
@@ -685,113 +449,94 @@ function UnifiedChat({
                 />
               );
             }
+            // Without a document to apply them to, they can only be read.
             const extPending = new Set(
-              batch.proposals
-                .filter((p) => !batch.decisions[p.id])
-                .map((p) => p.id),
+              entry.documentId
+                ? entry.proposals
+                    .filter((p) => !entry.decisions[p.id])
+                    .map((p) => p.id)
+                : [],
             );
-            const targetDoc = batch.documentId
-              ? store.documents.find((d) => d.id === batch.documentId)
+            const targetDoc = entry.documentId
+              ? store.documents.find((d) => d.id === entry.documentId)
               : undefined;
             return (
               <BatchCard
-                batch={batch}
+                batch={entry}
                 pendingIds={extPending}
-                decisions={batch.decisions}
+                decisions={entry.decisions}
                 documentTitle={targetDoc?.title}
                 openDocHref={
-                  batch.documentId ? `/editor/${batch.documentId}` : undefined
+                  entry.documentId ? `/editor/${entry.documentId}` : undefined
                 }
                 onAccept={(pid) => acceptExternalDocEdit(call.id, pid)}
                 onReject={(pid) => refuseExternalDocEdit(call.id, pid)}
-                onAcceptAll={() => {
-                  for (const p of batch.proposals) {
-                    if (!batch.decisions[p.id])
-                      acceptExternalDocEdit(call.id, p.id);
-                  }
-                }}
+                onAcceptAll={() => acceptAllExternalDocEdits(call.id)}
               />
             );
           }
 
-          if (call.name === "propose_actions") {
-            const batch = conversation.actionBatches?.[call.id];
-            if (!batch) return null;
+          if (call.name === "propose_actions" && entry?.kind === "actions") {
             return (
               <ActionBatchCard
-                batch={batch}
-                onDecide={(pid, decision) =>
-                  mutateConversation((c) => ({
-                    ...c,
-                    actionBatches: {
-                      ...c.actionBatches,
-                      [call.id]: {
-                        ...batch,
-                        decisions: {
-                          ...(c.actionBatches?.[call.id]?.decisions ??
-                            batch.decisions),
-                          [pid]: decision,
-                        },
-                      },
-                    },
-                  }))
+                batch={entry}
+                onDecide={(updates, links) =>
+                  mutateConversation((c) =>
+                    updateBatchDecisions(c, call.id, updates, links),
+                  )
                 }
               />
             );
           }
 
-          if (call.name === "propose_profile_edits") {
-            const batch = conversation.profileBatches?.[call.id];
-            if (!batch) return null;
+          if (
+            call.name === "propose_profile_edits" &&
+            entry?.kind === "profile"
+          ) {
             return (
               <ProfileBatchCard
-                batch={batch}
-                onDecide={(pid, decision) =>
-                  mutateConversation((c) => ({
-                    ...c,
-                    profileBatches: {
-                      ...c.profileBatches,
-                      [call.id]: {
-                        ...batch,
-                        decisions: {
-                          ...(c.profileBatches?.[call.id]?.decisions ??
-                            batch.decisions),
-                          [pid]: decision,
-                        },
-                      },
-                    },
-                  }))
+                batch={entry}
+                onDecide={(updates) =>
+                  mutateConversation((c) =>
+                    updateBatchDecisions(c, call.id, updates),
+                  )
                 }
               />
             );
           }
 
-          if (call.name === "create_document") {
-            const record = conversation.docProposals?.[call.id];
-            if (!record) return null;
+          if (call.name === "create_document" && entry?.kind === "create_doc") {
             return (
               <CreateDocCard
-                record={record}
+                record={entry}
                 onDecide={(decision, createdDocId) =>
-                  mutateConversation((c) => ({
-                    ...c,
-                    docProposals: {
-                      ...c.docProposals,
-                      [call.id]: {
-                        ...record,
-                        decision,
-                        createdDocId,
-                      },
-                    },
-                  }))
+                  mutateConversation((c) =>
+                    updateCreateDocDecision(c, call.id, decision, createdDocId),
+                  )
                 }
               />
             );
           }
 
           if (call.name === "draft_message") {
-            const draft = readMessage(call.input);
-            return draft ? <DraftCard draft={draft} /> : null;
+            const draft =
+              entry?.kind === "draft_message"
+                ? entry.draft
+                : readMessage(call.input);
+            if (!draft) return null;
+            return (
+              <DraftCard
+                draft={draft}
+                logged={
+                  entry?.kind === "draft_message" && Boolean(entry.logged)
+                }
+                onLoggedChange={(logged) =>
+                  mutateConversation((c) =>
+                    setDraftLogged(c, call.id, draft, logged),
+                  )
+                }
+              />
+            );
           }
 
           return null;
@@ -888,22 +633,16 @@ function EmptyState({
   }
 
   return (
-    <div className="my-auto flex flex-col gap-4 py-4">
-      <div className="flex flex-col gap-1.5">
+    <div className={styles.emptyState}>
+      <div className={styles.emptyHeader}>
         {badge && (
-          <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-full border border-line bg-sunken/70 px-2.5 py-0.5 text-xs font-medium text-ink-2">
-            <Icon
-              name={badge.icon}
-              size="xs"
-              className="shrink-0 text-accent"
-            />
-            <span className="truncate">{badge.label}</span>
+          <span className={styles.contextBadge}>
+            <Icon name={badge.icon} size="xs" className={styles.accentIcon} />
+            <span className={styles.truncate}>{badge.label}</span>
           </span>
         )}
-        <h3 className="text-md font-semibold tracking-tight text-ink">
-          {heading}
-        </h3>
-        <p className="text-sm leading-relaxed text-ink-2">{body}</p>
+        <h3 className={styles.emptyTitle}>{heading}</h3>
+        <p className={styles.emptyBody}>{body}</p>
       </div>
       <Starters list={starters} onPick={onPick} variant="cards" />
     </div>

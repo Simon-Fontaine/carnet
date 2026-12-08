@@ -5,6 +5,7 @@ import { container, link } from "@/components/ui";
 import { isLocale } from "@/i18n/config";
 import { getContent } from "@/lib/content";
 import { alternates, openGraphLocales } from "@/lib/site";
+import styles from "./privacy.module.css";
 
 export async function generateMetadata({
   params,
@@ -63,20 +64,20 @@ export default async function PrivacyPage({
     .find((entry) => entry.id === "carnet");
 
   return (
-    <article className={cn(container, "py-16 sm:py-24")}>
-      <div className="max-w-2xl">
-        <h1 className="text-4xl sm:text-5xl">{t.privacy.title}</h1>
-        <p className="mt-6 text-lg text-muted-foreground">{t.privacy.intro}</p>
-        <div className="mt-12 grid gap-10">
+    <article className={cn(container, styles.article)}>
+      <div className={styles.column}>
+        <h1 className={styles.title}>{t.privacy.title}</h1>
+        <p className={styles.intro}>{t.privacy.intro}</p>
+        <div className={styles.blocks}>
           {blocks.map((block) => (
             <section key={block.id} id={block.id}>
-              <h2 className="text-2xl">{block.title}</h2>
-              <p className="mt-3 text-muted-foreground">{block.text}</p>
+              <h2 className={styles.heading}>{block.title}</h2>
+              <p className={styles.text}>{block.text}</p>
             </section>
           ))}
           <section>
-            <h2 className="text-2xl">{t.privacy.resourcesTitle}</h2>
-            <ul className="mt-3 grid gap-2">
+            <h2 className={styles.heading}>{t.privacy.resourcesTitle}</h2>
+            <ul className={styles.resources}>
               <li>
                 <a
                   className={link}

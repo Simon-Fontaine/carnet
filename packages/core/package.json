@@ -12,7 +12,10 @@
     "./icon": "./src/icon.tsx",
     "./glyphs": "./src/glyphs.ts",
     "./papicons": "./src/papicons.ts",
+    "./reset.css": "./src/reset.css",
     "./tokens.css": "./src/tokens.css",
+    "./base.css": "./src/base.css",
+    "./icon.css": "./src/icon.css",
     "./paper.css": "./src/paper.css",
     "./profile": "./src/profile.ts",
     "./schema": "./src/schema.ts",
@@ -28,10 +31,11 @@
   },
   "scripts": {
     "schema": "node scripts/schema.ts",
+    "schema:check": "node scripts/schema.ts --check",
+    "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "tailwind-merge": "^3.7.0",
     "zod": "4.6.7"
   },
   "peerDependencies": {

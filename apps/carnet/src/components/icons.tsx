@@ -96,6 +96,11 @@ const Clock: Glyph = [
   { d: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", stroke: true },
   { d: "M12 7v5l3 2", stroke: true },
 ];
+const Info: Glyph = [
+  { d: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", stroke: true },
+  { d: "M12 11v5", stroke: true },
+  { d: "M12 8h.01", stroke: true },
+];
 const Stop: Glyph = [
   {
     d: "M7 9a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9Z",
@@ -107,6 +112,13 @@ const NewChat: Glyph = [
     stroke: true,
   },
   { d: "M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5Z", stroke: true },
+];
+const PanelLeft: Glyph = [
+  {
+    d: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z",
+    stroke: true,
+  },
+  { d: "M9 4v16", stroke: true },
 ];
 
 const glyphs = {
@@ -144,6 +156,7 @@ const glyphs = {
   x: Cross,
   stop: Stop,
   newChat: NewChat,
+  panelLeft: PanelLeft,
   chat: TextBubble,
   globe: Globe,
   school: GraduationHat,
@@ -156,6 +169,7 @@ const glyphs = {
   chevronRight: ChevronRight,
   calendar: Calendar,
   clock: Clock,
+  info: Info,
   pin: MapPin,
   folder: Folder,
   sheet: Grid,

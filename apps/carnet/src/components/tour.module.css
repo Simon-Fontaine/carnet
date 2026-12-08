@@ -1,0 +1,63 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* First-visit guided tour highlight ring and floating step card. */
+@layer features {
+  .ring {
+    pointer-events: none;
+    visibility: hidden;
+    position: fixed;
+    z-index: 40;
+    border-radius: var(--radius-lg);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+
+  .card {
+    visibility: hidden;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 40;
+    width: 20rem;
+    max-width: calc(100vw - 1.5rem);
+    animation: var(--animate-pop);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    padding: 1rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .title {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .text {
+    margin-top: 0.25rem;
+    color: var(--ink-2);
+  }
+
+  .footer {
+    margin-top: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .step {
+    margin-right: auto;
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media print {
+  .ring,
+  .card {
+    display: none;
+  }
+}

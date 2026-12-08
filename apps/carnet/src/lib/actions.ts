@@ -4,6 +4,7 @@
  * action is synchronous: it returns its result, or throws when the input is
  * wrong. Only the ones that read a file or replace everything wait.
  */
+import { isSafeLink } from "@carnet/core/format";
 import { labelsFor } from "@carnet/core/labels";
 import { attachmentFileName, extensionOf, stem } from "@carnet/core/names";
 import {
@@ -14,10 +15,12 @@ import {
 } from "@carnet/core/profile";
 import { t, uiLang } from "~/i18n";
 import { today } from "./dates";
-import { freeze, newCv, newLetter, pdfName } from "./docs";
-import { putBlob } from "./files";
+import { freezeDocument, newCv, newLetter, pdfName } from "./docs";
+import { putBlob, putBlobWithSha, sha256 } from "./files";
 import { askPersistence } from "./meta";
+import { cachePhotoBlob, parsePhotoDataUrl } from "./photos";
 import { type Adopt, adoptInProfile } from "./profile";
+import { pruneSnapshots, stripProfilePhoto } from "./snapshots";
 import {
   emptyStore,
   findApplication,
@@ -28,20 +31,26 @@ import {
   now,
   replaceStore,
 } from "./store";
-import type {
-  Activity,
-  AppEvent,
-  Application,
-  ApplicationKind,
-  CvDoc,
-  Doc,
-  FileRecord,
-  Lang,
-  LetterDoc,
-  NextStep,
-  Profile,
-  Settings,
-  Status,
+import {
+  type Activity,
+  type AppEvent,
+  type Application,
+  type ApplicationKind,
+  type CvDoc,
+  type Doc,
+  type FileOwner,
+  type FileRecord,
+  type FrozenSnapshot,
+  fileActivityId,
+  fileApplicationId,
+  fileDocumentId,
+  isLibraryFile,
+  type Lang,
+  type LetterDoc,
+  type NextStep,
+  type Profile,
+  type Settings,
+  type Status,
 } from "./types";
 import { eventInfo } from "./vocab";
 
@@ -51,10 +60,12 @@ const clean = (value: unknown) =>
 function cleanOfferUrl(value: unknown) {
   const raw = clean(value);
   if (!raw) return "";
-  if (/^https?:\/\//i.test(raw)) return raw;
-  return /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(raw)
-    ? `https://${raw}`
-    : raw;
+  const normalized = /^https?:\/\//i.test(raw)
+    ? raw
+    : /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(raw)
+      ? `https://${raw}`
+      : raw;
+  return isSafeLink(normalized) ? normalized : "";
 }
 
 export function createApplication(input: {
@@ -139,17 +150,25 @@ export interface ApplicationSnapshot {
   application: Application;
   documents: Doc[];
   files: FileRecord[];
+  snapshots: Record<string, FrozenSnapshot>;
 }
 
 export function deleteApplication(id: string): ApplicationSnapshot {
   const snapshot = mutate((store) => {
     const application = findApplication(store, id);
     const documents = store.documents.filter((d) => d.applicationId === id);
-    const files = store.files.filter((f) => f.applicationId === id);
+    const files = store.files.filter((f) => fileApplicationId(f) === id);
+    const snapshots: Record<string, FrozenSnapshot> = {};
+    for (const doc of documents) {
+      const sid = doc.frozen?.snapshotId;
+      if (sid && store.snapshots[sid])
+        snapshots[sid] = structuredClone(store.snapshots[sid]);
+    }
     store.applications = store.applications.filter((a) => a.id !== id);
     store.documents = store.documents.filter((d) => d.applicationId !== id);
-    store.files = store.files.filter((f) => f.applicationId !== id);
-    return { application, documents, files };
+    store.files = store.files.filter((f) => fileApplicationId(f) !== id);
+    pruneSnapshots(store);
+    return { application, documents, files, snapshots };
   });
   return snapshot;
 }
@@ -161,6 +180,8 @@ export function restoreApplication(snapshot: ApplicationSnapshot) {
     store.applications.push(snapshot.application);
     store.documents.push(...snapshot.documents);
     store.files.push(...snapshot.files);
+    for (const [sid, snap] of Object.entries(snapshot.snapshots))
+      store.snapshots[sid] ??= snap;
   });
 }
 
@@ -349,14 +370,16 @@ export function markSent(
     for (const docId of documentIds) {
       const doc = findDoc(store, docId);
       doc.sentAt = date;
-      doc.frozen = doc.frozen ?? freeze(store);
+      doc.frozen = doc.frozen ?? freezeDocument(store, doc.kind);
       doc.applicationId = applicationId;
       doc.updatedAt = now();
       const uploaded =
         input.documentPdfs?.[docId] ??
         (docId === templateDocId ? input.documentPdfs?.template : undefined);
       const existing = store.files.find(
-        (f) => f.documentId === doc.id && f.applicationId === applicationId,
+        (f) =>
+          fileDocumentId(f) === doc.id &&
+          fileApplicationId(f) === applicationId,
       );
       if (existing) {
         if (uploaded && !existing.sha) {
@@ -369,10 +392,12 @@ export function markSent(
         createdFileIds.push(fileId);
         store.files.push({
           id: fileId,
-          applicationId,
-          activityId: null,
-          documentId: doc.id,
-          role: "sent",
+          owner: {
+            kind: "application",
+            applicationId,
+            role: "sent",
+            documentId: doc.id,
+          },
           label:
             doc.kind === "cv"
               ? `CV (${doc.lang.toUpperCase()})`
@@ -391,10 +416,7 @@ export function markSent(
       createdFileIds.push(fileId);
       store.files.push({
         id: fileId,
-        applicationId,
-        activityId: null,
-        documentId: null,
-        role: "sent",
+        owner: { kind: "application", applicationId, role: "sent" },
         label: attachment.label,
         name: attachment.name,
         sha: attachment.sha,
@@ -438,6 +460,7 @@ export function restoreSent(snapshot: SentSnapshot) {
     store.files = store.files.filter(
       (f) => !snapshot.createdFileIds.includes(f.id),
     );
+    pruneSnapshots(store);
   });
 }
 
@@ -483,9 +506,9 @@ export function deleteActivity(id: string) {
   const snapshot = mutate((store) => {
     const activity = store.activities.find((a) => a.id === id);
     if (!activity) throw new Error(t("actions.activityNotFound"));
-    const files = store.files.filter((f) => f.activityId === id);
+    const files = store.files.filter((f) => fileActivityId(f) === id);
     store.activities = store.activities.filter((a) => a.id !== id);
-    store.files = store.files.filter((f) => f.activityId !== id);
+    store.files = store.files.filter((f) => fileActivityId(f) !== id);
     return { activity, files };
   });
   return snapshot;
@@ -532,6 +555,7 @@ export function createLetter(input: {
   fromId?: string | null;
   applicationId?: string | null;
   lang?: Lang;
+  title?: string;
 }) {
   const id = mutate((store) => {
     const from = input.fromId
@@ -545,6 +569,7 @@ export function createLetter(input: {
       from,
       application,
       lang: input.lang,
+      title: input.title,
     });
     store.documents.push(doc);
     return doc.id;
@@ -576,15 +601,22 @@ export function duplicateDoc(id: string) {
 export interface DocSnapshot {
   doc: Doc;
   files: FileRecord[];
+  snapshot?: { id: string; data: FrozenSnapshot };
 }
 
 export function deleteDoc(id: string): DocSnapshot {
   const snapshot = mutate((store) => {
     const doc = findDoc(store, id);
-    const files = store.files.filter((f) => f.documentId === id);
+    const files = store.files.filter((f) => fileDocumentId(f) === id);
+    const sid = doc.frozen?.snapshotId;
+    const savedSnap =
+      sid && store.snapshots[sid]
+        ? { id: sid, data: structuredClone(store.snapshots[sid]) }
+        : undefined;
     store.documents = store.documents.filter((d) => d.id !== id);
-    store.files = store.files.filter((f) => f.documentId !== id);
-    return { doc, files };
+    store.files = store.files.filter((f) => fileDocumentId(f) !== id);
+    pruneSnapshots(store);
+    return { doc, files, snapshot: savedSnap };
   });
   return snapshot;
 }
@@ -593,6 +625,8 @@ export function restoreDoc(snapshot: DocSnapshot) {
   mutate((store) => {
     if (!store.documents.some((d) => d.id === snapshot.doc.id))
       store.documents.push(snapshot.doc);
+    if (snapshot.snapshot)
+      store.snapshots[snapshot.snapshot.id] ??= snapshot.snapshot.data;
     for (const file of snapshot.files)
       if (!store.files.some((f) => f.id === file.id)) store.files.push(file);
   });
@@ -609,10 +643,16 @@ export function linkDoc(id: string, applicationId: string | null) {
       throw new Error(t("actions.chooseAnApplication"));
     doc.applicationId = applicationId;
     doc.updatedAt = now();
-    if (doc.sentAt)
+    if (doc.sentAt && applicationId)
       for (const file of store.files)
-        if (file.documentId === id && !file.applicationId)
-          file.applicationId = applicationId;
+        if (file.owner.kind === "document" && file.owner.documentId === id) {
+          file.owner = {
+            kind: "application",
+            applicationId,
+            role: "sent",
+            documentId: id,
+          };
+        }
   });
 }
 
@@ -633,7 +673,7 @@ export function renameDoc(id: string, title: string) {
  */
 export async function uploadFile(input: {
   file: File;
-  role?: FileRecord["role"];
+  role?: "sent" | "evidence" | "library";
   label?: string;
   applicationId?: string | null;
   activityId?: string | null;
@@ -643,50 +683,57 @@ export async function uploadFile(input: {
   const file = input.file;
   if (file.size === 0) throw new Error(t("common.emptyFile"));
   const { sha, size } = await putBlob(file);
-  const owner = getStore().profile.name;
+  const ownerName = getStore().profile.name;
   const extension = extensionOf(file.name);
   return mutate((store) => {
     const target = input.fillId
       ? store.files.find((f) => f.id === input.fillId)
       : null;
     if (input.fillId && !target) throw new Error(t("common.fileNotFound"));
+    const targetDocId = target ? fileDocumentId(target) : null;
     const label = target?.label || clean(input.label) || stem(file.name);
     const patch = {
-      name: target?.documentId
-        ? target.name
-        : attachmentFileName(owner, label, extension),
+      name: targetDocId
+        ? (target?.name ?? attachmentFileName(ownerName, label, extension))
+        : attachmentFileName(ownerName, label, extension),
       sha,
       size,
       mime: file.type || "application/octet-stream",
     };
-    if (target?.documentId) {
+    if (target && targetDocId) {
       Object.assign(target, patch);
       return 1;
     }
     if (target) {
       const targets = store.files.filter(
-        (f) => !f.sha && !f.documentId && f.label === target.label,
+        (f) => !f.sha && !fileDocumentId(f) && f.label === target.label,
       );
       for (const record of targets) Object.assign(record, patch);
-      if (!store.files.some((f) => f.role === "library" && f.label === label))
+      if (!store.files.some((f) => isLibraryFile(f) && f.label === label))
         store.files.push({
           ...target,
           ...patch,
           id: newId(),
-          applicationId: null,
-          activityId: null,
-          documentId: null,
-          role: "library",
+          owner: { kind: "library" },
           createdAt: now(),
         });
       return targets.length;
     }
+    let owner: FileOwner;
+    if (input.applicationId) {
+      owner = {
+        kind: "application",
+        applicationId: input.applicationId,
+        role: input.role === "evidence" ? "evidence" : "sent",
+      };
+    } else if (input.activityId) {
+      owner = { kind: "activity", activityId: input.activityId };
+    } else {
+      owner = { kind: "library" };
+    }
     store.files.push({
       id: newId(),
-      applicationId: input.applicationId ?? null,
-      activityId: input.activityId ?? null,
-      documentId: null,
-      role: input.role ?? "sent",
+      owner,
       label,
       ...patch,
       date: clean(input.date) || today(),
@@ -696,15 +743,42 @@ export async function uploadFile(input: {
   });
 }
 
+/** Promote an existing attachment into the reusable library (Documents › Reusable attachments). */
+export function addToLibrary(fileId: string): FileRecord | null {
+  return mutate((store) => {
+    const source = store.files.find((f) => f.id === fileId);
+    if (!source?.sha || isLibraryFile(source)) return null;
+    if (store.files.some((f) => isLibraryFile(f) && f.sha === source.sha))
+      return null;
+    const record: FileRecord = {
+      id: newId(),
+      owner: { kind: "library" },
+      label: source.label,
+      name: source.name,
+      sha: source.sha,
+      size: source.size,
+      mime: source.mime,
+      date: "",
+      createdAt: now(),
+    };
+    store.files.push(record);
+    return record;
+  });
+}
+
+/** The name a file added here takes from its label (not a document's PDF). */
+export function nameFromLabel(owner: string, file: FileRecord, label: string) {
+  if (!file.sha || fileDocumentId(file)) return undefined;
+  return attachmentFileName(owner, label, extensionOf(file.name));
+}
+
 export function renameFile(id: string, label: string) {
   mutate((store) => {
-    const owner = store.profile.name;
     const file = store.files.find((f) => f.id === id);
     if (!file) throw new Error(t("common.fileNotFound"));
     file.label = label.trim() || file.label;
-    if (file.sha && !file.documentId) {
-      file.name = attachmentFileName(owner, file.label, extensionOf(file.name));
-    }
+    const name = nameFromLabel(store.profile.name, file, file.label);
+    if (name) file.name = name;
   });
 }
 
@@ -763,18 +837,58 @@ export function updateReportSettings(patch: Partial<Settings["report"]>) {
  * browser is then asked to keep the data (persistent storage).
  */
 export async function startWith(profile: Profile, lang: Lang) {
+  let photoSha = "";
+  if (profile.photo) {
+    const parsed = parsePhotoDataUrl(profile.photo);
+    if (parsed) {
+      photoSha = await sha256(parsed.bytes);
+      const blob = new Blob([parsed.bytes as BlobPart], { type: parsed.mime });
+      await putBlobWithSha(photoSha, blob);
+      cachePhotoBlob(photoSha, blob);
+    }
+  }
   await replaceStore({
     ...emptyStore(lang),
-    profile: { ...profile, updated: now() },
+    profile: { ...stripProfilePhoto(profile), updated: now() },
+    photoSha,
     startedAt: now(),
   });
   void askPersistence().catch(() => {});
 }
 
+/** Store a cropped profile photo in IndexedDB ("files") and link its SHA-256. */
+export async function setProfilePhoto(blob: Blob): Promise<string> {
+  const { sha } = await putBlob(blob);
+  cachePhotoBlob(sha, blob);
+  mutate((store) => {
+    store.photoSha = sha;
+    store.profile.updated = now();
+  });
+  return sha;
+}
+
+/** Remove the profile photo reference (returns previous SHA for Undo). */
+export function removeProfilePhoto(): string {
+  return mutate((store) => {
+    const before = store.photoSha;
+    store.photoSha = "";
+    store.profile.updated = now();
+    return before;
+  });
+}
+
+/** Restore a removed profile photo reference (blob stays until next startup GC). */
+export function restoreProfilePhoto(sha: string) {
+  mutate((store) => {
+    store.photoSha = sha;
+    store.profile.updated = now();
+  });
+}
+
 /** Replace the profile (the profile editor saves as one types). */
 export function saveProfile(profile: Profile) {
   mutate((store) => {
-    store.profile = { ...profile, updated: now() };
+    store.profile = { ...stripProfilePhoto(profile), updated: now() };
   });
 }
 
@@ -786,7 +900,7 @@ export function editProfile(
   change(next);
   const check = parseProfile({ ...next, name: next.name || "?" }, uiLang());
   if (!check.ok) return { ok: false, issue: check.issues[0] };
-  const stamped: Profile = { ...next, updated: now() };
+  const stamped: Profile = { ...stripProfilePhoto(next), updated: now() };
   mutate((store) => {
     store.profile = stamped;
   });

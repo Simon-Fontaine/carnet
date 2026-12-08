@@ -9,6 +9,9 @@
       theme === "dark" ||
       (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
     root.classList.toggle("dark", dark);
+    const colour = dark ? "#161311" : "#fbf9f5";
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]'))
+      meta.setAttribute("content", colour);
     const lang = localStorage.getItem("carnet-lang");
     root.lang =
       lang === "fr" || lang === "en"

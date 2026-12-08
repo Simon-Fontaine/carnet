@@ -17,6 +17,7 @@ import { letterFromApplication } from "~/lib/letter";
 import { newId } from "~/lib/store";
 import type { Application, LetterDoc } from "~/lib/types";
 import type { ReusableParagraph } from "./editor";
+import styles from "./panels.module.css";
 import { PhoneOption } from "./phone-option";
 
 type Update = (
@@ -83,9 +84,9 @@ export function LetterPanel({
   const used = new Set(doc.paragraphs.map((p) => p.text.trim()));
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <h2 className="font-semibold">{t("editor.content")}</h2>
+    <div className={styles.panel}>
+      <header className={styles.panelHeader}>
+        <h2 className={styles.panelTitle}>{t("editor.content")}</h2>
         <IconButton
           icon="x"
           size="sm"
@@ -94,9 +95,9 @@ export function LetterPanel({
         />
       </header>
 
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-3.5 border-b border-line p-4">
-          <div className="grid grid-cols-2 gap-2">
+      <div className={styles.scroll}>
+        <div className={styles.letterControls}>
+          <div className={styles.twoCol}>
             <Field label={t("common.place")}>
               <Input
                 value={doc.place}
@@ -106,7 +107,7 @@ export function LetterPanel({
                 }
               />
             </Field>
-            <Field label="Date">
+            <Field label={t("common.date")}>
               {readOnly ? (
                 <Input value={short(doc.date)} disabled />
               ) : (
@@ -119,7 +120,7 @@ export function LetterPanel({
             </Field>
           </div>
 
-          <div className="text-sm text-ink-2">
+          <div className={styles.phoneWrap}>
             <PhoneOption
               hasPhone={hasPhone}
               checked={doc.showPhone}
@@ -130,10 +131,8 @@ export function LetterPanel({
           </div>
 
           {!doc.sentAt && (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink-2">
-                {t("editor.colour")}
-              </span>
+            <div className={styles.colourGroup}>
+              <span className={styles.colourLabel}>{t("editor.colour")}</span>
               <AccentPicker
                 compact
                 label={t("editor.documentColour")}
@@ -147,17 +146,14 @@ export function LetterPanel({
           )}
 
           {application && !readOnly && (
-            <div className="rounded-lg bg-sunken px-3 py-2 text-sm">
-              <div className="line-clamp-2 text-ink-2">
-                {t("editor.for")}{" "}
-                <strong className="font-medium text-ink">
-                  {application.company}
-                </strong>
+            <div className={styles.appCard}>
+              <div className={styles.appCardTitle}>
+                {t("editor.for")} <strong>{application.company}</strong>
                 {application.position && ` · ${application.position}`}
               </div>
               <button
                 type="button"
-                className="mt-1 inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                className={styles.appCardBtn}
                 onClick={() => {
                   update((d) => ({
                     ...d,
@@ -173,37 +169,31 @@ export function LetterPanel({
           )}
         </div>
 
-        <div className="flex flex-col gap-3 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-ink-2">
+        <div className={styles.library}>
+          <div className={styles.libraryHeader}>
+            <h3 className={styles.libraryTitle}>
               {t("editor.paragraphsFromPastLetters")}
             </h3>
-            <span className="text-xs text-ink-3 tabular-nums">
-              {paragraphs.length}
-            </span>
+            <span className={styles.libraryCount}>{paragraphs.length}</span>
           </div>
           {paragraphs.length > 0 && (
-            <div className="relative">
-              <Icon
-                name="search"
-                size="sm"
-                className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3"
-              />
+            <div className={styles.searchWrap}>
+              <Icon name="search" size="sm" className={styles.searchIcon} />
               <Input
                 value={query}
                 placeholder={t("editor.searchInternshipExcelMotivation")}
-                className="w-full pl-8"
+                className={styles.searchInput}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
           )}
-          <p className="text-xs text-ink-3">
+          <p className={styles.panelSubtitle}>
             {selectedId
               ? t("editor.insertedAfterTheParagraphSelected")
               : t("editor.insertedAtTheEndOf")}
           </p>
           {library.length === 0 && (
-            <p className="py-4 text-center text-sm text-ink-3">
+            <p className={styles.libraryEmpty}>
               {paragraphs.length
                 ? t("editor.noParagraphMatches")
                 : t("editor.paragraphsFromYourOtherLetters")}
@@ -212,15 +202,10 @@ export function LetterPanel({
           {library.map((p) => {
             const already = used.has(p.text);
             return (
-              <div
-                key={p.text}
-                className="group rounded-lg border border-line bg-surface p-3 transition-colors hover:border-line-strong"
-              >
-                <p className="line-clamp-5 text-sm leading-relaxed text-ink-2">
-                  {p.text}
-                </p>
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <span className="truncate text-xs text-ink-3">
+              <div key={p.text} className={styles.paraCard}>
+                <p className={styles.paraText}>{p.text}</p>
+                <div className={styles.paraFooter}>
+                  <span className={styles.paraSource}>
                     {p.from}
                     {p.lang !== doc.lang && ` · ${langName(p.lang, uiLang())}`}
                   </span>

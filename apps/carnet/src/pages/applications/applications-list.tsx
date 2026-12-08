@@ -1,5 +1,5 @@
 import { cn } from "@carnet/core/cn";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Icon } from "~/components/icons";
 import { openNewApplication } from "~/components/new-application";
 import { Badge, Button, Empty, FilterChip, Segmented } from "~/components/ui";
@@ -12,7 +12,8 @@ import {
   shownStatuses,
 } from "~/lib/types";
 import { kindInfo, statusInfo } from "~/lib/vocab";
-import { Link } from "~/router";
+import { Link, navigate, useSearchParams } from "~/router";
+import styles from "./applications-list.module.css";
 
 export interface ApplicationRow {
   id: string;
@@ -32,14 +33,44 @@ export interface ApplicationRow {
 
 type Filter = "open" | "closed" | "all";
 
-/** Shared by the header and the rows, so the columns line up (tablets up). */
-const columns =
-  "grid grid-cols-[minmax(0,2.2fr)_8.5rem_minmax(0,1.5fr)_minmax(0,1.3fr)] gap-4";
+function readTab(raw: string | null): Filter {
+  return raw === "closed" || raw === "all" ? raw : "open";
+}
+
+function readStatus(raw: string | null): ShownStatus | "" {
+  return raw && shownStatuses.includes(raw as ShownStatus)
+    ? (raw as ShownStatus)
+    : "";
+}
 
 export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
-  const [filter, setFilter] = useState<Filter>("open");
-  const [statusFilter, setStatusFilter] = useState<ShownStatus | "">("");
-  const [query, setQuery] = useState("");
+  const params = useSearchParams();
+  const filter = readTab(params.get("tab"));
+  const statusFilter = readStatus(params.get("status"));
+  const query = params.get("q") ?? "";
+
+  const setParams = (patch: {
+    tab?: Filter;
+    status?: ShownStatus | "";
+    q?: string;
+  }) => {
+    const nextTab = patch.tab ?? filter;
+    const nextStatus = patch.status !== undefined ? patch.status : statusFilter;
+    const nextQ = patch.q !== undefined ? patch.q : query;
+    const next = new URLSearchParams();
+    if (nextTab !== "open") next.set("tab", nextTab);
+    if (nextStatus) next.set("status", nextStatus);
+    if (nextQ) next.set("q", nextQ);
+    const qs = next.toString();
+    navigate(qs ? `/applications?${qs}` : "/applications", {
+      replace: true,
+      scroll: false,
+    });
+  };
+  const setFilter = (next: Filter) => setParams({ tab: next, status: "" });
+  const setStatusFilter = (next: ShownStatus | "") =>
+    setParams({ status: next });
+  const setQuery = (next: string) => setParams({ q: next });
   const counts = {
     open: rows.filter((r) => r.open).length,
     closed: rows.filter((r) => !r.open).length,
@@ -90,14 +121,11 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className={styles.toolbar}>
         <Segmented
           label={t("applications.applicationFilter")}
           value={filter}
-          onChange={(next) => {
-            setFilter(next);
-            setStatusFilter("");
-          }}
+          onChange={setFilter}
           options={[
             {
               value: "open",
@@ -125,25 +153,21 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
             },
           ]}
         />
-        <label className="relative w-full sm:w-64">
+        <label className={styles.searchWrap}>
           <span className="sr-only">{t("applications.search")}</span>
-          <Icon
-            name="search"
-            size="sm"
-            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3"
-          />
+          <Icon name="search" size="sm" className={styles.searchIcon} />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("applications.search")}
-            className="h-9 w-full rounded-md border border-line bg-surface pr-2.5 pl-8 shadow-sm transition-colors hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent-soft focus:outline-none sm:h-8"
+            className={styles.searchInput}
           />
         </label>
       </div>
 
       {availableStatuses.length > 1 && (
-        <div className="mb-4 flex flex-wrap gap-1.5">
+        <div className={styles.chips}>
           {availableStatuses.map((status) => {
             const selected = activeStatus === status;
             return (
@@ -166,30 +190,24 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
           icon="search"
           title={
             query
-              ? t("applications.nothingFor", { query })
+              ? t("common.nothingFor", { query })
               : t("applications.noApplicationsHere")
           }
           action={
             query || activeStatus ? (
-              <div className="flex flex-wrap justify-center gap-2">
+              <div className={styles.emptyActions}>
                 {q && filter !== "all" && allMatches > 0 && (
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => {
-                      setFilter("all");
-                      setStatusFilter("");
-                    }}
+                    onClick={() => setParams({ tab: "all", status: "" })}
                   >
                     {tPlural("applications.showMatchesInAll", allMatches)}
                   </Button>
                 )}
                 <Button
                   size="sm"
-                  onClick={() => {
-                    setQuery("");
-                    setStatusFilter("");
-                  }}
+                  onClick={() => setParams({ q: "", status: "" })}
                 >
                   {t("applications.clearFilters")}
                 </Button>
@@ -204,49 +222,44 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
               : t("applications.noClosedApplicationsYet")}
         </Empty>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
-          <div
-            aria-hidden
-            className={cn(
-              columns,
-              "hidden border-b border-line bg-sunken/60 px-4 py-2 text-xs font-medium text-ink-3 md:grid",
-            )}
-          >
+        <div className={styles.card}>
+          <div aria-hidden className={styles.tableHeader}>
             <span>{t("applications.companyAndPosition")}</span>
             <span>{t("report.doc.col.status")}</span>
             <span>{t("applications.latestNews")}</span>
-            <span>{t("applications.nextStep")}</span>
+            <span>{t("application.nextStep")}</span>
           </div>
-          <ul className="divide-y divide-line">
+          <ul className={styles.list}>
             {visible.map((row) => (
               <li key={row.id}>
                 <Link
                   href={`/applications/${row.id}`}
-                  className="block px-4 py-3 transition-colors hover:bg-bg md:grid md:grid-cols-[minmax(0,2.2fr)_8.5rem_minmax(0,1.5fr)_minmax(0,1.3fr)] md:items-center md:gap-4"
+                  className={styles.rowLink}
                 >
-                  <div className="flex min-w-0 items-start justify-between gap-3 md:block">
-                    <div className="min-w-0">
-                      <div className="line-clamp-2 font-medium lg:line-clamp-1">
-                        {row.company}
-                      </div>
-                      <div className="line-clamp-2 text-sm text-ink-2 lg:line-clamp-1">
+                  <div className={styles.companyCol}>
+                    <div className={styles.companyText}>
+                      <div className={styles.company}>{row.company}</div>
+                      <div className={styles.position}>
                         {row.position || kindInfo[row.kind].label}
                         {row.location && (
-                          <span className="text-ink-3"> · {row.location}</span>
+                          <span className={styles.faint}>
+                            {" "}
+                            · {row.location}
+                          </span>
                         )}
                       </div>
                     </div>
-                    <span className="shrink-0 md:hidden">
+                    <span className={styles.mobileBadge}>
                       <Badge tone={statusInfo[row.status].tone}>
                         {statusInfo[row.status].label}
                       </Badge>
                     </span>
                   </div>
-                  <div className="hidden flex-col items-start gap-0.5 md:flex">
+                  <div className={styles.statusCol}>
                     <Badge tone={statusInfo[row.status].tone}>
                       {statusInfo[row.status].label}
                     </Badge>
-                    <span className="text-xs text-ink-3 tabular-nums">
+                    <span className={styles.sentDate}>
                       {row.appliedOn
                         ? t("applications.sentOn", {
                             appliedOn: compact(row.appliedOn),
@@ -254,35 +267,32 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                         : ""}
                     </span>
                   </div>
-                  <div className="hidden min-w-0 text-sm md:block">
+                  <div className={styles.detailCol}>
                     {row.last ? (
                       <>
-                        <div className="truncate">
+                        <div className={styles.truncate}>
                           {row.last.note || row.last.label}
                         </div>
-                        <div className="truncate text-ink-3">
+                        <div className={styles.truncateFaint}>
                           {row.last.note ? `${row.last.label} · ` : ""}
                           {relative(row.last.date)}
                         </div>
                       </>
                     ) : (
-                      <span className="text-ink-3">
+                      <span className={styles.faint}>
                         {row.appliedOn ? t("applications.none") : "—"}
                       </span>
                     )}
                   </div>
                   <div
-                    className={cn(
-                      "hidden min-w-0 text-sm md:block",
-                      !row.next && "text-ink-3",
-                    )}
+                    className={cn(styles.detailCol, !row.next && styles.faint)}
                   >
                     {row.next ? (
                       <>
-                        <div className="truncate">
+                        <div className={styles.truncate}>
                           {row.next.note || t("common.todo")}
                         </div>
-                        <div className="truncate text-ink-3">
+                        <div className={styles.truncateFaint}>
                           {describe(row.next.date, false)}
                         </div>
                       </>
@@ -290,7 +300,7 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
                       "—"
                     )}
                   </div>
-                  <div className="mt-1 line-clamp-2 text-sm text-ink-3 md:hidden">
+                  <div className={styles.mobileMeta}>
                     {[
                       row.appliedOn &&
                         t("applications.sentOn2", {
@@ -319,5 +329,5 @@ export function ApplicationsList({ rows }: { rows: ApplicationRow[] }) {
 }
 
 function Count({ n }: { n: number }) {
-  return <span className="ml-1 text-ink-3 tabular-nums">{n}</span>;
+  return <span className={styles.count}>{n}</span>;
 }

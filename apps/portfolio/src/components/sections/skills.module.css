@@ -1,0 +1,46 @@
+@layer reset, tokens, base, core, primitives, features;
+
+@layer features {
+  .wrap {
+    max-width: 48rem;
+  }
+
+  .intro {
+    margin-top: -0.75rem;
+    margin-bottom: 2rem;
+    color: var(--ink-2);
+  }
+
+  .row {
+    display: grid;
+    gap: 0.125rem;
+    border-top: 2px solid var(--line);
+    padding-block: 1rem;
+
+    &:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    @media (width >= 40rem) {
+      grid-template-columns: 13rem minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+  }
+
+  .term {
+    font-weight: var(--font-weight-label);
+  }
+
+  .details {
+    color: var(--ink-2);
+  }
+
+  .languagesHeading {
+    margin-top: 3rem;
+  }
+
+  .languagesRows {
+    margin-top: 1.25rem;
+  }
+}

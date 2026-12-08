@@ -1,0 +1,109 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Floating action bar above editable CV and letter blocks (block-bars.tsx). */
+@layer features {
+  .bar {
+    position: absolute;
+    right: 0;
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms;
+
+    &[data-place="section"] {
+      top: -4pt;
+    }
+
+    &[data-place="entry"],
+    &[data-place="paragraph"] {
+      top: -24pt;
+      padding-bottom: 4pt;
+    }
+
+    &[data-place="skill"] {
+      top: -23pt;
+      padding-bottom: 3pt;
+    }
+
+    &[data-pinned] {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  [data-editable]:is(:hover, :focus-within) > .bar:not([data-suppressed]) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .pill {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line);
+    background-color: color-mix(in oklch, var(--surface) 95%, transparent);
+    padding: 0.125rem;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    line-height: 1;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    font-style: normal;
+    color: var(--ink-2);
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: blur(4px);
+  }
+
+  .pillBtn,
+  .pillIconBtn {
+    display: flex;
+    height: 1.5rem;
+    align-items: center;
+    border-radius: var(--radius-xs);
+    font-size: var(--text-xs);
+    color: var(--ink-2);
+    transition:
+      color var(--duration-color),
+      background-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--hover);
+        color: var(--ink);
+      }
+    }
+
+    &:disabled {
+      opacity: 0.3;
+
+      @media (hover: hover) {
+        &:hover {
+          background-color: transparent;
+        }
+      }
+    }
+  }
+
+  .pillBtn {
+    gap: 0.25rem;
+    padding-inline: 0.375rem;
+  }
+
+  .pillIconBtn {
+    width: 1.5rem;
+    justify-content: center;
+  }
+
+  .pillPressed {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+  }
+}
+
+@media print {
+  .bar {
+    display: none;
+  }
+}

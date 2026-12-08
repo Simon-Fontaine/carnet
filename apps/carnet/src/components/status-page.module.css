@@ -1,0 +1,106 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Full-screen status and recovery views (NotFound, ErrorBoundary, LoadRecovery). */
+@layer primitives {
+  .notFound {
+    margin-inline: auto;
+    display: flex;
+    min-height: 60dvh;
+    max-width: 28rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding-inline: 1.5rem;
+    text-align: center;
+  }
+
+  .recovery {
+    margin-inline: auto;
+    display: flex;
+    min-height: 100dvh;
+    max-width: 32rem;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1rem;
+    padding: 3rem 1.5rem;
+  }
+
+  .unavailable {
+    margin-inline: auto;
+    display: flex;
+    min-height: 100dvh;
+    max-width: 32rem;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.75rem;
+    padding-inline: 1.5rem;
+  }
+
+  .badge {
+    display: flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-lg);
+  }
+
+  .badgeError {
+    background-color: var(--red-soft);
+    color: var(--red);
+  }
+
+  .badgeWarn {
+    background-color: var(--amber-soft);
+    color: var(--amber);
+  }
+
+  .heading {
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    line-height: var(--leading-2xl);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+
+  .body {
+    color: var(--ink-2);
+  }
+
+  .link {
+    display: inline-block;
+    padding-block: 0.25rem;
+    font-weight: 500;
+    color: var(--accent);
+    text-underline-offset: 2px;
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .issues {
+    list-style-type: disc;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    padding: 0.75rem 1rem 0.75rem 2rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-2);
+
+    & > li + li {
+      margin-top: 0.25rem;
+    }
+  }
+
+  .actions {
+    margin-top: 0.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}

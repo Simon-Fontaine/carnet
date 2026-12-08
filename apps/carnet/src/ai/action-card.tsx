@@ -1,13 +1,14 @@
 /**
  * Review Cards for Tier B proposal tools:
  * - `DraftCard`: drafted e-mails/follow-ups with local placeholder restoration,
- *   copy, mailto, and 1-click "Log follow-up" with Undo.
+ *   copy, mailto, and 1-click "Log follow-up" with persisted state & Undo.
  * - `ActionBatchCard`: proposed application, event, offer, and activity actions
- *   with derived status previews, optional local-only private inputs, Accept /
- *   Refuse and Undo.
+ *   with derived status previews, optional local-only private inputs, persisted
+ *   links, Accept / Refuse, and Undo reverting cleanly back to pending.
  * - `ProfileBatchCard`: proposed master-profile career edits with word diffs,
- *   hallucination checks, Accept / Refuse and Undo.
- * - `CreateDocCard`: proposed new CV or cover letter with Accept + Undo + Open.
+ *   hallucination checks, Accept / Refuse, and Undo reverting back to pending.
+ * - `CreateDocCard`: proposed new CV or cover letter with Accept, Open link,
+ *   and Undo reverting back to pending.
  */
 import { cn } from "@carnet/core/cn";
 import { useState } from "react";
@@ -27,6 +28,7 @@ import { followedUp, undoFollowUp } from "~/lib/actions";
 import { useStore } from "~/lib/store";
 import { statusInfo } from "~/lib/vocab";
 import { Diff } from "./answer";
+import styles from "./cards.module.css";
 import type {
   ActionBatchRecord,
   CreateDocRecord,
@@ -45,9 +47,18 @@ import {
   type ProfileProposal,
 } from "./tools";
 
-export function DraftCard({ draft }: { draft: MessageDraft }) {
+export function DraftCard({
+  draft,
+  logged = false,
+  onLoggedChange,
+}: {
+  draft: MessageDraft;
+  logged?: boolean;
+  onLoggedChange?: (logged: boolean) => void;
+}) {
   const store = useStore();
-  const [logged, setLogged] = useState(false);
+  const [localLogged, setLocalLogged] = useState(false);
+  const isLogged = logged || localLogged;
   const application = store.applications.find(
     (a) => a.id === draft.application,
   );
@@ -66,6 +77,11 @@ export function DraftCard({ draft }: { draft: MessageDraft }) {
   const to = application ? emailIn(application.contact) : "";
   const mailto = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
+  const setLogged = (next: boolean) => {
+    setLocalLogged(next);
+    onLoggedChange?.(next);
+  };
+
   const logFollowUp = () => {
     if (!application) return;
     try {
@@ -81,10 +97,10 @@ export function DraftCard({ draft }: { draft: MessageDraft }) {
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
-      <p className="flex items-center gap-1.5 border-b border-line bg-sunken/45 px-3 py-2 text-sm font-medium text-ink">
-        <Icon name="send" size="sm" className="shrink-0 text-accent" />
-        <span className="truncate">
+    <div className={styles.card}>
+      <p className={styles.cardHeaderSimple}>
+        <Icon name="send" size="sm" className={styles.iconAccent} />
+        <span className={styles.truncate}>
           {application
             ? [application.company, application.position]
                 .filter(Boolean)
@@ -93,9 +109,9 @@ export function DraftCard({ draft }: { draft: MessageDraft }) {
         </span>
       </p>
       {subject && (
-        <div className="flex items-center gap-2 border-b border-line py-1.5 pr-1.5 pl-3 text-sm">
-          <p className="min-w-0 flex-1 text-ink">
-            <span className="text-ink-3">{t("ai.subject")}</span>
+        <div className={styles.draftSubjectRow}>
+          <p className={styles.draftSubjectText}>
+            <span className={styles.mutedLabel}>{t("ai.subject")}</span>
             {subject}
           </p>
           <IconButton
@@ -106,10 +122,8 @@ export function DraftCard({ draft }: { draft: MessageDraft }) {
           />
         </div>
       )}
-      <p className="px-3 py-3 text-sm leading-relaxed whitespace-pre-line text-ink">
-        {body}
-      </p>
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-line bg-sunken/30 px-3 py-2">
+      <p className={styles.draftBody}>{body}</p>
+      <div className={styles.draftFooter}>
         <Button
           size="sm"
           variant="primary"
@@ -129,10 +143,10 @@ export function DraftCard({ draft }: { draft: MessageDraft }) {
             size="sm"
             variant="ghost"
             icon="check"
-            disabled={logged}
+            disabled={isLogged}
             onClick={logFollowUp}
           >
-            {logged ? t("ai.followUpLoggedShort") : t("ai.logFollowUp")}
+            {isLogged ? t("ai.followUpLoggedShort") : t("ai.logFollowUp")}
           </Button>
         )}
       </div>
@@ -143,24 +157,27 @@ export function DraftCard({ draft }: { draft: MessageDraft }) {
 function ActionRow({
   proposal,
   decision,
+  link,
+  overrides,
+  onOverrides,
   onDecide,
 }: {
   proposal: ActionProposal;
   decision?: Decision;
-  onDecide: (decision: Decision) => void;
+  link?: string;
+  overrides: LocalActionOverrides;
+  onOverrides: (next: LocalActionOverrides) => void;
+  onDecide: (decision: Decision | undefined, navigateTo?: string) => void;
 }) {
-  const [overrides, setOverrides] = useState<LocalActionOverrides>({});
   const [showPrivate, setShowPrivate] = useState(false);
-  const [link, setLink] = useState<string | undefined>();
 
   const accept = () => {
     try {
       const res = applyActionProposal(proposal, overrides);
-      setLink(res.navigateTo);
-      onDecide("accepted");
+      onDecide("accepted", res.navigateTo);
       undoToast(proposal.label, () => {
         res.undo();
-        onDecide("refused");
+        onDecide(undefined);
       });
     } catch (error) {
       toastError(error);
@@ -168,17 +185,17 @@ function ActionRow({
   };
 
   return (
-    <li className="px-3 py-3">
-      <div className="text-sm font-medium text-ink">{proposal.label}</div>
+    <li className={styles.cardRow}>
+      <div className={styles.actionTitle}>{proposal.label}</div>
       {proposal.summary && (
-        <p className="mt-1 text-sm text-ink-2">{proposal.summary}</p>
+        <p className={styles.actionSummary}>{proposal.summary}</p>
       )}
       {proposal.statusTransition && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+        <div className={styles.statusTransition}>
           <Badge tone={statusInfo[proposal.statusTransition.from].tone}>
             {statusInfo[proposal.statusTransition.from].label}
           </Badge>
-          <span className="text-ink-3" aria-hidden>
+          <span className={styles.mutedLabel} aria-hidden>
             →
           </span>
           <Badge tone={statusInfo[proposal.statusTransition.to].tone}>
@@ -187,7 +204,7 @@ function ActionRow({
         </div>
       )}
       {proposal.action.action === "save_offer" && (
-        <div className="mt-2 rounded-md border border-line bg-sunken/50 p-2.5">
+        <div className={styles.offerPreviewBox}>
           <OfferLists
             offer={{
               missions: proposal.action.missions,
@@ -202,22 +219,22 @@ function ActionRow({
         </div>
       )}
       {proposal.reason && (
-        <p className="mt-1 text-sm text-ink-3">{proposal.reason}</p>
+        <p className={styles.actionReason}>{proposal.reason}</p>
       )}
       {!decision && proposal.localFields && proposal.localFields.length > 0 && (
-        <div className="mt-2">
+        <div className={styles.localToggleWrap}>
           {!showPrivate ? (
             <button
               type="button"
               onClick={() => setShowPrivate(true)}
-              className="inline-flex items-center gap-1 text-xs text-ink-3 hover:text-ink"
+              className={styles.localToggleBtn}
             >
               <Icon name="lock" size="xs" />
               {t("ai.action.addLocalDetails")}
             </button>
           ) : (
-            <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken/50 p-2.5">
-              <p className="flex items-center gap-1 text-xs text-ink-3">
+            <div className={styles.localFieldsBox}>
+              <p className={styles.localHint}>
                 <Icon name="lock" size="xs" />
                 {t("ai.action.localOnlyHint")}
               </p>
@@ -225,7 +242,7 @@ function ActionRow({
                 <Input
                   value={overrides.contact ?? ""}
                   onChange={(e) =>
-                    setOverrides((o) => ({ ...o, contact: e.target.value }))
+                    onOverrides({ ...overrides, contact: e.target.value })
                   }
                   placeholder={t("ai.action.contactPlaceholder")}
                   aria-label={t("ai.action.contactPlaceholder")}
@@ -235,7 +252,7 @@ function ActionRow({
                 <Input
                   value={overrides.place ?? ""}
                   onChange={(e) =>
-                    setOverrides((o) => ({ ...o, place: e.target.value }))
+                    onOverrides({ ...overrides, place: e.target.value })
                   }
                   placeholder={t("common.place")}
                   aria-label={t("common.place")}
@@ -245,7 +262,7 @@ function ActionRow({
                 <Input
                   value={overrides.notes ?? ""}
                   onChange={(e) =>
-                    setOverrides((o) => ({ ...o, notes: e.target.value }))
+                    onOverrides({ ...overrides, notes: e.target.value })
                   }
                   placeholder={t("common.notes")}
                   aria-label={t("common.notes")}
@@ -256,7 +273,7 @@ function ActionRow({
         </div>
       )}
       {!decision ? (
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className={styles.rowActions}>
           <Button
             size="sm"
             variant="primary"
@@ -276,11 +293,11 @@ function ActionRow({
           </Button>
         </div>
       ) : (
-        <div className="mt-2 flex items-center gap-2 text-xs font-medium">
+        <div className={styles.decisionRow}>
           <span
             className={cn(
-              "inline-flex items-center gap-1",
-              decision === "accepted" ? "text-green" : "text-ink-3",
+              styles.decisionLabel,
+              decision === "accepted" && styles.decisionAccepted,
             )}
           >
             {decision === "accepted" && <Icon name="check" size="xs" />}
@@ -302,35 +319,51 @@ export function ActionBatchCard({
   onDecide,
 }: {
   batch: ActionBatchRecord;
-  onDecide: (id: string, decision: Decision) => void;
+  onDecide: (
+    updates: Record<string, Decision | undefined>,
+    links?: Record<string, string | undefined>,
+  ) => void;
 }) {
+  const [overridesById, setOverridesById] = useState<
+    Record<string, LocalActionOverrides>
+  >({});
   const pending = batch.proposals.filter((p) => !batch.decisions[p.id]);
   if (!batch.proposals.length && !batch.errors.length) return null;
 
   const acceptAll = () => {
-    const undos: (() => void)[] = [];
+    const applied: { id: string; undo: () => void }[] = [];
+    const decisions: Record<string, Decision> = {};
+    const links: Record<string, string | undefined> = {};
     for (const p of pending) {
       try {
-        const res = applyActionProposal(p);
-        undos.push(res.undo);
-        onDecide(p.id, "accepted");
+        const res = applyActionProposal(p, overridesById[p.id]);
+        applied.push({ id: p.id, undo: res.undo });
+        decisions[p.id] = "accepted";
+        if (res.navigateTo) links[p.id] = res.navigateTo;
       } catch (error) {
         toastError(error);
       }
     }
-    if (undos.length) {
-      undoToast(tPlural("ai.proposedActionsCount", undos.length), () => {
-        for (const undo of undos.reverse()) undo();
-      });
-    }
+    if (!applied.length) return;
+    onDecide(decisions, links);
+    undoToast(tPlural("ai.proposedActionsCount", applied.length), () => {
+      const revert: Record<string, Decision | undefined> = {};
+      const clearLinks: Record<string, string | undefined> = {};
+      for (const item of [...applied].reverse()) {
+        item.undo();
+        revert[item.id] = undefined;
+        clearLinks[item.id] = undefined;
+      }
+      onDecide(revert, clearLinks);
+    });
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+    <div className={styles.card}>
       {batch.proposals.length > 0 && (
-        <div className="flex items-center justify-between gap-2 border-b border-line bg-sunken/45 px-3 py-2">
-          <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
-            <Icon name="sparkles" size="sm" className="text-accent" />
+        <div className={styles.cardHeader}>
+          <span className={styles.cardHeaderTitle}>
+            <Icon name="sparkles" size="sm" className={styles.iconAccent} />
             {tPlural("ai.proposedActionsCount", batch.proposals.length)}
           </span>
           {pending.length > 1 && (
@@ -340,22 +373,32 @@ export function ActionBatchCard({
           )}
         </div>
       )}
-      <ul className="divide-y divide-line">
+      <ul className={styles.cardList}>
         {batch.proposals.map((p) => (
           <ActionRow
             key={p.id}
             proposal={p}
             decision={batch.decisions[p.id]}
-            onDecide={(d) => onDecide(p.id, d)}
+            link={batch.links?.[p.id]}
+            overrides={overridesById[p.id] ?? {}}
+            onOverrides={(next) =>
+              setOverridesById((all) => ({ ...all, [p.id]: next }))
+            }
+            onDecide={(d, href) =>
+              onDecide(
+                { [p.id]: d },
+                d === "accepted" ? { [p.id]: href } : { [p.id]: undefined },
+              )
+            }
           />
         ))}
       </ul>
       {batch.errors.length > 0 && (
-        <details className="border-t border-line px-3 py-2 text-sm text-ink-3">
-          <summary className="cursor-pointer">
+        <details className={styles.errorsDetails}>
+          <summary className={styles.errorsSummary}>
             {tPlural("ai.unusableProposals", batch.errors.length)}
           </summary>
-          <ul className="mt-1 list-disc pl-4 font-mono text-xs break-all">
+          <ul className={styles.errorsList}>
             {batch.errors.map((e) => (
               <li key={e}>{e}</li>
             ))}
@@ -373,7 +416,7 @@ function ProfileProposalRow({
 }: {
   proposal: ProfileProposal;
   decision?: Decision;
-  onDecide: (decision: Decision) => void;
+  onDecide: (decision: Decision | undefined) => void;
 }) {
   const accept = () => {
     try {
@@ -381,7 +424,7 @@ function ProfileProposalRow({
       onDecide("accepted");
       undoToast(t("ai.profile.applied"), () => {
         res.undo();
-        onDecide("refused");
+        onDecide(undefined);
       });
     } catch (error) {
       toastError(error);
@@ -389,21 +432,15 @@ function ProfileProposalRow({
   };
 
   return (
-    <li className="px-3 py-3">
-      <div className="text-xs font-medium text-ink-3">{proposal.label}</div>
-      <div className="mt-1.5 rounded-md bg-sunken/50 px-2.5 py-1.5">
+    <li className={styles.cardRow}>
+      <div className={styles.rowLabel}>{proposal.label}</div>
+      <div className={styles.diffBox}>
         <Diff before={proposal.before} after={proposal.after} />
       </div>
-      {proposal.reason && (
-        <p className="mt-1.5 text-sm text-ink-2">{proposal.reason}</p>
-      )}
+      {proposal.reason && <p className={styles.rowReason}>{proposal.reason}</p>}
       {proposal.unknown.length > 0 && (
-        <p className="mt-2 flex items-start gap-2 rounded-md border border-amber/25 bg-amber-soft/75 px-2.5 py-2 text-xs leading-relaxed text-ink">
-          <Icon
-            name="warning"
-            size="sm"
-            className="mt-0.5 shrink-0 text-amber"
-          />
+        <p className={styles.unknownWarn}>
+          <Icon name="warning" size="sm" className={styles.unknownIcon} />
           <span>
             {tPlural("ai.unknownTerms", proposal.unknown.length, {
               terms: proposal.unknown
@@ -414,7 +451,7 @@ function ProfileProposalRow({
         </p>
       )}
       {!decision ? (
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className={styles.rowActions}>
           <Button
             size="sm"
             variant="primary"
@@ -436,8 +473,8 @@ function ProfileProposalRow({
       ) : (
         <p
           className={cn(
-            "mt-2 inline-flex items-center gap-1 text-xs font-medium",
-            decision === "accepted" ? "text-green" : "text-ink-3",
+            styles.rowStatus,
+            decision === "accepted" && styles.rowStatusAccepted,
           )}
         >
           {decision === "accepted" && <Icon name="check" size="xs" />}
@@ -453,34 +490,40 @@ export function ProfileBatchCard({
   onDecide,
 }: {
   batch: ProfileBatchRecord;
-  onDecide: (id: string, decision: Decision) => void;
+  onDecide: (updates: Record<string, Decision | undefined>) => void;
 }) {
   const pending = batch.proposals.filter((p) => !batch.decisions[p.id]);
   if (!batch.proposals.length && !batch.errors.length) return null;
 
   const acceptAll = () => {
-    const undos: (() => void)[] = [];
+    const applied: { id: string; undo: () => void }[] = [];
+    const decisions: Record<string, Decision> = {};
     for (const p of pending) {
       try {
         const res = applyProfileProposal(p);
-        undos.push(res.undo);
-        onDecide(p.id, "accepted");
+        applied.push({ id: p.id, undo: res.undo });
+        decisions[p.id] = "accepted";
       } catch (error) {
         toastError(error);
       }
     }
-    if (undos.length) {
-      undoToast(t("ai.profile.applied"), () => {
-        for (const undo of undos.reverse()) undo();
-      });
-    }
+    if (!applied.length) return;
+    onDecide(decisions);
+    undoToast(t("ai.profile.applied"), () => {
+      const revert: Record<string, Decision | undefined> = {};
+      for (const item of [...applied].reverse()) {
+        item.undo();
+        revert[item.id] = undefined;
+      }
+      onDecide(revert);
+    });
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-sunken/45 px-3 py-2">
-        <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
-          <Icon name="profile" size="sm" className="text-accent" />
+    <div className={styles.card}>
+      <div className={styles.cardHeader}>
+        <span className={styles.cardHeaderTitle}>
+          <Icon name="profile" size="sm" className={styles.iconAccent} />
           {tPlural("ai.profile.proposedCount", batch.proposals.length)}
         </span>
         {pending.length > 1 && (
@@ -489,22 +532,22 @@ export function ProfileBatchCard({
           </Button>
         )}
       </div>
-      <ul className="divide-y divide-line">
+      <ul className={styles.cardList}>
         {batch.proposals.map((p) => (
           <ProfileProposalRow
             key={p.id}
             proposal={p}
             decision={batch.decisions[p.id]}
-            onDecide={(d) => onDecide(p.id, d)}
+            onDecide={(d) => onDecide({ [p.id]: d })}
           />
         ))}
       </ul>
       {batch.errors.length > 0 && (
-        <details className="border-t border-line px-3 py-2 text-sm text-ink-3">
-          <summary className="cursor-pointer">
+        <details className={styles.errorsDetails}>
+          <summary className={styles.errorsSummary}>
             {tPlural("ai.unusableProposals", batch.errors.length)}
           </summary>
-          <ul className="mt-1 list-disc pl-4 font-mono text-xs break-all">
+          <ul className={styles.errorsList}>
             {batch.errors.map((e) => (
               <li key={e}>{e}</li>
             ))}
@@ -520,7 +563,7 @@ export function CreateDocCard({
   onDecide,
 }: {
   record: CreateDocRecord;
-  onDecide: (decision: Decision, createdDocId?: string) => void;
+  onDecide: (decision: Decision | undefined, createdDocId?: string) => void;
 }) {
   const { proposal, decision, createdDocId } = record;
   const spec = proposal.spec;
@@ -531,7 +574,7 @@ export function CreateDocCard({
       onDecide("accepted", res.doc.id);
       undoToast(t("ai.doc.created", { title: res.doc.title }), () => {
         res.undo();
-        onDecide("refused");
+        onDecide(undefined);
       });
     } catch (error) {
       toastError(error);
@@ -539,36 +582,36 @@ export function CreateDocCard({
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
-      <div className="flex items-center gap-1.5 border-b border-line bg-sunken/45 px-3 py-2 text-sm font-medium text-ink">
-        <Icon name="documents" size="sm" className="shrink-0 text-accent" />
-        <span className="truncate">
+    <div className={styles.card}>
+      <div className={styles.cardHeaderSimple}>
+        <Icon name="documents" size="sm" className={styles.iconAccent} />
+        <span className={styles.truncate}>
           {spec.kind === "cv" ? t("common.newCv") : t("ai.doc.newLetter")}
         </span>
       </div>
-      <div className="px-3 py-3 text-sm">
-        <p className="font-medium text-ink">{spec.title}</p>
-        <p className="mt-0.5 text-xs text-ink-3">
+      <div className={styles.createBody}>
+        <p className={styles.createTitle}>{spec.title}</p>
+        <p className={styles.createMeta}>
           {[displayLang(spec.lang, uiLang()), proposal.applicationName]
             .filter(Boolean)
             .join(" · ")}
         </p>
         {spec.subject && (
-          <p className="mt-1.5 text-ink-2">
-            <span className="text-ink-3">{t("ai.subject")}</span>
+          <p className={styles.createSubject}>
+            <span className={styles.mutedLabel}>{t("ai.subject")}</span>
             {spec.subject}
           </p>
         )}
         {spec.paragraphs && spec.paragraphs.length > 0 && (
-          <p className="mt-1.5 line-clamp-4 rounded-md bg-sunken/45 px-2.5 py-2 whitespace-pre-line text-ink-2">
+          <p className={styles.createParagraphs}>
             {spec.paragraphs.join("\n\n")}
           </p>
         )}
         {proposal.reason && (
-          <p className="mt-1.5 text-ink-3">{proposal.reason}</p>
+          <p className={styles.createReason}>{proposal.reason}</p>
         )}
         {!decision ? (
-          <div className="mt-2.5 flex items-center gap-2">
+          <div className={styles.rowActions}>
             <Button size="sm" variant="primary" icon="check" onClick={accept}>
               {t("ai.doc.createButton")}
             </Button>
@@ -581,11 +624,11 @@ export function CreateDocCard({
             </Button>
           </div>
         ) : (
-          <div className="mt-2 flex items-center gap-2 text-xs font-medium">
+          <div className={styles.decisionRow}>
             <span
               className={cn(
-                "inline-flex items-center gap-1",
-                decision === "accepted" ? "text-green" : "text-ink-3",
+                styles.decisionLabel,
+                decision === "accepted" && styles.decisionAccepted,
               )}
             >
               {decision === "accepted" && <Icon name="check" size="xs" />}

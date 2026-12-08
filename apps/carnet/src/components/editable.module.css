@@ -1,0 +1,40 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* In-place editable document text: outlines never shift layout. */
+@layer primitives {
+  .editable {
+    cursor: text;
+    border-radius: 2px;
+    outline: 1px solid transparent;
+    outline-offset: 1pt;
+    transition:
+      outline-color var(--duration-color),
+      background-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: rgb(var(--doc-mark-rgb) / 0.06);
+      }
+    }
+
+    &:focus {
+      background-color: rgb(var(--doc-mark-rgb) / 0.04);
+      outline-color: rgb(var(--doc-mark-rgb) / 0.55);
+    }
+
+    &:empty::before {
+      content: attr(data-placeholder);
+      color: var(--doc-placeholder);
+      font-style: italic;
+    }
+  }
+
+  /* Text adapted for this document only (shown while editing, never printed). */
+  .adapted {
+    text-decoration-line: underline;
+    text-decoration-color: rgb(var(--doc-mark-rgb) / 0.75);
+    text-decoration-style: dotted;
+    text-decoration-thickness: 1.2px;
+    text-underline-offset: 2.5pt;
+  }
+}

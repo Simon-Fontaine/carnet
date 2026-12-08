@@ -20,6 +20,7 @@ import { addDays, describe, today } from "~/lib/dates";
 import { putBlob } from "~/lib/files";
 import { useStore } from "~/lib/store";
 import type { Application } from "~/lib/types";
+import styles from "./application.module.css";
 import type { Attachment, DocCard, Templates } from "./application-view";
 
 function PdfPicker({
@@ -31,12 +32,12 @@ function PdfPicker({
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <span className="ml-6 flex min-w-0 items-center gap-2 text-sm">
+    <span className={styles.pdfPicker}>
       <input
         ref={input}
         type="file"
         accept="application/pdf,.pdf"
-        className="hidden"
+        hidden
         onChange={(e) => {
           onChange(e.target.files?.[0] ?? null);
           e.target.value = "";
@@ -44,11 +45,11 @@ function PdfPicker({
       />
       {file ? (
         <>
-          <Icon name="check" size="sm" className="text-green" />
-          <span className="truncate text-ink-2">{file.name}</span>
+          <Icon name="check" size="sm" className={styles.pdfCheck} />
+          <span className={styles.pdfName}>{file.name}</span>
           <button
             type="button"
-            className="text-ink-3 underline-offset-2 hover:underline"
+            className={styles.pdfRemove}
             onClick={() => onChange(null)}
           >
             {t("application.remove")}
@@ -58,7 +59,7 @@ function PdfPicker({
         <button
           type="button"
           onClick={() => input.current?.click()}
-          className="flex items-center gap-1 text-ink-2 underline-offset-2 hover:text-ink hover:underline"
+          className={styles.pdfAttach}
         >
           <Icon name="upload" size="sm" />
           {t("application.attachThePdfYouSent")}
@@ -193,8 +194,8 @@ export function SendDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-5">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className={styles.sendStack}>
+        <div className={styles.sendTwoCol}>
           <Field label={t("common.sentOn")}>
             <DateField value={date} onChange={setDate} prefer="past" />
           </Field>
@@ -204,19 +205,19 @@ export function SendDialog({
         </div>
 
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-ink-2">
+          <legend className={styles.sendLegend}>
             {t("application.whatWasSent")}
           </legend>
-          <div className="flex flex-col gap-2.5 rounded-lg border border-line p-3">
+          <div className={styles.sendBox}>
             {unsent.map((doc) => (
-              <div key={doc.id} className="flex flex-col gap-1">
+              <div key={doc.id} className={styles.sendItem}>
                 <Checkbox
                   checked={selected.includes(doc.id)}
                   onChange={() => setSelected((s) => toggle(s, doc.id))}
                   label={
                     <>
                       {doc.title}{" "}
-                      <span className="text-ink-3">
+                      <span className={styles.faint}>
                         · {doc.lang.toUpperCase()}
                       </span>
                     </>
@@ -233,8 +234,8 @@ export function SendDialog({
               </div>
             ))}
             {!hasCv && (
-              <div className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className={styles.sendItem}>
+                <div className={styles.sendTemplateRow}>
                   <Checkbox
                     checked={Boolean(template)}
                     onChange={(on) =>
@@ -244,7 +245,7 @@ export function SendDialog({
                     disabled={cvTemplates.length === 0}
                   />
                   {cvTemplates.length === 0 ? (
-                    <span className="text-sm text-ink-3">
+                    <span className={styles.sendFaintSm}>
                       {t("application.noCvTemplateYet")}
                     </span>
                   ) : (
@@ -253,7 +254,7 @@ export function SendDialog({
                         aria-label={t("application.whichCv")}
                         value={template}
                         onChange={(e) => setTemplate(e.target.value)}
-                        className="min-w-0 flex-1"
+                        className={styles.sendTemplateSelect}
                       >
                         {cvTemplates.map((cv) => (
                           <option key={cv.id} value={cv.id}>
@@ -280,15 +281,13 @@ export function SendDialog({
               />
             ))}
             {unsent.length === 0 && hasCv && library.length === 0 && (
-              <p className="text-ink-3">
+              <p className={styles.faint}>
                 {t("application.noDocumentToFreeze")}
               </p>
             )}
           </div>
           {!hasCv && template && (
-            <p className="mt-1.5 text-sm text-ink-3">
-              {t("application.aCopyOfThisCv")}
-            </p>
+            <p className={styles.sendHint}>{t("application.aCopyOfThisCv")}</p>
           )}
         </fieldset>
 
@@ -298,7 +297,7 @@ export function SendDialog({
           label={
             <>
               {t("application.remindMeToFollowUp")}{" "}
-              <strong className="font-medium">
+              <strong className={styles.sendStrong}>
                 {describe(remindOn, false)}
               </strong>
             </>

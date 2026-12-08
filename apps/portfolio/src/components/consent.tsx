@@ -1,10 +1,10 @@
 "use client";
 
-import { cn } from "@carnet/core/cn";
 import { openConsent, useChoice, useConsentCard } from "@carnet/core/consent";
 import dynamic from "next/dynamic";
 import { type RefObject, useEffect, useState } from "react";
 import { consent } from "@/lib/consent";
+import styles from "./consent.module.css";
 import { buttonClass, link } from "./ui";
 
 // Downloaded only once the visitor accepts: before that, not a byte of it.
@@ -124,12 +124,8 @@ export function Consent({
           ref={card}
           tabIndex={-1}
           aria-label={labels.title}
-          className={cn(
-            "fixed inset-x-3 bottom-3 z-30 rounded-panel border-2 bg-background p-4 text-meta leading-snug transition-[opacity,visibility] duration-240 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-100 sm:p-5",
-            open === "ask" &&
-              covers &&
-              "pointer-events-none invisible opacity-0",
-          )}
+          data-hidden={open === "ask" && covers ? "" : undefined}
+          className={styles.card}
         >
           <p>
             {labels.text}{" "}
@@ -137,20 +133,22 @@ export function Consent({
               {labels.more}
             </a>
           </p>
-          {status && (
-            <p className="mt-2 text-muted-foreground">{said[status]}</p>
-          )}
-          <div className="mt-3 flex gap-2">
+          {status && <p className={styles.status}>{said[status]}</p>}
+          <div className={styles.actions}>
             <button
               type="button"
-              className={buttonClass("secondary", { className: "flex-1" })}
+              className={buttonClass("secondary", {
+                className: styles.actionBtn,
+              })}
               onClick={() => decide("granted")}
             >
               {labels.accept}
             </button>
             <button
               type="button"
-              className={buttonClass("secondary", { className: "flex-1" })}
+              className={buttonClass("secondary", {
+                className: styles.actionBtn,
+              })}
               onClick={() => decide("denied")}
             >
               {labels.decline}

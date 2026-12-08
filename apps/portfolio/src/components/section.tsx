@@ -3,6 +3,7 @@ import { Icon } from "@carnet/core/icon";
 import { ArrowRightUp } from "@carnet/core/papicons";
 import type { ReactNode } from "react";
 import { type StepId, sectionIcons } from "./icons";
+import styles from "./section.module.css";
 import { container, InlineList, LinkIcon, link } from "./ui";
 
 /** A chapter of the page: its icon (the same as in the navigation), title and content. */
@@ -20,20 +21,14 @@ export function Section({
       id={id}
       aria-labelledby={`${id}-title`}
       tabIndex={-1}
-      className="py-[clamp(3rem,7vw,5rem)]"
+      className={styles.section}
     >
       <div className={container}>
-        <header className="mb-[clamp(1.75rem,4vw,2.75rem)] flex items-center gap-3.5">
-          <span
-            className="grid size-11 shrink-0 place-items-center rounded-tile bg-accent-soft text-accent"
-            aria-hidden="true"
-          >
+        <header className={styles.header}>
+          <span className={styles.badge} aria-hidden="true">
             <Icon glyph={sectionIcons[id]} size="xl" />
           </span>
-          <h2
-            id={`${id}-title`}
-            className="text-[clamp(1.75rem,3.4vw,2.25rem)]"
-          >
+          <h2 id={`${id}-title`} className={styles.title}>
             {title}
           </h2>
         </header>
@@ -57,7 +52,7 @@ export function TechList({
     <InlineList
       items={items}
       label={label}
-      className={cn("text-meta text-muted-foreground", className)}
+      className={cn(styles.techList, className)}
     />
   );
 }

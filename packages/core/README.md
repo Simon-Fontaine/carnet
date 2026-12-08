@@ -10,7 +10,8 @@ by each app: no build step, no npm release.
 | `@carnet/core/cv`, `/letter` | A document's selection and wording, resolved into exactly what the page shows; `TEMPLATE` |
 | `@carnet/core/paper`, `/paper.css` | The "Classique" A4 template: `CvPaper`, `LetterPaper` |
 | `@carnet/core/text`, `/format`, `/labels`, `/names` | Multilingual texts (`Record<Lang, string>`), French spacing, `Intl` dates/places/links, document labels (FR, EN, NL, DE), file names |
-| `@carnet/core/tokens.css`, `/icon`, `/papicons`, `/cn` | Design tokens, Papicons, class merging |
+| `@carnet/core/reset.css`, `/tokens.css`, `/base.css`, `/icon.css` | Shared CSS foundation (`@layer reset, tokens, base, core`) |
+| `@carnet/core/icon`, `/papicons`, `/cn` | Papicons and zero-dependency class joining |
 | `@carnet/core/consent` | The visitor's choice about analytics: storage, Global Privacy Control, the consent card's behaviour |
 | `@carnet/core/profile.schema.json` | The format as a JSON Schema, generated from the code |
 
@@ -152,17 +153,28 @@ template and its version. Sent documents keep the version they were printed
 with, so a change that moves text on the page gets a new version, and the old
 one stays.
 
-## Design tokens
+## Design tokens and CSS layers
 
-`tokens.css` holds what both apps share: the colour palette in light and dark
-(each app gives the colours its own utility names), the dark variant and the
-motion curve. `paper.css` holds the documents' fixed fonts and colours, the
-same in light and dark. An app imports both after Tailwind and adds this
-package as a `@source`, so that the classes used here are generated:
+`@carnet/core` provides the shared CSS foundation across four cascade layers
+(`reset`, `tokens`, `base`, `core`), leaving `primitives` and `features` for
+each app's CSS Modules:
+
+- `reset.css`: minimal modern reset inside `@layer reset` (plus unlayered `[hidden]`).
+- `tokens.css`: the warm paper/ink/accent OKLCH palette in light and `.dark`,
+  elevation shadows, focus rings and `--ease-out`.
+- `base.css`: document defaults, `.sr-only`, focus outlines and unlayered
+  `prefers-reduced-motion`.
+- `icon.css` and `paper.css`: icon sizing and fixed light-mode document styling
+  for `CvPaper` / `LetterPaper`.
+
+An app declares the shared layer order and imports them from its root stylesheet:
 
 ```css
-@import "tailwindcss";
+@layer reset, tokens, base, core, primitives, features;
+
+@import "@carnet/core/reset.css";
 @import "@carnet/core/tokens.css";
+@import "@carnet/core/base.css";
+@import "@carnet/core/icon.css";
 @import "@carnet/core/paper.css";
-@source "../../../packages/core/src";
 ```

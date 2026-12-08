@@ -11,6 +11,7 @@ import { toast } from "~/components/overlays";
 import { Button } from "~/components/ui";
 import { t, tPlural } from "~/i18n";
 import type { Doc } from "~/lib/types";
+import styles from "./editor.module.css";
 
 /** `apply` takes the document with the accepted changes. */
 export function useProposals(
@@ -89,11 +90,11 @@ export function ReviewBar({
   onRejectAll: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-proposal/30 bg-proposal/8 px-4 py-2 text-ink">
-      <Icon name="sparkles" size="sm" className="text-proposal" />
+    <div className={styles.reviewBar}>
+      <Icon name="sparkles" size="sm" className={styles.reviewIcon} />
       {tPlural("ai.proposedOnPage", count)}
       <Button size="sm" variant="primary" icon="check" onClick={onAcceptAll}>
-        {t("editor.acceptAll")}
+        {t("ai.acceptAll")}
       </Button>
       <Button size="sm" variant="ghost" onClick={onRejectAll}>
         {t("editor.refuseAll")}
@@ -156,24 +157,24 @@ export function ProposalControls({
       {places.map((p) => (
         <div
           key={p.id}
-          className="absolute z-20 flex animate-pop flex-col gap-0.5 rounded-md border border-proposal/40 bg-surface p-0.5 shadow-md"
+          className={styles.proposalControls}
           style={{ top: p.top, left: Math.max(4, p.left) }}
         >
           <button
             type="button"
             onClick={() => onAccept(p.id)}
-            title={t("editor.accept", { label: p.label })}
-            aria-label={t("editor.accept", { label: p.label })}
-            className="flex size-7 items-center justify-center rounded-xs text-green transition-colors hover:bg-green-soft"
+            title={t("ai.accept", { label: p.label })}
+            aria-label={t("ai.accept", { label: p.label })}
+            className={styles.proposalAccept}
           >
             <Icon name="check" size="sm" />
           </button>
           <button
             type="button"
             onClick={() => onReject(p.id)}
-            title={t("editor.refuse", { label: p.label })}
-            aria-label={t("editor.refuse", { label: p.label })}
-            className="flex size-7 items-center justify-center rounded-xs text-red transition-colors hover:bg-red-soft"
+            title={t("ai.refuse", { label: p.label })}
+            aria-label={t("ai.refuse", { label: p.label })}
+            className={styles.proposalReject}
           >
             <Icon name="x" size="sm" />
           </button>

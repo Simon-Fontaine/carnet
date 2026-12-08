@@ -1,13 +1,6 @@
-/* Shared by the portfolio (apps/portfolio/src/app/globals.css) and Carnet
-   (apps/carnet/src/styles.css). */
-
-/* Dark mode follows a `.dark` class on <html>, set before the first paint by
-   each app's inline theme script. */
-@custom-variant dark (&:where(.dark, .dark *));
-
-/* The palette: warm paper, ink, one accent, and a few colours for statuses.
-   Each app names these its own way (its `@theme inline`). Text colours meet
-   WCAG AA on the backgrounds in both themes.
+/* Shared palette, elevation and motion tokens for Carnet and the portfolio.
+   Dark mode follows a `.dark` class on <html>, set before first paint by each
+   app's theme bootstrap script.
 
    bg       the page
    surface  cards, above the page; sunken: wells, below it
@@ -15,68 +8,91 @@
    line     borders (line-strong: a firmer one)
    ink      text (ink-2, ink-3: quieter)
    accent   what can be acted on, or where you are (accent-ink: text on it)
-   desk     behind a document; shadow-rgb: the colour of shadows */
-:root {
-  --bg: oklch(0.982 0.005 85);
-  --surface: oklch(1 0 0);
-  --sunken: oklch(0.962 0.007 85);
-  --hover: oklch(0.944 0.009 85);
-  --line: oklch(0.905 0.009 85);
-  --line-strong: oklch(0.83 0.012 80);
-  --ink: oklch(0.235 0.012 60);
-  --ink-2: oklch(0.47 0.013 60);
-  --ink-3: oklch(0.56 0.011 65);
-  --accent: oklch(0.555 0.16 39);
-  --accent-hover: oklch(0.5 0.155 39);
-  --accent-ink: oklch(0.99 0.005 85);
-  --accent-soft: oklch(0.955 0.03 45);
-  --accent-line: oklch(0.84 0.08 42);
-  --blue: oklch(0.5 0.13 255);
-  --blue-soft: oklch(0.955 0.022 250);
-  --violet: oklch(0.5 0.15 300);
-  --violet-soft: oklch(0.955 0.025 300);
-  --amber: oklch(0.52 0.12 65);
-  --amber-soft: oklch(0.96 0.045 85);
-  --green: oklch(0.5 0.12 155);
-  --green-soft: oklch(0.955 0.035 155);
-  --red: oklch(0.53 0.18 27);
-  --red-soft: oklch(0.955 0.025 25);
-  --desk: oklch(0.93 0.008 80);
-  --shadow-rgb: 40 28 12;
-  color-scheme: light;
-}
+   desk     behind a document; shadow-rgb: the colour of shadows
+   plate    behind a picture made for a white page: white in both themes */
+@layer tokens {
+  :root {
+    --bg: oklch(0.982 0.005 85);
+    --surface: oklch(1 0 0);
+    --sunken: oklch(0.962 0.007 85);
+    --hover: oklch(0.944 0.009 85);
+    --line: oklch(0.905 0.009 85);
+    --line-strong: oklch(0.83 0.012 80);
+    --ink: oklch(0.235 0.012 60);
+    --ink-2: oklch(0.45 0.013 60);
+    --ink-3: oklch(0.505 0.012 65);
+    --accent: oklch(0.535 0.16 39);
+    --accent-hover: oklch(0.48 0.155 39);
+    --accent-ink: oklch(0.99 0.005 85);
+    --accent-soft: oklch(0.962 0.026 45);
+    --accent-line: oklch(0.84 0.08 42);
+    --blue: oklch(0.5 0.13 255);
+    --blue-soft: oklch(0.955 0.022 250);
+    --violet: oklch(0.5 0.15 300);
+    --violet-soft: oklch(0.955 0.025 300);
+    --amber: oklch(0.52 0.12 65);
+    --amber-soft: oklch(0.96 0.045 85);
+    --green: oklch(0.5 0.12 155);
+    --green-soft: oklch(0.955 0.035 155);
+    --red: oklch(0.53 0.18 27);
+    --red-soft: oklch(0.955 0.025 25);
+    --red-press: oklch(0.47 0.17 27);
+    --desk: oklch(0.93 0.008 80);
+    --plate: oklch(1 0 0);
+    --shadow-rgb: 40 28 12;
+    /* One motion curve for both apps: a quick start and a soft landing. */
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* How much a button gives under a press or a tap. */
+    --press-scale: 0.97;
+    color-scheme: light;
+  }
 
-.dark {
-  --bg: oklch(0.19 0.006 60);
-  --surface: oklch(0.222 0.007 60);
-  --sunken: oklch(0.168 0.006 60);
-  --hover: oklch(0.265 0.008 60);
-  --line: oklch(0.295 0.008 60);
-  --line-strong: oklch(0.37 0.01 60);
-  --ink: oklch(0.93 0.008 85);
-  --ink-2: oklch(0.73 0.01 75);
-  --ink-3: oklch(0.62 0.01 70);
-  --accent: oklch(0.75 0.13 50);
-  --accent-hover: oklch(0.81 0.12 54);
-  --accent-ink: oklch(0.2 0.02 50);
-  --accent-soft: oklch(0.3 0.05 45);
-  --accent-line: oklch(0.47 0.1 45);
-  --blue: oklch(0.77 0.1 250);
-  --blue-soft: oklch(0.29 0.04 250);
-  --violet: oklch(0.77 0.11 300);
-  --violet-soft: oklch(0.29 0.045 300);
-  --amber: oklch(0.82 0.11 80);
-  --amber-soft: oklch(0.3 0.045 75);
-  --green: oklch(0.77 0.11 155);
-  --green-soft: oklch(0.29 0.04 155);
-  --red: oklch(0.74 0.14 25);
-  --red-soft: oklch(0.3 0.06 25);
-  --desk: oklch(0.15 0.005 60);
-  --shadow-rgb: 0 0 0;
-  color-scheme: dark;
-}
+  .dark {
+    --bg: oklch(0.19 0.006 60);
+    --surface: oklch(0.222 0.007 60);
+    --sunken: oklch(0.168 0.006 60);
+    --hover: oklch(0.265 0.008 60);
+    --line: oklch(0.295 0.008 60);
+    --line-strong: oklch(0.37 0.01 60);
+    --ink: oklch(0.93 0.008 85);
+    --ink-2: oklch(0.75 0.01 75);
+    --ink-3: oklch(0.675 0.01 72);
+    --accent: oklch(0.75 0.13 50);
+    --accent-hover: oklch(0.81 0.12 54);
+    --accent-ink: oklch(0.2 0.02 50);
+    --accent-soft: oklch(0.3 0.05 45);
+    --accent-line: oklch(0.47 0.1 45);
+    --blue: oklch(0.77 0.1 250);
+    --blue-soft: oklch(0.29 0.04 250);
+    --violet: oklch(0.77 0.11 300);
+    --violet-soft: oklch(0.29 0.045 300);
+    --amber: oklch(0.82 0.11 80);
+    --amber-soft: oklch(0.3 0.045 75);
+    --green: oklch(0.77 0.11 155);
+    --green-soft: oklch(0.29 0.04 155);
+    --red: oklch(0.74 0.14 25);
+    --red-soft: oklch(0.3 0.06 25);
+    --red-press: oklch(0.68 0.14 25);
+    --desk: oklch(0.15 0.005 60);
+    --plate: oklch(1 0 0);
+    --shadow-rgb: 0 0 0;
+    color-scheme: dark;
+  }
 
-@theme {
-  /* One motion curve for both: a quick start and a soft landing. */
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Computed on both :root and .dark so shadow/ring tokens always match the active theme. */
+  :root,
+  .dark {
+    --shadow-sm: 0 1px 2px rgb(var(--shadow-rgb) / 0.06);
+    --shadow-md:
+      0 6px 20px -6px rgb(var(--shadow-rgb) / 0.16),
+      0 1px 3px rgb(var(--shadow-rgb) / 0.08);
+    --shadow-lg:
+      0 18px 48px -12px rgb(var(--shadow-rgb) / 0.3),
+      0 2px 6px rgb(var(--shadow-rgb) / 0.08);
+    --shadow-paper:
+      0 1px 2px rgb(var(--shadow-rgb) / 0.08),
+      0 10px 30px -8px rgb(var(--shadow-rgb) / 0.18);
+    --focus-ring: color-mix(in oklch, var(--accent) 25%, transparent);
+    --focus-ring-danger: color-mix(in oklch, var(--red) 25%, transparent);
+  }
 }

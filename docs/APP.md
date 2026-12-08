@@ -20,9 +20,10 @@ apps); publishing the core to npm (versioning ceremony for two consumers).
 ## 2. Carnet is plain static files
 
 No server ever touches a visitor's data, so Carnet is a Vite and React
-single-page app: Tailwind, a small router over the History API, a store of
-module state read through `useSyncExternalStore`, and a hand-written service
-worker. A library comes in only where it clearly beats custom code:
+single-page app: native layered CSS Modules (`@layer`, OKLCH custom properties,
+CSS nesting), a small router over the History API, a store of module state read
+through `useSyncExternalStore`, and a hand-written service worker. A library
+comes in only where it clearly beats custom code:
 
 - the browser's Popover API for every floating panel (top layer, click
   outside, Escape, focus return), placed by `@floating-ui/dom`, which stays
@@ -35,10 +36,13 @@ worker. A library comes in only where it clearly beats custom code:
 *Rejected:* Next.js (a static export still inlines bootstrap scripts, which
 rules out a strict CSP without per-request nonces, and nonces need a server;
 pages for ids that exist only in the visitor's browser cannot be pre-built);
-react-router (a dependency for a dozen routes); zustand (it would replace
-fifteen lines); Base UI and Radix (their portals and layering fight native
-dialogs and the top layer, for more weight); vite-plugin-pwa and Workbox (a
-large toolchain for one app shell).
+Tailwind CSS and `tailwind-merge` (modern native CSS — `@layer`, custom
+properties, CSS nesting, `color-mix()` — plus CSS Modules give deterministic
+cascade order, automatic per-route CSS code-splitting and zero styling
+dependencies); react-router (a dependency for a dozen routes); zustand (it
+would replace fifteen lines); Base UI and Radix (their portals and layering
+fight native dialogs and the top layer, for more weight); vite-plugin-pwa and
+Workbox (a large toolchain for one app shell).
 
 ## 3. Offline
 

@@ -1,0 +1,49 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Hover-preview + click-to-pin info popover for progressive disclosure. */
+@layer primitives {
+  .wrap {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .inline {
+    margin-block: -0.25rem;
+  }
+
+  .trigger {
+    color: var(--ink-3);
+
+    &[data-open] {
+      background-color: var(--hover);
+      color: var(--ink);
+    }
+
+    &[data-pinned] {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+  }
+
+  .panel {
+    width: min(21rem, calc(100vw - 2rem));
+    padding: 0.75rem 0.875rem;
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+
+  .title {
+    margin-bottom: 0.375rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}

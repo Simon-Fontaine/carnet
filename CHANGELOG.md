@@ -1,7 +1,35 @@
 # Changelog
 
 Newest first. Versions follow [semantic versioning](https://semver.org): a
-feature bumps the minor version (v1.1.0), a fix the patch version (v1.0.1).
+change to the data format bumps the major version (v2.0.0), a feature the
+minor version (v1.1.0), a fix the patch version (v1.0.1).
+
+## v2.0.0 – 2026-12-08
+
+### Carnet (`apps/carnet`)
+
+- Data format 2: a photo is stored once, and the documents you send share
+  their saved copies. Data, backups and sync folders from v1 upgrade on first
+  open, and a copy of the v1 data is kept.
+- Redesigned landing, welcome, Settings and application pages.
+- Side panels you can resize and collapse, each remembering its width.
+- Editing on phones, switching between a CV and its letter in the editor, the
+  offer beside the document, and Ctrl/⌘ K to jump anywhere. Shortcut hints
+  show ⌘ on a Mac.
+- A phone field with country codes; a number left unfinished goes back to the
+  saved one.
+- The assistant keeps one history of its proposals, with Undo, and is told
+  when you undo a change you accepted. Its privacy filter is stricter.
+- Two open tabs no longer write over each other: each picks up the other's
+  changes.
+- Sturdier storage, sync and offline updates, and faster loading. The service
+  worker opens files such as `/profile.schema.json` instead of the app.
+- The rename dialog names the file it will create, and the letter's Date label
+  is translated.
+
+### Portfolio (`apps/portfolio`)
+
+- Native CSS instead of Tailwind; the public CV prints exactly as before.
 
 ## v1.0.2 – 2026-12-06
 

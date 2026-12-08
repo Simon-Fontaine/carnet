@@ -17,10 +17,11 @@ import {
 } from "~/lib/actions";
 import { followUpAsk, openAssistant } from "~/lib/assistant";
 import type { Activity, Application, NextStep } from "~/lib/types";
+import styles from "./today.module.css";
 
 export function DueActions({ id, next }: { id: string; next: NextStep }) {
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <div className={styles.actionGroup}>
       <PostponeMenu applicationId={id} next={next} align="end" />
       <Button
         size="sm"
@@ -41,7 +42,7 @@ export function DueActions({ id, next }: { id: string; next: NextStep }) {
 export function QuietActions({ application }: { application: Application }) {
   const { id } = application;
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <div className={styles.actionGroup}>
       <Button
         size="sm"
         variant="ghost"
@@ -88,10 +89,9 @@ export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
   };
 
   return (
-    <span ref={setAnchor} className="inline-flex shrink-0">
+    <span ref={setAnchor} className={styles.outcomeWrap}>
       <Button
         size="sm"
-        variant="ghost"
         popoverTarget={pop.id}
         aria-expanded={pop.open}
         onClick={() => setText(activity.outcome)}
@@ -105,11 +105,11 @@ export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
         role="dialog"
         label={t("report.doc.col.outcome")}
         autoFocus
-        className="w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-line bg-surface p-3 shadow-lg"
+        className={styles.outcomePopover}
       >
         {(close) => (
           <form
-            className="flex flex-col gap-2"
+            className={styles.outcomeForm}
             onSubmit={(e) => {
               e.preventDefault();
               save(close);
@@ -117,7 +117,7 @@ export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
           >
             <label
               htmlFor={`${pop.id}-outcome`}
-              className="text-sm font-medium text-ink-2"
+              className={styles.outcomeLabel}
             >
               {t("today.whatCameOfIt")}
             </label>
@@ -134,7 +134,7 @@ export function CompleteOutcomeButton({ activity }: { activity: Activity }) {
                 }
               }}
             />
-            <div className="flex justify-end gap-1.5">
+            <div className={styles.outcomeFooter}>
               <Button size="sm" variant="ghost" onClick={close}>
                 {t("common.cancel")}
               </Button>

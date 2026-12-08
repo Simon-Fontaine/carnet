@@ -1,0 +1,166 @@
+/* Minimal modern CSS reset shared by Carnet and the portfolio inside `@layer reset`. */
+@layer reset {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    /* No blue flash on tap in mobile browsers: controls give their own
+       :active feedback. Inherited by everything. */
+    -webkit-tap-highlight-color: transparent;
+    tab-size: 4;
+  }
+
+  body {
+    margin: 0;
+    line-height: inherit;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  p,
+  figure,
+  blockquote,
+  dl,
+  dd,
+  pre,
+  hr {
+    margin: 0;
+  }
+
+  hr {
+    height: 0;
+    color: inherit;
+    border: 0;
+    border-top: 1px solid currentColor;
+  }
+
+  ol,
+  ul,
+  menu {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  b,
+  strong {
+    font-weight: bolder;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(
+      --font-mono,
+      ui-monospace,
+      "Cascadia Mono",
+      Consolas,
+      monospace
+    );
+    font-size: 1em;
+  }
+
+  small {
+    font-size: 80%;
+  }
+
+  table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+
+  button,
+  input,
+  optgroup,
+  select,
+  textarea {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  button,
+  select {
+    text-transform: none;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  img,
+  svg,
+  video,
+  canvas,
+  audio,
+  iframe,
+  embed,
+  object {
+    display: block;
+    vertical-align: middle;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  dialog {
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: transparent;
+  }
+
+  [popover] {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: transparent;
+    inset: auto;
+  }
+}
+
+/* Unlayered so [hidden] beats layered component display rules without !important. */
+[hidden]:where(:not([hidden="until-found"])) {
+  display: none;
+}

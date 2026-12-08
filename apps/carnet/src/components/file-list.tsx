@@ -8,9 +8,18 @@
 import { cn } from "@carnet/core/cn";
 import { useRef, useState, useTransition } from "react";
 import { locale, t, tPlural } from "~/i18n";
-import { deleteFile, renameFile, restoreFile, uploadFile } from "~/lib/actions";
+import {
+  addToLibrary,
+  deleteFile,
+  nameFromLabel,
+  renameFile,
+  restoreFile,
+  uploadFile,
+} from "~/lib/actions";
 import { downloadFile, openFile } from "~/lib/files";
-import type { FileRecord } from "~/lib/types";
+import { useStore } from "~/lib/store";
+import { type FileRecord, fileDocumentId, isLibraryFile } from "~/lib/types";
+import styles from "./file-list.module.css";
 import { Icon } from "./icons";
 import {
   attempt,
@@ -65,7 +74,9 @@ function RenameDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  const owner = useStore().profile.name;
   const [label, setLabel] = useState(file.label);
+  const name = nameFromLabel(owner, file, label.trim() || file.label);
   const save = () =>
     attempt(() => {
       renameFile(file.id, label);
@@ -76,7 +87,7 @@ function RenameDialog({
       open={open}
       onClose={onClose}
       title={t("common.rename")}
-      description={t("fileList.theFileWillBeNamed")}
+      description={name && t("fileList.theFileWillBeNamed", { name })}
       width="sm"
       footer={
         <>
@@ -92,7 +103,7 @@ function RenameDialog({
       <Input
         autoFocus
         value={label}
-        className="w-full"
+        className={styles.renameInput}
         onChange={(e) => setLabel(e.target.value)}
         aria-label={t("fileList.name")}
         onKeyDown={(e) => e.key === "Enter" && label.trim() && save()}
@@ -102,30 +113,29 @@ function RenameDialog({
 }
 
 function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
+  const store = useStore();
   const input = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const [renaming, setRenaming] = useState(false);
   const toAdd = !file.sha;
+  const canSaveToLibrary =
+    !toAdd &&
+    !isLibraryFile(file) &&
+    !fileDocumentId(file) &&
+    !store.files.some((f) => isLibraryFile(f) && f.sha === file.sha);
 
   return (
-    <li className="group flex items-center gap-3 py-2">
-      <span
-        className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-md",
-          toAdd
-            ? "border border-dashed border-line-strong text-ink-3"
-            : "bg-sunken text-ink-3",
-        )}
-      >
+    <li className={styles.row}>
+      <span data-missing={toAdd ? "" : undefined} className={styles.iconBox}>
         <Icon name={toAdd ? "upload" : "link"} size="sm" />
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="truncate font-medium">{file.label}</div>
-        <div className="truncate text-sm text-ink-3">
+      <div className={styles.body}>
+        <div className={styles.label}>{file.label}</div>
+        <div className={styles.meta}>
           {toAdd
             ? waiting > 1
               ? tPlural("fileList.pdfToAddForApps", waiting)
-              : file.documentId
+              : fileDocumentId(file)
                 ? t("fileList.thePdfYouSentTo")
                 : t("fileList.pdfToAdd")
             : [file.name, formatSize(file.size)].filter(Boolean).join(" · ")}
@@ -189,7 +199,24 @@ function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
                 {t("fileList.download")}
               </MenuItem>
             )}
-            {!file.documentId && (
+            {canSaveToLibrary && (
+              <MenuItem
+                icon="folder"
+                onSelect={() => {
+                  close();
+                  attempt(() => {
+                    const added = addToLibrary(file.id);
+                    if (added)
+                      undoToast(t("fileList.addedToReusableAttachments"), () =>
+                        deleteFile(added.id),
+                      );
+                  });
+                }}
+              >
+                {t("fileList.keepForFutureSends")}
+              </MenuItem>
+            )}
+            {!fileDocumentId(file) && (
               <MenuItem
                 icon="pen"
                 onSelect={() => {
@@ -233,14 +260,14 @@ export function FileList({
   waitingByLabel,
   className,
 }: {
-  files: FileRecord[];
+  files: readonly FileRecord[];
   /** How many records, in all the data, wait for a file with each label. */
   waitingByLabel: Record<string, number>;
   className?: string;
 }) {
   if (!files.length) return null;
   return (
-    <ul className={cn("divide-y divide-line", className)}>
+    <ul className={cn(styles.list, className)}>
       {files.map((file) => (
         <FileRow
           key={file.id}

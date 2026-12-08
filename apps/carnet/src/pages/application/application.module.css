@@ -1,0 +1,498 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Application detail page: header, status menu, layout, cards, and send dialog. */
+@layer features {
+  .backLink {
+    margin-bottom: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-2);
+    transition: color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--ink);
+      }
+    }
+  }
+
+  .header {
+    margin-bottom: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    column-gap: 1.5rem;
+    row-gap: 1rem;
+  }
+
+  .headerMain {
+    min-width: 0;
+  }
+
+  .title {
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    line-height: var(--leading-2xl);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    overflow-wrap: break-word;
+  }
+
+  .subtitle {
+    margin-top: 0.25rem;
+    font-size: var(--text-md);
+    line-height: var(--leading-md);
+    color: var(--ink-2);
+  }
+
+  .offerLink {
+    margin-left: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--accent);
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .description {
+    margin-top: 0.75rem;
+    max-width: 42rem;
+    color: var(--ink-2);
+  }
+
+  .headerActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .statusBtn {
+    display: flex;
+    height: 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    padding-inline: 0.625rem;
+    box-shadow: var(--shadow-sm);
+    transition: border-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--line-strong);
+      }
+    }
+  }
+
+  .statusDot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+  }
+
+  .statusLabel {
+    font-weight: 500;
+  }
+
+  .statusChevron {
+    color: var(--ink-3);
+  }
+
+  .statusOption {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .statusCheck {
+    margin-left: auto;
+    color: var(--accent);
+  }
+
+  .closedBanner {
+    margin-bottom: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-lg);
+    background-color: var(--sunken);
+    padding: 0.625rem 1rem;
+    color: var(--ink-2);
+  }
+
+  .layoutWrap {
+    container-type: inline-size;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 1.5rem;
+
+    @container (width >= 52rem) {
+      grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 0.95fr);
+    }
+  }
+
+  .mainCol {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1.5rem;
+
+    @container (width >= 52rem) {
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
+
+  .sideCol {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1.5rem;
+
+    @container (width >= 52rem) {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  }
+
+  /* NextStepCard */
+  .nextForm {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .nextFormActions {
+    margin-top: 0.25rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .nextNote {
+    font-weight: 500;
+  }
+
+  .nextDate {
+    margin-top: 0.125rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-2);
+
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+
+  .nextActions {
+    margin-top: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .planBtn {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: left;
+    color: var(--ink-2);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--ink);
+      }
+    }
+  }
+
+  /* DocumentsCard */
+  .docList {
+    margin-bottom: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .docItem {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 1rem;
+    row-gap: 0.5rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--line);
+    padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+    transition:
+      border-color var(--duration-color),
+      background-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--line-strong);
+        background-color: var(--bg);
+
+        & .docOpenHint {
+          color: var(--accent);
+        }
+      }
+    }
+  }
+
+  .docThumb {
+    display: none;
+
+    @media (min-width: 40rem) {
+      display: block;
+    }
+  }
+
+  .docInfo {
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+
+  .docLink {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+  }
+
+  .docMeta {
+    margin-top: 0.125rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-2);
+  }
+
+  .faint {
+    color: var(--ink-3);
+  }
+
+  .attachBtn {
+    position: relative;
+    z-index: 10;
+  }
+
+  .docActions {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .docOpenHint {
+    display: none;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    font-weight: 500;
+    color: var(--ink-2);
+
+    @media (min-width: 40rem) {
+      display: flex;
+    }
+  }
+
+  .docCreateRow {
+    margin-bottom: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .docMenuScroll {
+    max-height: 20rem;
+    overflow-y: auto;
+  }
+
+  .fileGroupLabel {
+    margin-bottom: 0.25rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+
+  .proofsGroup {
+    margin-top: 0.75rem;
+  }
+
+  /* DetailsCard */
+  .detailsBody {
+    container-type: inline-size;
+    padding: 0.75rem 1.25rem 1.25rem;
+  }
+
+  .detailsGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem 1.5rem;
+
+    @container (width >= 28rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .detailsSpan {
+    @container (width >= 28rem) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .urlDisplay {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--accent);
+  }
+
+  /* SendDialog */
+  .sendStack {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .sendTwoCol {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+
+    @media (min-width: 40rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .sendLegend {
+    margin-bottom: 0.5rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+
+  .sendBox {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--line);
+    padding: 0.75rem;
+  }
+
+  .sendItem {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .sendTemplateRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .sendTemplateSelect {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .sendHint {
+    margin-top: 0.375rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+
+  .sendFaintSm {
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+
+  .sendStrong {
+    font-weight: 500;
+  }
+
+  .pdfPicker {
+    margin-left: 1.5rem;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+  }
+
+  .pdfCheck {
+    color: var(--green);
+  }
+
+  .pdfName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink-2);
+  }
+
+  .pdfRemove {
+    color: var(--ink-3);
+    text-underline-offset: 2px;
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .pdfAttach {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--ink-2);
+    text-underline-offset: 2px;
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+    }
+  }
+}

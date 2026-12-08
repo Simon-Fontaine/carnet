@@ -2,12 +2,13 @@
  * What needs the visitor's attention whatever the page: demo data, an old
  * backup, the sync folder, a failed save, a new version of Carnet.
  */
+import { cn } from "@carnet/core/cn";
 import { type ReactNode, useEffect, useState } from "react";
 import { t } from "~/i18n";
 import { downloadBackup } from "~/lib/backup";
 import { addDays, daysBetween, today } from "~/lib/dates";
 import { setMeta, useMeta } from "~/lib/meta";
-import { useStore } from "~/lib/store";
+import { useStore, useStoreStatus } from "~/lib/store";
 import {
   keepBrowserVersion,
   reconnect,
@@ -16,6 +17,7 @@ import {
 } from "~/lib/sync";
 import { navigate } from "~/router";
 import { Icon, type IconName } from "./icons";
+import styles from "./notices.module.css";
 import { Dialog, toast, toastError, undoToast } from "./overlays";
 import { Button } from "./ui";
 
@@ -36,31 +38,23 @@ function Notice({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={
-        tone === "error"
-          ? "border-b border-red/30 bg-red-soft print:hidden"
-          : tone === "warning"
-            ? "border-b border-amber/30 bg-amber-soft print:hidden"
-            : "border-b border-line bg-sunken print:hidden"
-      }
+      data-tone={tone}
+      className={styles.notice}
     >
-      <div className="mx-auto flex max-w-300 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-10">
-        <p className="flex min-w-0 flex-1 basis-72 items-start gap-2.5 text-base">
+      <div className={styles.inner}>
+        <p className={styles.message}>
           <Icon
             name={icon}
-            className={
+            className={cn(
+              styles.icon,
               tone === "error"
-                ? "mt-0.5 text-red"
-                : tone === "warning"
-                  ? "mt-0.5 text-amber"
-                  : "mt-0.5 text-ink-3"
-            }
+                ? styles.iconError
+                : tone === "warning" && styles.iconWarning,
+            )}
           />
-          <span className="min-w-0">{children}</span>
+          <span className={styles.text}>{children}</span>
         </p>
-        {actions && (
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
-        )}
+        {actions && <div className={styles.actions}>{actions}</div>}
       </div>
     </div>
   );
@@ -77,21 +71,6 @@ function useWorkerUpdate() {
   return waiting;
 }
 
-function useSaveError() {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const failedNow = () => setFailed(true);
-    const savedNow = () => setFailed(false);
-    window.addEventListener("carnet:save-error", failedNow);
-    window.addEventListener("carnet:save-ok", savedNow);
-    return () => {
-      window.removeEventListener("carnet:save-error", failedNow);
-      window.removeEventListener("carnet:save-ok", savedNow);
-    };
-  }, []);
-  return failed;
-}
-
 async function run(action: () => Promise<unknown>) {
   try {
     await action();
@@ -102,9 +81,9 @@ async function run(action: () => Promise<unknown>) {
 
 export function Notices() {
   const store = useStore();
+  const { saveError: saveFailed } = useStoreStatus();
   const meta = useMeta();
   const update = useWorkerUpdate();
-  const saveFailed = useSaveError();
   const [busy, setBusy] = useState("");
   const [confirmDemo, setConfirmDemo] = useState(false);
 
@@ -191,12 +170,12 @@ export function Notices() {
             busy={busy === "sync"}
             onClick={act("sync", async () => {
               if (!(await reconnect()))
-                toast(t("notices.accessNotAllowed"), {
+                toast(t("settings.accessNotAllowed"), {
                   tone: "error",
                 });
             })}
           >
-            {t("notices.reconnect")}
+            {t("settings.reconnect")}
           </Button>
         }
       >
@@ -312,14 +291,14 @@ export function Notices() {
         {last
           ? t("notices.lastBackupDaysAgo", { since })
           : t("notices.youHaventMadeABackup")}{" "}
-        <span className="text-ink-2">{t("notices.yourDataIsOnlyIn")}</span>
+        <span className={styles.muted}>{t("notices.yourDataIsOnlyIn")}</span>
       </Notice>,
     );
 
   if (notices.length === 0) return null;
   return (
     <>
-      <div className="flex flex-col">{notices}</div>
+      <div className={styles.stack}>{notices}</div>
       <Dialog
         open={confirmDemo}
         onClose={() => setConfirmDemo(false)}
@@ -345,7 +324,9 @@ export function Notices() {
           </>
         }
       >
-        <p className="text-ink-2">{t("notices.theFictionalDataAndAnything")}</p>
+        <p className={styles.muted}>
+          {t("notices.theFictionalDataAndAnything")}
+        </p>
       </Dialog>
     </>
   );

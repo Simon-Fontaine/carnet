@@ -17,7 +17,8 @@ import { toastError, undoToast } from "~/components/overlays";
 import { t } from "~/i18n";
 import { adoptBullet, adoptWordings, saveProfile } from "~/lib/actions";
 import { getStore } from "~/lib/store";
-import type { CvDoc, Lang, Profile } from "~/lib/types";
+import type { CvDoc, Doc, Lang, Profile } from "~/lib/types";
+import styles from "./editor.module.css";
 
 /** The text being edited on the page, and its block. */
 export interface Focus {
@@ -26,8 +27,21 @@ export interface Focus {
   el: HTMLElement;
 }
 
-const btn =
-  "flex h-6 items-center gap-1 rounded-xs px-2 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink";
+/** Whether TextToolbar has actions to display for the currently focused CV field. */
+export function hasTextToolbar(
+  focus: Focus | null,
+  view: CvView | null,
+  doc: Doc,
+): boolean {
+  if (!focus || !view || doc.kind !== "cv") return false;
+  const field = fieldByKey(view, focus.field.key) ?? focus.field;
+  const bullet = /:b:(.+)$/.exec(field.key)?.[1];
+  const local = Boolean(bullet && isLocal(bullet));
+  const showReset = field.adapted && !local;
+  const canAdopt =
+    !doc.frozen && (field.adapted || (local && field.value.trim() !== ""));
+  return Boolean(showReset || bullet || canAdopt);
+}
 
 export function TextToolbar({
   focus,
@@ -118,14 +132,14 @@ export function TextToolbar({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: keeps the caret in the text while clicking the pill
     <div
-      className="absolute z-20 flex animate-pop items-center gap-0.5 rounded-md border border-line bg-surface p-0.5 shadow-md"
+      className={styles.textToolbar}
       style={{ top, left }}
       onMouseDown={(e) => e.preventDefault()}
     >
       {showReset && (
         <button
           type="button"
-          className={btn}
+          className={styles.toolbarBtn}
           title={t("editor.resetToProfileText")}
           onClick={() => {
             updateCv((d) => cvEdit.resetText(d, field.key, lang));
@@ -139,7 +153,7 @@ export function TextToolbar({
       {canAdopt && (
         <button
           type="button"
-          className={btn}
+          className={styles.toolbarBtn}
           title={t("editor.saveThisWordingToYour")}
           onClick={adopt}
         >
@@ -150,10 +164,10 @@ export function TextToolbar({
       {bullet && (
         <button
           type="button"
-          className={cn(btn, "hover:bg-red-soft hover:text-red")}
+          className={cn(styles.toolbarBtn, styles.toolbarBtnDanger)}
           title={
             local
-              ? t("editor.deleteThisPoint")
+              ? t("profile.deleteThisPoint")
               : t("editor.removeThisPointFromThis")
           }
           onClick={() => {

@@ -6,6 +6,7 @@ import { defaultLocale, locales } from "@/i18n/config";
 import { themeScript } from "@/lib/theme";
 import { fontVariables } from "./fonts";
 import "./globals.css";
+import styles from "./layout.module.css";
 
 /*
  * 404 page for every unknown URL (including /fr/… and /en/…).
@@ -30,28 +31,17 @@ export default function GlobalNotFound() {
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static theme bootstrap (no user input). */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="bg-background font-sans text-body text-foreground antialiased">
-        <main
-          className={cn(
-            container,
-            "flex min-h-svh flex-col items-center justify-center gap-12 py-16 text-center",
-          )}
-        >
-          <p className="font-display text-xl font-bold text-accent">404</p>
+      <body>
+        <main className={cn(container, styles.notFound)}>
+          <p className={styles.notFoundCode}>404</p>
           {locales.map((locale, index) => {
             const Heading = index === 0 ? "h1" : "h2";
             return (
-              <div
-                key={locale}
-                lang={locale}
-                className="flex flex-col items-center gap-4"
-              >
-                <Heading className="text-4xl sm:text-5xl">
+              <div key={locale} lang={locale} className={styles.notFoundLocale}>
+                <Heading className={styles.statusHeading}>
                   {e.notFoundTitle[locale]}
                 </Heading>
-                <p className="max-w-md text-muted-foreground">
-                  {e.notFoundText[locale]}
-                </p>
+                <p className={styles.statusText}>{e.notFoundText[locale]}</p>
                 <a
                   href={`/${locale}`}
                   className={buttonClass(index === 0 ? "primary" : "secondary")}

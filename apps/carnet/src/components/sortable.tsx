@@ -22,6 +22,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { t } from "~/i18n";
+import { prefersReducedMotion } from "~/lib/media";
 
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
@@ -46,7 +47,7 @@ function Item({
   } = useSortable({ id, disabled });
   const style: CSSProperties = {
     transform: CSS.Translate.toString(transform),
-    transition,
+    transition: prefersReducedMotion() ? undefined : transition,
     position: "relative",
     zIndex: isDragging ? 10 : undefined,
   };

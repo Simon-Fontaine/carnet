@@ -11,6 +11,7 @@ import {
   useRef,
 } from "react";
 import { saveDoc } from "~/lib/actions";
+import { deepEqual } from "~/lib/rebase";
 import { useStore } from "~/lib/store";
 import type { Doc } from "~/lib/types";
 
@@ -18,6 +19,19 @@ interface History {
   past: Doc[];
   present: Doc;
   future: Doc[];
+}
+
+/** The same text and layout: the rest is the store's (followed below). */
+function sameContent(a: Doc, b: Doc) {
+  const own = (doc: Doc) => ({
+    ...doc,
+    title: "",
+    applicationId: null,
+    sentAt: "",
+    frozen: null,
+    updatedAt: "",
+  });
+  return deepEqual(own(a), own(b));
 }
 
 export function useDocument(
@@ -137,6 +151,23 @@ export function useDocument(
     render();
   }, [title, applicationId, sentAt, frozen]);
 
+  // The text can change in another tab too (its editor, its assistant). With
+  // nothing left to save here, the editor takes that version and undo starts
+  // over from it: an older step would silently take the other change back.
+  // Changes typed here and not saved yet are the later ones: they stay.
+  useEffect(() => {
+    if (!stored || sameContent(stored, saved.current)) return;
+    if (history.current.present !== saved.current) return;
+    // A text being edited shows outside changes once left (editable.tsx).
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.isContentEditable)
+      active.blur();
+    saved.current = stored;
+    history.current = { past: [], present: stored, future: [] };
+    last.current = { at: 0 };
+    render();
+  }, [stored]);
+
   // Leaving the editor, closing or hiding the tab: save what is pending.
   useEffect(() => {
     const hidden = () => {
@@ -151,8 +182,8 @@ export function useDocument(
     };
   }, [save]);
 
-  // Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) outside the texts being typed in
-  // (disabled while reviewing AI proposals).
+  // Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z (⌘ on a Mac), outside the texts being
+  // typed in (disabled while reviewing AI proposals).
   useEffect(() => {
     if (readOnly) return;
     const onKey = (event: KeyboardEvent) => {

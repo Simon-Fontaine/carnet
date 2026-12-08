@@ -27,7 +27,8 @@ import { today } from "./dates";
 import { idb } from "./db";
 import { getBlob } from "./files";
 import { getMeta, loadMeta, setMeta } from "./meta";
-import { afterSave, getStore, now } from "./store";
+import { photoExtForMime, referencedPhotoShas } from "./photos";
+import { afterSave, getStore, getStoreStatus, now } from "./store";
 import type { Store } from "./types";
 
 type Permission = "granted" | "denied" | "prompt";
@@ -92,23 +93,64 @@ function stampOf(text: string): string {
   }
 }
 
+/** The `version` a carnet.json declares; 0 when it can't be read. */
+function versionOf(text: string): number {
+  try {
+    const raw = JSON.parse(text);
+    return typeof raw?.version === "number" ? raw.version : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Extract referenced 64-hex SHA-256 hashes from raw carnet.json (files + photos). */
+function referencedShas(json: string): Set<string> | null {
+  try {
+    const raw = JSON.parse(json) as {
+      files?: unknown;
+      photoSha?: unknown;
+      snapshots?: Record<string, { photoSha?: unknown }>;
+    };
+    const shas = new Set<string>();
+    const add = (value: unknown) => {
+      if (typeof value === "string" && /^[0-9a-f]{64}$/.test(value))
+        shas.add(value);
+    };
+    if (Array.isArray(raw?.files)) {
+      for (const entry of raw.files) add((entry as { sha?: unknown })?.sha);
+    }
+    add(raw?.photoSha);
+    if (raw?.snapshots && typeof raw.snapshots === "object") {
+      for (const snap of Object.values(raw.snapshots)) add(snap?.photoSha);
+    }
+    return shas;
+  } catch {
+    return null;
+  }
+}
+
 async function readContent(
   dir: FileSystemDirectoryHandle,
   json: string,
 ): Promise<Incoming> {
+  const wanted = referencedShas(json);
   const files: { name: string; data: Uint8Array }[] = [];
   try {
     const sub = await dir.getDirectoryHandle("fichiers");
-    for await (const [name, handle] of sub.entries())
-      if (handle.kind === "file")
-        files.push({
-          name,
-          data: new Uint8Array(
-            await (
-              await (handle as FileSystemFileHandle).getFile()
-            ).arrayBuffer(),
-          ),
-        });
+    for await (const [name, handle] of sub.entries()) {
+      if (handle.kind !== "file") continue;
+      // Skip orphaned blobs left behind in append-only `fichiers/`.
+      const shaPrefix = name.match(/^([0-9a-f]{64})(?:\.|$)/)?.[1];
+      if (wanted && shaPrefix && !wanted.has(shaPrefix)) continue;
+      files.push({
+        name,
+        data: new Uint8Array(
+          await (
+            await (handle as FileSystemFileHandle).getFile()
+          ).arrayBuffer(),
+        ),
+      });
+    }
   } catch (error) {
     if ((error as DOMException)?.name !== "NotFoundError") throw error;
   }
@@ -159,6 +201,7 @@ async function prune(copies: FileSystemDirectoryHandle) {
 }
 
 async function writeAll(store: Store) {
+  if (getStoreStatus().loadIssues) return;
   const dir = folder;
   // Another tab may have written to the folder since: read its stamp too.
   await loadMeta();
@@ -196,9 +239,24 @@ async function writeAll(store: Store) {
       await writeFile(files, name, blob);
       present.add(name);
     }
+    for (const sha of referencedPhotoShas(store)) {
+      if ([...present].some((n) => n.startsWith(sha))) continue;
+      const blob = await getBlob(sha);
+      if (!blob) continue;
+      const name = `${sha}${photoExtForMime(blob.type)}`;
+      await writeFile(files, name, blob);
+      present.add(name);
+    }
     const json = JSON.stringify(store, null, 2);
     // The day's first state: a mistake made today can be undone from it.
     const copies = await dir.getDirectoryHandle("copies", { create: true });
+    // Before overwriting an older schema version, keep a dedicated non-pruned snapshot.
+    const diskVersion = current !== null ? versionOf(current) : 0;
+    if (current !== null && diskVersion > 0 && diskVersion < store.version) {
+      const preMigration = `carnet-v${diskVersion}-before-v${store.version}-${today()}.json`;
+      if ((await readText(copies, preMigration)) === null)
+        await writeFile(copies, preMigration, current);
+    }
     const copy = `carnet-${today()}.json`;
     if (current !== null && (await readText(copies, copy)) === null) {
       await writeFile(copies, copy, current);
@@ -314,6 +372,15 @@ export async function connectFolder(
   picked: Extract<Picked, { ok: true }>,
   keep: "folder" | "browser",
 ): Promise<Store | null> {
+  // The folder's data first: if it can't be taken, the folder isn't marked
+  // in step, or the next save would overwrite the data chosen to keep.
+  const replaced =
+    keep === "folder" && picked.existing
+      ? await applyIncoming(picked.existing, {
+          updatedAt: picked.stamp || undefined,
+          sync: false,
+        })
+      : null;
   folder = picked.handle;
   await idb.put("meta", HANDLE, picked.handle);
   setMeta({
@@ -322,13 +389,8 @@ export async function connectFolder(
     syncError: "",
     syncStamp: picked.stamp,
   });
-  if (keep === "folder" && picked.existing)
-    return applyIncoming(picked.existing, {
-      updatedAt: picked.stamp || undefined,
-      sync: false,
-    });
-  await syncNow();
-  return null;
+  if (!replaced) await syncNow();
+  return replaced;
 }
 
 /** At start: find the folder again; the browser may want a click first. */

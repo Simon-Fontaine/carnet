@@ -1,21 +1,32 @@
 /**
- * Carnet's data, version 1: one document per visitor, kept in IndexedDB
+ * Carnet's data, version 2: one document per visitor, kept in IndexedDB
  * (store.ts) and exported as `carnet.json` (backup.ts). Defined once, as a
- * schema: the types are inferred from it, and everything read goes through it
- * (read-data.ts). The profile inside is the shared format of packages/core.
+ * schema: the types are inferred from it, and everything read goes through
+ * `migrateData` + this schema (read-data.ts).
+ *
+ * Sent documents reference content-addressed entries in `snapshots` (letters
+ * keep header-only snapshots), profile photos live by SHA-256 in the `"files"`
+ * blob store (`photoSha`), and file ownership is a discriminated union.
  *
  * Dates are strings with a precision: "2026-11-12", "2026-11" (a month) or
  * "2026" (a year), optionally prefixed with "~" for "about" (see dates.ts).
  */
 import { DEFAULT_ACCENT, type TextOverride } from "@carnet/core/cv";
-import { type Profile, patterns } from "@carnet/core/profile";
+import { isSafeLink } from "@carnet/core/format";
+import {
+  type Profile,
+  patterns,
+  profileContactSchema,
+  profileTextSchema,
+  storedProfileSchema,
+} from "@carnet/core/profile";
 import type { Lang, UiLang } from "@carnet/core/text";
 import { z } from "zod";
 
 export type { Lang, Profile, TextOverride, UiLang };
 
 export const DATA_FORMAT = "carnet-data";
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
 
 /** Canonical slugs for how an application was sent. */
 export const channelIds = [
@@ -49,6 +60,26 @@ const hex = z
   .regex(/^#[0-9a-f]{6}$/i)
   .toLowerCase();
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+const sha256Hex = z.string().regex(/^[0-9a-f]{64}$/);
+const optionalSha = z.union([z.literal(""), sha256Hex]).default("");
+const forgivingDate = z
+  .union([
+    z.literal(""),
+    z.string().regex(/^~?\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/),
+  ])
+  .default("");
+const timeHHMM = z
+  .union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)])
+  .default("");
+const safeUrl = z
+  .union([
+    z.literal(""),
+    z
+      .string()
+      .max(2000)
+      .refine((v) => isSafeLink(v)),
+  ])
+  .default("");
 const langCode = z.string().regex(patterns.lang);
 const lang = langCode.default("fr");
 const textRecord = (max: number) => z.record(langCode, z.string().max(max));
@@ -128,16 +159,16 @@ export const answerKinds: EventKind[] = [
 
 const event = z.object({
   id,
-  date: s(20),
+  date: forgivingDate,
   /** "13:30", or "" */
-  time: s(10),
+  time: timeHHMM,
   place: s(300),
   kind: z.enum(eventKinds).default("note"),
   /** One short sentence: the fact. */
   note: s(2000),
 });
 
-const nextStep = z.object({ date: s(20), note: s(500) });
+const nextStep = z.object({ date: forgivingDate, note: s(500) });
 
 /**
  * The offer, read once (by the assistant from its address, or from pasted
@@ -164,14 +195,14 @@ const application = z.object({
   kind: z.enum(applicationKinds).default("offer"),
   channel: s(100),
   lang,
-  offerUrl: s(2000),
+  offerUrl: safeUrl,
   reference: s(200),
   /** One or two plain sentences: what the job is. */
   description: s(5000),
   offer: offer.nullable().default(null),
   status: z.enum(statuses).default("preparing"),
   /** Date sent; empty while preparing. */
-  appliedOn: s(20),
+  appliedOn: forgivingDate,
   /** What comes next; a step without a date or a note is none. */
   next: nextStep
     .nullable()
@@ -211,8 +242,8 @@ export const outcomeExpected: ActivityKind[] = [
 
 const activity = z.object({
   id,
-  date: s(20),
-  time: s(10),
+  date: forgivingDate,
+  time: timeHHMM,
   place: s(300),
   kind: z.enum(activityKinds).default("other"),
   organisation: s(300),
@@ -225,10 +256,33 @@ const activity = z.object({
 
 export type Activity = z.infer<typeof activity>;
 
+/**
+ * Deduplicated snapshots stored once in `store.snapshots` and referenced by
+ * sent documents via `frozen.snapshotId`. Letters only freeze their header.
+ */
+const cvSnapshot = z.object({
+  kind: z.literal("cv"),
+  profile: storedProfileSchema,
+  photoSha: optionalSha,
+});
+
+const letterSnapshot = z.object({
+  kind: z.literal("letter"),
+  languages: z.array(langCode).max(12).optional(),
+  name: z.string().max(100),
+  headline: profileTextSchema,
+  contact: profileContactSchema,
+});
+
+export const frozenSnapshotSchema = z.discriminatedUnion("kind", [
+  cvSnapshot,
+  letterSnapshot,
+]);
+export type FrozenSnapshot = z.infer<typeof frozenSnapshotSchema>;
+
 /** What a sent document was printed with, so it prints the same forever. */
 const frozen = z.object({
-  // Checked by core's schema when read; an unreadable copy is dropped there.
-  profile: z.custom<Profile>(),
+  snapshotId: id,
   template: z.object({ id: s(40), version: z.number().int().min(1) }),
 });
 
@@ -239,12 +293,10 @@ const docBase = {
   applicationId: id.nullable().default(null),
   /** The phone number in the header (never on a public CV). */
   showPhone: z.boolean().default(true),
-  /** The profile's photo in the header (CVs). */
-  showPhoto: z.boolean().default(true),
   /** Colour of the name and the headings: each document keeps its own. */
   accent: hex.default(DEFAULT_ACCENT),
-  /** Set once the document was sent: it is then read-only. */
-  sentAt: s(40),
+  /** Date the document was sent: once set, it is read-only. */
+  sentAt: forgivingDate,
   frozen: frozen.nullable().default(null),
   createdAt: s(40),
   updatedAt: s(40),
@@ -253,17 +305,19 @@ const docBase = {
 const cv = z.object({
   ...docBase,
   kind: z.literal("cv"),
+  /** The profile's photo in the header (CVs only). */
+  showPhoto: z.boolean().default(false),
   /** What the CV keeps of the profile, in order (see packages/core/src/cv.ts). */
   sections: z
     .array(
       z.object({
-        id: z.string().max(64),
+        id,
         on: z.boolean(),
         entries: z
           .array(
             z.object({
-              id: z.string().max(64),
-              bullets: z.array(z.string().max(64)).max(100).optional(),
+              id,
+              bullets: z.array(id).max(100).optional(),
               hide: z
                 .array(z.enum(["tags", "summary", "place", "period"]))
                 .optional(),
@@ -289,7 +343,7 @@ const letter = z.object({
   /** Lines separated by "\n". */
   recipient: s(2000),
   place: s(200),
-  date: s(20),
+  date: forgivingDate,
   subject: s(500),
   greeting: s(300),
   paragraphs: z.array(paragraph).max(50).default([]),
@@ -305,13 +359,23 @@ export type Paragraph = z.infer<typeof paragraph>;
 export type LetterDoc = z.infer<typeof letter>;
 export type Doc = z.infer<typeof doc>;
 
+/** Discriminated ownership prevents illegal FK/role combinations on files. */
+export const fileOwnerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("library") }),
+  z.object({ kind: z.literal("activity"), activityId: id }),
+  z.object({
+    kind: z.literal("application"),
+    applicationId: id,
+    role: z.enum(["sent", "evidence"]),
+    documentId: id.optional(),
+  }),
+  z.object({ kind: z.literal("document"), documentId: id }),
+]);
+export type FileOwner = z.infer<typeof fileOwnerSchema>;
+
 const file = z.object({
   id,
-  applicationId: id.nullable().default(null),
-  activityId: id.nullable().default(null),
-  documentId: id.nullable().default(null),
-  /** "sent" with an application; "evidence" is a proof (confirmation, e-mail). */
-  role: z.enum(["sent", "evidence", "library"]).default("sent"),
+  owner: fileOwnerSchema,
   /** What it is: "CV (FR)", "Lettre de motivation", "Attestation"… */
   label: s(300),
   /** The clean name it leaves Carnet with: "Prenom_Nom_CV_FR.pdf". */
@@ -320,14 +384,38 @@ const file = z.object({
    * SHA-256 of the content (the key of the file in IndexedDB). Empty while
    * the file is still to add: it was sent, the PDF will be added later.
    */
-  sha: z.union([z.literal(""), z.string().regex(/^[0-9a-f]{64}$/)]).default(""),
+  sha: optionalSha,
   size: z.number().int().min(0).default(0),
   mime: s(200),
-  date: s(20),
+  date: forgivingDate,
   createdAt: s(40),
 });
 
 export type FileRecord = z.infer<typeof file>;
+
+export const fileApplicationId = (record: FileRecord): string | null =>
+  record.owner.kind === "application" ? record.owner.applicationId : null;
+
+export const fileActivityId = (record: FileRecord): string | null =>
+  record.owner.kind === "activity" ? record.owner.activityId : null;
+
+export const fileDocumentId = (record: FileRecord): string | null =>
+  record.owner.kind === "application"
+    ? (record.owner.documentId ?? null)
+    : record.owner.kind === "document"
+      ? record.owner.documentId
+      : null;
+
+export const isLibraryFile = (record: FileRecord): boolean =>
+  record.owner.kind === "library";
+
+export const isSentFile = (record: FileRecord): boolean =>
+  (record.owner.kind === "application" && record.owner.role === "sent") ||
+  record.owner.kind === "document";
+
+export const isEvidenceFile = (record: FileRecord): boolean =>
+  (record.owner.kind === "application" && record.owner.role === "evidence") ||
+  record.owner.kind === "activity";
 
 /** The header of the job-search report. */
 const reportSettings = z.object({
@@ -337,7 +425,7 @@ const reportSettings = z.object({
   name: s(200),
   registration: s(100),
   /** Start of the default period (registration date, for instance). */
-  since: s(20),
+  since: forgivingDate,
   /** Second line, e.g. "Bachelier en informatique (2026)". */
   subtitle: s(300),
 });
@@ -357,9 +445,11 @@ const settings = z.object({
 export const dataSchema = z.object({
   format: z.literal(DATA_FORMAT),
   version: z.literal(DATA_VERSION),
-  // Checked by core's schema when read, where a profile without a name yet
-  // (before the welcome form) is accepted.
-  profile: z.custom<Profile>(),
+  profile: storedProfileSchema,
+  /** SHA-256 of the profile photo in IndexedDB ("files") and `fichiers/`. */
+  photoSha: optionalSha,
+  /** Content-addressed frozen snapshots referenced by sent documents. */
+  snapshots: z.record(id, frozenSnapshotSchema).default({}),
   settings: settings.prefault({}),
   applications: z.array(application).max(5000).default([]),
   activities: z.array(activity).max(5000).default([]),
@@ -372,7 +462,6 @@ export const dataSchema = z.object({
   updatedAt: s(40),
 });
 
-export type ReportSettings = z.infer<typeof reportSettings>;
 export type Settings = z.infer<typeof settings>;
 export type Store = z.infer<typeof dataSchema>;
 

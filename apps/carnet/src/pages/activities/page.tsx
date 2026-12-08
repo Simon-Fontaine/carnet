@@ -3,6 +3,7 @@ import { PageHeader } from "~/components/ui";
 import { t } from "~/i18n";
 import { sortKey } from "~/lib/dates";
 import { useStore } from "~/lib/store";
+import { fileActivityId, isLibraryFile } from "~/lib/types";
 import { ActivitiesView } from "./activities-view";
 
 export default function ActivitiesPage() {
@@ -14,7 +15,7 @@ export default function ActivitiesPage() {
   );
   const waitingByLabel: Record<string, number> = {};
   for (const f of store.files)
-    if (!f.sha && f.role !== "library")
+    if (!f.sha && !isLibraryFile(f))
       waitingByLabel[f.label] = (waitingByLabel[f.label] ?? 0) + 1;
   return (
     <Page>
@@ -24,7 +25,7 @@ export default function ActivitiesPage() {
       />
       <ActivitiesView
         activities={activities}
-        files={store.files.filter((f) => f.activityId)}
+        files={store.files.filter((f) => fileActivityId(f) !== null)}
         waitingByLabel={waitingByLabel}
         organisations={[
           ...new Set(

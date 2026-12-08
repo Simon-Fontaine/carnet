@@ -33,6 +33,7 @@ import {
 } from "~/pages/profile/fields";
 import { assign, placeOf } from "~/pages/profile/sections";
 import { Link } from "~/router";
+import styles from "./popovers.module.css";
 
 const lineLabels: Record<EntryLine, () => string> = {
   period: () => t("editor.dates"),
@@ -102,7 +103,7 @@ export function EntryDetailsPopover({
       if (target) recipe(target);
     });
     if (!res.ok)
-      toast(`${t("editor.notSaved")} ${res.issue}`, {
+      toast(`${t("profile.notSaved")} ${res.issue}`, {
         tone: "error",
       });
     else
@@ -120,16 +121,16 @@ export function EntryDetailsPopover({
       gap={8}
       role="dialog"
       label={t("editor.entryDetails")}
-      className="w-[min(26rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-lg open:flex"
+      className={styles.entryPopover}
     >
       {() => (
         <>
-          <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-            <div className="min-w-0">
-              <div className="truncate font-semibold">
+          <header className={styles.entryHeader}>
+            <div className={styles.entryHeaderText}>
+              <div className={styles.entryTitle}>
                 {tr(entry.title, lang) || t("common.untitled")}
               </div>
-              <div className="text-xs text-ink-3">
+              <div className={styles.entrySub}>
                 {t("editor.cvDisplayProfileDetails")}
               </div>
             </div>
@@ -141,13 +142,13 @@ export function EntryDetailsPopover({
             />
           </header>
 
-          <div className="scrollbar-thin flex flex-col gap-4 overflow-y-auto p-4">
+          <div className={styles.entryBody}>
             {lines.length > 0 && (
               <div>
-                <div className="mb-1.5 text-xs font-medium text-ink-3 uppercase">
+                <div className={cn(styles.eyebrow, styles.eyebrowMb)}>
                   {t("editor.shownOnThisCv")}
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className={styles.chipGroup}>
                   {lines.map((line) => {
                     const off = hide.has(line);
                     return (
@@ -168,17 +169,15 @@ export function EntryDetailsPopover({
                           )
                         }
                         className={cn(
-                          "flex h-7 items-center gap-1 rounded-full border px-2.5 text-sm transition-colors",
-                          off
-                            ? "border-dashed border-line-strong text-ink-3 line-through hover:text-ink-2"
-                            : "border-accent/40 bg-accent-soft/60 font-medium text-ink",
+                          styles.lineChip,
+                          off && styles.lineChipOff,
                         )}
                       >
                         {!off && (
                           <Icon
                             name="check"
                             size="xs"
-                            className="text-accent"
+                            className={styles.accentIcon}
                           />
                         )}
                         {lineLabels[line]()}
@@ -191,10 +190,10 @@ export function EntryDetailsPopover({
 
             {hiddenBullets.length > 0 && (
               <div>
-                <div className="mb-1.5 text-xs font-medium text-ink-3 uppercase">
+                <div className={cn(styles.eyebrow, styles.eyebrowMb)}>
                   {t("editor.hiddenProfileBullets")}
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className={styles.bulletRestoreList}>
                   {hiddenBullets.map((h) => (
                     <button
                       key={h.id}
@@ -211,26 +210,26 @@ export function EntryDetailsPopover({
                           ),
                         )
                       }
-                      className="flex items-start gap-2 rounded-md border border-dashed border-line px-2.5 py-1.5 text-left text-sm text-ink-2 transition-colors hover:border-accent hover:bg-accent-soft/30 hover:text-ink"
+                      className={styles.bulletRestoreBtn}
                     >
                       <Icon
                         name="plus"
                         size="xs"
-                        className="mt-1 shrink-0 text-accent"
+                        className={styles.bulletRestoreIcon}
                       />
-                      <span className="line-clamp-2">{tr(h.text, lang)}</span>
+                      <span className={styles.clamp2}>{tr(h.text, lang)}</span>
                     </button>
                   ))}
                 </div>
               </div>
             )}
 
-            <div className="flex flex-col gap-3 border-t border-line pt-3">
+            <div className={styles.profileSection}>
               <div>
-                <div className="text-xs font-medium text-ink-3 uppercase">
+                <div className={styles.eyebrow}>
                   {t("editor.editInProfile")}
                 </div>
-                <p className="mt-0.5 text-xs text-ink-3">
+                <p className={styles.profileHint}>
                   {t("editor.theseFieldsUpdateYourProfile")}
                 </p>
               </div>
@@ -240,7 +239,7 @@ export function EntryDetailsPopover({
                   patchEntry((e) => assign(e, "period", period))
                 }
               />
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className={styles.twoColCompact}>
                 <PlainField
                   label={t("common.city")}
                   maxLength={80}
@@ -264,7 +263,7 @@ export function EntryDetailsPopover({
                   }
                 />
                 <PlainField
-                  label={t("editor.country")}
+                  label={t("profile.country")}
                   maxLength={80}
                   value={tr(entry.location?.country, lang)}
                   onChange={(country) =>
@@ -287,22 +286,22 @@ export function EntryDetailsPopover({
                 />
               </div>
               <TagsField
-                label={t("editor.toolsAndTechnologies")}
+                label={t("profile.toolsAndTechnologies")}
                 value={entry.tags}
                 onChange={(tags) => patchEntry((e) => assign(e, "tags", tags))}
               />
               <UrlField
-                label={t("editor.link")}
+                label={t("profile.link")}
                 value={entry.url}
                 onChange={(url) => patchEntry((e) => assign(e, "url", url))}
               />
             </div>
           </div>
 
-          <footer className="flex items-center justify-between gap-2 border-t border-line bg-sunken/60 px-4 py-2.5">
+          <footer className={styles.entryFooter}>
             <Link
               href={`/profile#s-${sectionId}`}
-              className="text-xs font-medium text-accent underline-offset-2 hover:underline"
+              className={styles.profileLink}
             >
               {t("editor.openInProfile")}
             </Link>

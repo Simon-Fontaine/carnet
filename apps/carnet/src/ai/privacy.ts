@@ -9,16 +9,43 @@
  * the way back (in drafted messages and letter proposals).
  */
 import { type Lang, tr } from "@carnet/core/text";
+import { countryOf, parsePhone } from "~/lib/phone";
 import type { Application, LetterDoc, Store } from "~/lib/types";
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Build a flexible regex matching a phone number regardless of spacing/punctuation. */
+/**
+ * Unicode-aware word-bounded regex so short names/cities (e.g. "Art", "Anne",
+ * "Spa") never corrupt ordinary words ("article", "année", "espace").
+ * Boundaries are only placed on sides that begin or end with a letter/digit.
+ */
+function boundedRegExp(raw: string): RegExp {
+  const escaped = escapeRegExp(raw);
+  const lead = /^[\p{L}\p{N}]/u.test(raw) ? "(?<![\\p{L}\\p{N}])" : "";
+  const trail = /[\p{L}\p{N}]$/u.test(raw) ? "(?![\\p{L}\\p{N}])" : "";
+  return new RegExp(`${lead}${escaped}${trail}`, "giu");
+}
+
+/**
+ * A digit-bounded regex for a phone number, whatever its punctuation and
+ * whichever way it is written: "+32 470…", "0032 470…", "+32 (0)470…" or
+ * "0470…" all match a number stored as "+32 470 12 34 56", and the other
+ * way round for one stored the national way (its country then unknown).
+ */
 function phonePattern(phone: string): RegExp | null {
   const digits = phone.replace(/\D/g, "");
   if (digits.length < 7) return null;
-  const parts = digits.split("").join("[\\s.\\-/()]*");
-  return new RegExp(`\\+?${parts}`, "g");
+  const sep = "[\\s.\\-/()]*";
+  const spread = (d: string) => d.split("").join(sep);
+  const alternatives = [`\\+?${spread(digits)}`];
+  const { country, national } = parsePhone(phone);
+  if (national.length >= 7) {
+    const dial = country ? countryOf(country)?.dial : undefined;
+    const code = dial ? spread(dial) : "\\d{1,3}";
+    const prefix = `(?:(?:\\+|00)${code}${sep}(?:0${sep})?|0${sep})?`;
+    alternatives.unshift(`${prefix}${spread(national)}`);
+  }
+  return new RegExp(`(?<!\\d)(?:${alternatives.join("|")})(?!\\d)`, "g");
 }
 
 /** Extract the first e-mail address inside a contact string. */
@@ -26,12 +53,17 @@ export function emailIn(text: string): string {
   return text.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)?.[0] ?? "";
 }
 
+const HONORIFIC_RE =
+  /^(?:(?:mme|madame|mr|mrs|ms|m\.|monsieur|dr|mevr|mevrouw|mw|dhr|de\s+heer|herr|frau)\.?\s+)+/i;
+
 /** Extract the human name portion of an application's contact field (if any). */
 function contactNameOf(contact: string): string {
   const cleaned = contact
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "")
     .replace(/\+?\d[\d\s.\-/()]{6,}/g, "")
-    .replace(/[<>()[\]·|,/–—-]+/g, " ")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[<>[\]·|,/–—]+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   return cleaned;
 }
@@ -47,7 +79,7 @@ export interface Scrubber {
 }
 
 const GENERIC_EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
-const GENERIC_PHONE = /(?:\+|00)\d[\d\s.\-/()]{7,}\d/g;
+const GENERIC_PHONE = /(?<!\d)(?:\+|00)\d[\d\s.\-/()]{7,}\d(?!\d)/g;
 const ATTN_LINE =
   /^((?:à\s+l['’]attention\s+de|a\s+l['’]attention\s+de|attn\.?|t\.a\.v\.?|z\.?\s*hd\.?|mr\.?|mrs\.?|ms\.?|m\.|mme|monsieur|madame|de\s+heer|mevrouw|herr|frau)\b[^\n]*)$/gim;
 
@@ -57,14 +89,18 @@ const ATTN_LINE =
  * through this scrubber.
  */
 export function buildScrubber(
-  store: Store,
+  store: Pick<Store, "profile" | "applications">,
   focused?: Application | null,
 ): Scrubber {
   const rules: [RegExp, string][] = [];
+  const seen = new Set<string>();
   const addLiteral = (value: string | undefined, token: string, minLen = 3) => {
     const trimmed = value?.trim();
     if (!trimmed || trimmed.length < minLen) return;
-    rules.push([new RegExp(escapeRegExp(trimmed), "gi"), token]);
+    const key = `${trimmed.toLowerCase()}\0${token}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    rules.push([boundedRegExp(trimmed), token]);
   };
 
   const { profile } = store;
@@ -94,7 +130,12 @@ export function buildScrubber(
     const phone = phonePattern(trimmed);
     if (phone) rules.push([phone, "{{contact}}"]);
     const person = contactNameOf(trimmed);
-    if (person.length >= 3) addLiteral(person, "{{contact}}", 3);
+    if (person.length >= 3) {
+      addLiteral(person, "{{contact}}", 3);
+      const bare = person.replace(HONORIFIC_RE, "").trim();
+      if (bare.length >= 3 && bare !== person)
+        addLiteral(bare, "{{contact}}", 3);
+    }
   };
 
   if (focused?.contact) addContact(focused.contact);
@@ -124,11 +165,11 @@ export function buildScrubber(
     if (field === "place_and_date") {
       const place = doc.place.trim();
       if (place) {
-        out = out.replace(new RegExp(escapeRegExp(place), "gi"), "{{city}}");
+        out = out.replace(boundedRegExp(place), "{{city}}");
       }
       const homeCity = tr(profile.contact.location?.city, doc.lang).trim();
       if (homeCity && homeCity.length >= 3) {
-        out = out.replace(new RegExp(escapeRegExp(homeCity), "gi"), "{{city}}");
+        out = out.replace(boundedRegExp(homeCity), "{{city}}");
       }
       return out;
     }
@@ -144,13 +185,12 @@ export function buildScrubber(
 
     if (field === "greeting") {
       if (application?.contact) {
-        const person = contactNameOf(application.contact);
+        const person = contactNameOf(application.contact)
+          .replace(HONORIFIC_RE, "")
+          .trim();
         for (const part of person.split(/\s+/)) {
           if (part.length >= 3) {
-            out = out.replace(
-              new RegExp(`\\b${escapeRegExp(part)}\\b`, "gi"),
-              "{{contact}}",
-            );
+            out = out.replace(boundedRegExp(part), "{{contact}}");
           }
         }
         // Collapse repeated "{{contact}} {{contact}}" into one token.
@@ -172,7 +212,7 @@ export function buildScrubber(
  */
 export function restorePlaceholders(
   text: string,
-  store: Store,
+  store: Pick<Store, "profile">,
   application?: Application | null,
   lang?: Lang,
 ): string {
@@ -182,28 +222,18 @@ export function restorePlaceholders(
   const contact = application?.contact
     ? contactNameOf(application.contact) || application.contact.trim()
     : "";
+  const name = profile.name.trim();
+  const email = profile.contact.email?.trim() ?? "";
+  const phone = profile.contact.phone?.trim() ?? "";
+  const website = profile.contact.website?.trim() ?? "";
+
   let out = text;
-  if (profile.name.trim()) {
-    out = out.replace(/\{\{\s*name\s*\}\}/gi, profile.name.trim());
-  }
-  if (profile.contact.email?.trim()) {
-    out = out.replace(/\{\{\s*email\s*\}\}/gi, profile.contact.email.trim());
-  }
-  if (profile.contact.phone?.trim()) {
-    out = out.replace(/\{\{\s*phone\s*\}\}/gi, profile.contact.phone.trim());
-  }
-  if (profile.contact.website?.trim()) {
-    out = out.replace(
-      /\{\{\s*website\s*\}\}/gi,
-      profile.contact.website.trim(),
-    );
-  }
-  if (city) {
-    out = out.replace(/\{\{\s*city\s*\}\}/gi, city);
-  }
-  if (contact) {
-    out = out.replace(/\{\{\s*contact\s*\}\}/gi, contact);
-  }
+  if (name) out = out.replace(/\{\{\s*name\s*\}\}/gi, () => name);
+  if (email) out = out.replace(/\{\{\s*email\s*\}\}/gi, () => email);
+  if (phone) out = out.replace(/\{\{\s*phone\s*\}\}/gi, () => phone);
+  if (website) out = out.replace(/\{\{\s*website\s*\}\}/gi, () => website);
+  if (city) out = out.replace(/\{\{\s*city\s*\}\}/gi, () => city);
+  if (contact) out = out.replace(/\{\{\s*contact\s*\}\}/gi, () => contact);
   return out;
 }
 
@@ -212,6 +242,11 @@ export interface StrippedCvContact {
   phone?: string;
   website?: string;
 }
+
+const DATE_RANGE_RE =
+  /^(?:(?:0?[1-9]|1[0-2])[/. -])?(19|20)\d{2}\s*[-–—/]\s*(?:(?:0?[1-9]|1[0-2])[/. -])?(19|20)\d{2}$/;
+const ISO_RANGE_RE =
+  /^(19|20)\d{2}[-/.](0?[1-9]|1[0-2])\s*[-–—]\s*(19|20)\d{2}[-/.](0?[1-9]|1[0-2])$/;
 
 /**
  * Local helper for CV import: removes e-mail addresses and phone numbers from
@@ -232,17 +267,19 @@ export function stripCvContact(raw: string): {
       return "[email]";
     })
     .replace(
-      /(?:(?:\+|00)\d{1,3}[\s.\-/()]*)?(?:\(?\d{2,4}\)?[\s.\-/()]*){2,4}\d{2,4}/g,
+      /(?<!\d)(?:(?:\+|00)\d{1,3}[ \t.\-/()]*)?(?:\(?\d{2,4}\)?[ \t.\-/()]*){2,4}\d{2,4}(?!\d)/g,
       (match) => {
-        const digits = match.replace(/\D/g, "");
-        // Ignore short numbers and years/date ranges (e.g. 2021-2024).
+        const trimmed = match.trim();
+        const digits = trimmed.replace(/\D/g, "");
+        // Ignore short numbers and years/date ranges (e.g. 2021-2024, 09/2021 - 08/2024).
         if (
           digits.length < 8 ||
           digits.length > 15 ||
-          /^(19|20)\d{2}\D+(19|20)\d{2}$/.test(match.trim())
+          DATE_RANGE_RE.test(trimmed) ||
+          ISO_RANGE_RE.test(trimmed)
         )
           return match;
-        if (!extracted.phone) extracted.phone = match.trim();
+        if (!extracted.phone) extracted.phone = trimmed;
         removedCount++;
         return "[phone]";
       },

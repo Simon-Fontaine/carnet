@@ -1,0 +1,40 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* OpenRouter OAuth PKCE callback view. */
+@layer features {
+  .main {
+    margin-inline: auto;
+    display: flex;
+    min-height: 60dvh;
+    max-width: 28rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding-inline: 1.5rem;
+    text-align: center;
+  }
+
+  .errorIcon {
+    color: var(--red);
+  }
+
+  .heading {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    line-height: var(--leading-xl);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+
+  .body {
+    color: var(--ink-2);
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ink-2);
+  }
+}

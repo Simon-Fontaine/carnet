@@ -1,14 +1,10 @@
 /**
  * CVs and letters: new ones, what they print with, their file names.
- * Each document has its own colour; a sent one also keeps the profile and
- * template version it was sent with (`frozen`), so it prints the same forever.
+ * Each document has its own colour; a sent one references a content-addressed
+ * snapshot in `store.snapshots` so it prints the same forever without
+ * duplicating the profile on every document.
  */
-import {
-  type CvView,
-  defaultLayout,
-  resolveCv,
-  TEMPLATE,
-} from "@carnet/core/cv";
+import { type CvView, defaultLayout, resolveCv } from "@carnet/core/cv";
 import { labelsFor } from "@carnet/core/labels";
 import { type LetterView, resolveLetter } from "@carnet/core/letter";
 import { cvFileName, letterFileName } from "@carnet/core/names";
@@ -17,27 +13,27 @@ import { tr } from "@carnet/core/text";
 import { uiLang } from "~/i18n";
 import { today } from "./dates";
 import { docTitle, letterFromApplication } from "./letter";
+import { resolvePhotoUrl } from "./photos";
+import { docProfile, freezeDocument, type ProfileSource } from "./snapshots";
 import { newId, now } from "./store";
-import type {
-  Application,
-  CvDoc,
-  Doc,
-  Frozen,
-  Lang,
-  LetterDoc,
-  Store,
-} from "./types";
+import type { Application, CvDoc, Doc, Lang, LetterDoc, Store } from "./types";
 
-type Source = Pick<Store, "profile" | "settings">;
+export { docProfile, freezeDocument };
+
+type Source = Pick<Store, "profile" | "photoSha" | "snapshots" | "settings">;
 
 /** The profile and options a document prints with. */
-export function docSource(doc: Doc, store: Source) {
-  const profile = doc.frozen?.profile ?? store.profile;
+export function docSource(doc: Doc, store: ProfileSource) {
+  const { profile, photoSha } = docProfile(doc, store);
   return {
     profile,
+    photoSha,
     options: {
       phone: doc.showPhone ? profile.contact.phone : undefined,
-      photo: doc.kind === "cv" && doc.showPhoto,
+      photo:
+        doc.kind === "cv" && doc.showPhoto
+          ? (resolvePhotoUrl(photoSha) ?? false)
+          : false,
       accent: doc.accent,
     },
   };
@@ -55,14 +51,6 @@ export function cvView(
 export function letterView(doc: LetterDoc, store: Source): LetterView {
   const { profile, options } = docSource(doc, store);
   return resolveLetter(doc, profile, options);
-}
-
-/** What a document is sent with, kept forever. */
-export function freeze(store: Source): Frozen {
-  return {
-    profile: structuredClone(store.profile),
-    template: { ...TEMPLATE },
-  };
 }
 
 export function newCv({
@@ -109,12 +97,14 @@ export function newLetter(
     from,
     application,
     lang,
+    title,
   }: {
     /** The default colour; a copy keeps the colour of its model. */
     accent: string;
     from?: LetterDoc | null;
     application?: Application | null;
     lang?: Lang;
+    title?: string;
   },
 ): LetterDoc {
   const language = lang ?? application?.lang ?? from?.lang ?? uiLang();
@@ -124,11 +114,10 @@ export function newLetter(
   return {
     id: newId(),
     kind: "letter",
-    title: docTitle("letter", application ?? null),
+    title: title?.trim() || docTitle("letter", application ?? null),
     lang: language,
     applicationId: application?.id ?? null,
     showPhone: from?.showPhone ?? true,
-    showPhoto: false,
     accent: from?.accent ?? accent,
     sentAt: "",
     frozen: null,

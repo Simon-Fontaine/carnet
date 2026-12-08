@@ -27,6 +27,7 @@ import {
 } from "@carnet/core/profile";
 import { type Lang, langName, tr } from "@carnet/core/text";
 import { addDays, sortKey, startOf, today } from "~/lib/dates";
+import { docProfile } from "~/lib/docs";
 import {
   attention,
   daysWithoutAnswer,
@@ -667,7 +668,7 @@ export function workspaceParts(
   ];
 
   if (editor) {
-    const profile = editor.doc.frozen?.profile ?? store.profile;
+    const profile = docProfile(editor.doc, store).profile;
     parts.push(
       {
         name: "focus",
@@ -753,31 +754,7 @@ export function contextParts(
   store?: Store,
 ): ContextPart[] {
   const scrubber = buildScrubber(
-    store ?? {
-      format: "carnet-data",
-      version: 1,
-      demo: false,
-      startedAt: "",
-      updatedAt: "",
-      profile,
-      applications: application ? [application] : [],
-      activities: [],
-      documents: [doc],
-      files: [],
-      settings: {
-        staleDays: 14,
-        noResponseDays: 30,
-        defaultAccent: "#18181b",
-        accents: ["#18181b"],
-        report: {
-          name: "",
-          subtitle: "",
-          organisation: "",
-          registration: "",
-          since: "",
-        },
-      },
-    },
+    store ?? { profile, applications: application ? [application] : [] },
     application,
   );
   return [

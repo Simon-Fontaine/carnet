@@ -9,6 +9,7 @@ import { lazy, Suspense } from "react";
 import { t } from "~/i18n";
 import { consent } from "~/lib/consent";
 import { Link } from "~/router";
+import styles from "./consent.module.css";
 import { Icon } from "./icons";
 import { RichText } from "./rich-text";
 import { Button } from "./ui";
@@ -38,18 +39,15 @@ export function Consent() {
           ref={card}
           tabIndex={-1}
           aria-label={t("consent.audienceMeasurement")}
-          className="fixed inset-x-3 bottom-18 z-40 animate-pop rounded-lg border border-line bg-surface p-4 text-sm shadow-lg outline-none sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-96 md:bottom-4 print:hidden"
+          className={styles.card}
         >
-          <div className="flex items-start gap-2">
-            <p className="min-w-0 flex-1 text-ink">
+          <div className={styles.row}>
+            <p className={styles.prompt}>
               <RichText
                 id="consent.prompt"
                 tags={{
                   more: (children) => (
-                    <Link
-                      href="/privacy#analytics"
-                      className="font-medium text-accent underline-offset-2 hover:underline"
-                    >
+                    <Link href="/privacy#analytics" className={styles.more}>
                       {children}
                     </Link>
                   ),
@@ -61,24 +59,18 @@ export function Consent() {
                 type="button"
                 aria-label={t("common.close")}
                 onClick={close}
-                className="-mt-1 -mr-1 rounded-md p-1 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+                className={styles.close}
               >
                 <Icon name="x" size="sm" />
               </button>
             )}
           </div>
-          {status && <p className="mt-2 text-ink-3">{said[status]}</p>}
-          <div className="mt-3 flex gap-2">
-            <Button
-              className="flex-1 justify-center"
-              onClick={() => decide("granted")}
-            >
+          {status && <p className={styles.status}>{said[status]}</p>}
+          <div className={styles.actions}>
+            <Button className={styles.action} onClick={() => decide("granted")}>
               {t("common.accept")}
             </Button>
-            <Button
-              className="flex-1 justify-center"
-              onClick={() => decide("denied")}
-            >
+            <Button className={styles.action} onClick={() => decide("denied")}>
               {t("common.decline")}
             </Button>
           </div>

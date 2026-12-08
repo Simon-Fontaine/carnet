@@ -1,4 +1,5 @@
 /** "Aujourd'hui": what is coming, what to do, what is being prepared. */
+import { cn } from "@carnet/core/cn";
 import { type ReactNode, useState } from "react";
 import { Icon } from "~/components/icons";
 import { Page } from "~/components/shell";
@@ -18,6 +19,7 @@ import { attention, thisMonth } from "~/lib/insights";
 import { useStore } from "~/lib/store";
 import { activityInfo, statusInfo } from "~/lib/vocab";
 import { Link } from "~/router";
+import styles from "./today.module.css";
 import {
   CompleteOutcomeButton,
   DueActions,
@@ -36,16 +38,12 @@ function Group({
 }) {
   if (count === 0) return null;
   return (
-    <section className="mb-8">
-      <h2 className="mb-2 flex items-center gap-2 px-1 text-sm font-semibold text-ink-2">
+    <section className={styles.group}>
+      <h2 className={styles.groupHeading}>
         {title}
-        <span className="rounded-full bg-sunken px-1.5 text-xs text-ink-3 tabular-nums">
-          {count}
-        </span>
+        <span className={styles.groupCount}>{count}</span>
       </h2>
-      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
-        {children}
-      </ul>
+      <ul className={styles.list}>{children}</ul>
     </section>
   );
 }
@@ -64,23 +62,14 @@ function Row({
   tone?: keyof typeof dotTones;
 }) {
   return (
-    <li className="group flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-bg">
-      <div className="flex min-w-0 flex-1 basis-60 items-center gap-4">
+    <li className={styles.row}>
+      <div className={styles.rowMain}>
         {tone && (
-          <span
-            aria-hidden
-            className={`size-2 shrink-0 rounded-full ${dotTones[tone]}`}
-          />
+          <span aria-hidden className={cn(styles.dot, dotTones[tone])} />
         )}
-        <Link href={href} className="min-w-0 flex-1">
-          <div className="line-clamp-2 font-medium lg:line-clamp-1">
-            {title}
-          </div>
-          {meta && (
-            <div className="mt-0.5 line-clamp-2 text-sm text-ink-2 lg:line-clamp-1">
-              {meta}
-            </div>
-          )}
+        <Link href={href} className={styles.rowLink}>
+          <div className={styles.rowTitle}>{title}</div>
+          {meta && <div className={styles.rowMeta}>{meta}</div>}
         </Link>
       </div>
       {actions}
@@ -97,11 +86,11 @@ function DayBadge({ date, time }: { date: string; time: string }) {
         ? t("common.tomorrow")
         : compact(date);
   return (
-    <div className="w-24 shrink-0">
-      <div className={days <= 1 ? "font-semibold text-accent" : "font-medium"}>
+    <div className={styles.dayBadge}>
+      <div className={days <= 1 ? styles.dayLabelSoon : styles.dayLabel}>
         {label}
       </div>
-      <div className="text-sm text-ink-3 tabular-nums">
+      <div className={styles.daySub}>
         {time || (days > 1 ? relative(date) : "")}
       </div>
     </div>
@@ -155,39 +144,32 @@ export default function TodayPage() {
 
   return (
     <Page>
-      <header className="mb-10">
-        <p className="text-sm font-medium text-ink-3 first-letter:uppercase">
-          {describe(now)}
-        </p>
-        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
+      <header className={styles.header}>
+        <p className={styles.dateLine}>{describe(now)}</p>
+        <h1 className={styles.heading}>
           {firstName ? t("today.hello", { firstName }) : t("today.hello2")}
         </h1>
-        <p className="mt-1 text-md text-ink-2">{summary}</p>
+        <p className={styles.summary}>{summary}</p>
       </header>
 
       <Group title={t("today.comingUp")} count={upcoming.length}>
         {shownUpcoming.map((item) => (
-          <li
-            key={item.id}
-            className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-bg"
-          >
+          <li key={item.id} className={styles.upcomingRow}>
             <DayBadge date={item.date} time={item.time} />
-            <Link href={item.href} className="min-w-0 flex-1">
-              <div className="line-clamp-2 font-medium lg:line-clamp-1">
-                {item.title}
-              </div>
-              <div className="mt-0.5 line-clamp-2 text-sm text-ink-2 lg:line-clamp-1">
+            <Link href={item.href} className={styles.rowLink}>
+              <div className={styles.rowTitle}>{item.title}</div>
+              <div className={styles.rowMeta}>
                 {[item.subtitle, item.place].filter(Boolean).join(" · ")}
               </div>
             </Link>
           </li>
         ))}
         {upcoming.length > 6 && (
-          <li className="px-4 py-2 text-center">
+          <li className={styles.toggleMoreRow}>
             <button
               type="button"
               onClick={() => setAllUpcoming((v) => !v)}
-              className="text-sm font-medium text-accent underline-offset-2 hover:underline"
+              className={styles.toggleMoreBtn}
             >
               {allUpcoming
                 ? t("today.showLess")
@@ -208,15 +190,13 @@ export default function TodayPage() {
               title={
                 <>
                   {a.next?.note || t("today.nextStep")}{" "}
-                  <span className="font-normal text-ink-2">· {a.company}</span>
+                  <span className={styles.rowSub}>· {a.company}</span>
                 </>
               }
               meta={
                 <>
                   {overdue && (
-                    <span className="font-medium text-red">
-                      {t("today.overdue")}
-                    </span>
+                    <span className={styles.overdue}>{t("today.overdue")}</span>
                   )}
                   {plannedOn(a.next?.date ?? "")}
                   {a.position ? ` · ${a.position}` : ""}
@@ -234,7 +214,7 @@ export default function TodayPage() {
             title={
               <>
                 {a.company}{" "}
-                <span className="font-normal text-ink-2">· {a.position}</span>
+                <span className={styles.rowSub}>· {a.position}</span>
               </>
             }
             meta={t("today.noNewsForDaysSent", {
@@ -252,9 +232,7 @@ export default function TodayPage() {
             title={
               <>
                 {t("common.outcomeToNote")}{" "}
-                <span className="font-normal text-ink-2">
-                  · {activity.title}
-                </span>
+                <span className={styles.rowSub}>· {activity.title}</span>
               </>
             }
             meta={`${activityInfo[activity.kind].label} · ${compact(activity.date)} · ${activity.organisation}`}
@@ -276,7 +254,7 @@ export default function TodayPage() {
               title={
                 <>
                   {a.company}{" "}
-                  <span className="font-normal text-ink-2">· {a.position}</span>
+                  <span className={styles.rowSub}>· {a.position}</span>
                 </>
               }
               meta={
@@ -302,75 +280,79 @@ export default function TodayPage() {
         upcoming.length === 0 &&
         preparing.length === 0 &&
         (freshStart ? (
-          <div className="mb-8 rounded-lg border border-line bg-surface p-6 shadow-sm">
-            <h2 className="text-md font-semibold">
-              {t("today.gettingStarted")}
-            </h2>
-            <ol className="mt-4 grid gap-3 sm:grid-cols-3">
-              <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-accent uppercase">
+          <div className={styles.guideCard}>
+            <h2 className={styles.guideTitle}>{t("today.gettingStarted")}</h2>
+            <ol className={styles.guideSteps}>
+              <li className={styles.guideStep}>
+                <span className={styles.guideStepLabel}>
                   {profileDone && (
-                    <Icon name="check" size="xs" className="text-green" />
+                    <Icon name="check" size="xs" className={styles.checkIcon} />
                   )}
                   1 · {t("nav.profile")}
                 </span>
-                <p className="flex-1 text-sm text-ink-2">
+                <p className={styles.guideStepBody}>
                   {t("today.enterYourExperienceEducationAnd")}
                 </p>
-                <ButtonLink href="/profile" size="sm" className="self-start">
+                <ButtonLink
+                  href="/profile"
+                  size="sm"
+                  className={styles.selfStart}
+                >
                   {profileDone
                     ? t("today.viewMyProfile")
                     : t("today.completeMyProfile")}
                 </ButtonLink>
               </li>
-              <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-accent uppercase">
+              <li className={styles.guideStep}>
+                <span className={styles.guideStepLabel}>
                   {cvDone && (
-                    <Icon name="check" size="xs" className="text-green" />
+                    <Icon name="check" size="xs" className={styles.checkIcon} />
                   )}
                   2 · {t("nav.documents")}
                 </span>
-                <p className="flex-1 text-sm text-ink-2">
+                <p className={styles.guideStepBody}>
                   {t("today.createABaseCvTo")}
                 </p>
-                <ButtonLink href="/documents" size="sm" className="self-start">
+                <ButtonLink
+                  href="/documents"
+                  size="sm"
+                  className={styles.selfStart}
+                >
                   {cvDone ? t("today.viewMyDocuments") : t("today.createACv")}
                 </ButtonLink>
               </li>
-              <li className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
-                <span className="text-xs font-semibold text-accent uppercase">
+              <li className={styles.guideStep}>
+                <span className={styles.guideStepLabel}>
                   3 · {t("nav.applications")}
                 </span>
-                <p className="flex-1 text-sm text-ink-2">
+                <p className={styles.guideStepBody}>
                   {t("today.logAnOpeningYouLike")}
                 </p>
-                <div className="self-start">
+                <div className={styles.selfStart}>
                   <NewApplicationButton step />
                 </div>
               </li>
             </ol>
           </div>
         ) : (
-          <div className="mb-8 rounded-lg border border-dashed border-line-strong px-6 py-10 text-center">
-            <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-green-soft text-green">
+          <div className={styles.caughtUp}>
+            <span className={styles.caughtUpIcon}>
               <Icon name="check" size="lg" />
             </span>
-            <p className="text-md font-medium">{t("today.allUpToDate")}</p>
-            <p className="mt-1 text-base text-ink-2">
+            <p className={styles.caughtUpTitle}>{t("today.allUpToDate")}</p>
+            <p className={styles.caughtUpBody}>
               {t("today.spottedAnOpeningCreateThe")}
             </p>
-            <div className="mt-4">
+            <div className={styles.caughtUpAction}>
               <NewApplicationButton />
             </div>
           </div>
         ))}
 
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-sunken px-5 py-4">
+      <section className={styles.monthCard}>
         <div>
-          <div className="text-sm font-medium text-ink-2">
-            {t("today.thisMonth")}
-          </div>
-          <div className="mt-0.5 text-md">
+          <div className={styles.monthLabel}>{t("today.thisMonth")}</div>
+          <div className={styles.monthCounts}>
             {tPlural("report.doc.count.sent", month.sent)}
             {" · "}
             {tPlural("common.count.activities", month.activities)}

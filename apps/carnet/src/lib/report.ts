@@ -4,13 +4,17 @@
  * Facts only, ready for any employment service or adviser.
  */
 import { reportFileName } from "@carnet/core/names";
-import { lowerFirst, NBSP, typeset } from "@carnet/core/text";
+import { profileLanguages } from "@carnet/core/profile";
+import { lowerFirst, NBSP, tr, typeset } from "@carnet/core/text";
 import { type PluralKey, t, tIn, tPlural, tPluralIn, uiLang } from "~/i18n";
 import { addDays, endOf, short, sortKey, startOf, today } from "./dates";
 import { needsOutcome, shownStatus } from "./insights";
 import {
   type ApplicationKind,
   answerKinds,
+  fileApplicationId,
+  fileDocumentId,
+  isSentFile,
   type ShownStatus,
   type Store,
   shownStatuses,
@@ -210,9 +214,12 @@ export function buildReport(store: Store, from: string, to: string): Report {
 
   const rows: ReportRow[] = applications.map((a, index) => {
     const sent = store.files
-      .filter((f) => f.applicationId === a.id && f.role === "sent")
+      .filter((f) => fileApplicationId(f) === a.id && isSentFile(f))
       .map((f) => {
-        const doc = store.documents.find((d) => d.id === f.documentId);
+        const docId = fileDocumentId(f);
+        const doc = docId
+          ? store.documents.find((d) => d.id === docId)
+          : undefined;
         if (doc?.kind === "cv" || /^CV\b/.test(f.label))
           return text.sentFiles.cv;
         if (
@@ -292,8 +299,12 @@ export function buildReport(store: Store, from: string, to: string): Report {
     noResponseDays: store.settings.noResponseDays,
   });
 
+  const subtitle =
+    settings.subtitle.trim() ||
+    tr(store.profile.headline, lang, profileLanguages(store.profile)).trim();
+
   const lines = [
-    settings.subtitle.trim(),
+    subtitle,
     settings.registration.trim()
       ? `${text.registration}${text.colon}${settings.registration.trim()}`
       : "",

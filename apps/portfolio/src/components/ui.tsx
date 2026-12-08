@@ -1,23 +1,23 @@
 /** The few patterns the portfolio repeats: page width, links, buttons, lists. */
 import { cn } from "@carnet/core/cn";
 import { type Glyph, Icon } from "@carnet/core/icon";
+import styles from "./ui.module.css";
 
 /** Page width and side margins. */
-export const container = "mx-auto w-full max-w-5xl px-gutter";
+export const container = styles.container;
 
 /** A heading inside a section ("Langues", "Autres projets"). */
-export const subhead = "font-display text-title font-bold tracking-snug";
+export const subhead = styles.subhead;
 
 /** Underlined text link; the underline takes the accent on hover. */
-export const link =
-  "underline decoration-accent/40 decoration-2 underline-offset-[0.2em] transition-[text-decoration-color] hover:decoration-accent";
+export const link = styles.link;
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-accent-foreground hover:bg-accent-hover",
-  secondary: "bg-surface hover:bg-surface-hover",
-  ghost: "text-muted-foreground hover:bg-surface hover:text-foreground",
+  primary: styles.buttonPrimary,
+  secondary: styles.buttonSecondary,
+  ghost: styles.buttonGhost,
 };
 
 /**
@@ -29,8 +29,8 @@ export function buttonClass(
   { icon = false, className }: { icon?: boolean; className?: string } = {},
 ) {
   return cn(
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-control font-label text-meta leading-[1.2] whitespace-nowrap transition-[background-color,color,scale] active:scale-97",
-    icon ? "w-11" : "px-4.5 py-2",
+    styles.button,
+    icon ? styles.buttonIcon : styles.buttonDefault,
     buttonVariants[variant],
     className,
   );
@@ -38,13 +38,7 @@ export function buttonClass(
 
 /** An arrow at the end of a text link, in the accent colour. */
 export function LinkIcon({ glyph }: { glyph: Glyph }) {
-  return (
-    <Icon
-      glyph={glyph}
-      size="em"
-      className="ml-[0.2em] inline-block align-[-0.12em] text-accent"
-    />
-  );
+  return <Icon glyph={glyph} size="em" className={styles.linkIcon} />;
 }
 
 /** A list that reads as a sentence: "TypeScript, Vue.js, Vitest". */
@@ -60,7 +54,7 @@ export function InlineList({
   return (
     <ul aria-label={label} className={className}>
       {items.map((item) => (
-        <li key={item} className="inline not-last:after:content-[',_']">
+        <li key={item} className={styles.inlineItem}>
           {item}
         </li>
       ))}
@@ -77,12 +71,9 @@ export function BulletList({
   className?: string;
 }) {
   return (
-    <ul className={cn("grid gap-[0.55rem]", className)}>
+    <ul className={cn(styles.bulletList, className)}>
       {items.map((item) => (
-        <li
-          key={item.id}
-          className="relative pl-5 before:absolute before:top-[0.62em] before:left-0.5 before:size-1.75 before:rounded-full before:bg-accent"
-        >
+        <li key={item.id} className={styles.bulletItem}>
           {item.text}
         </li>
       ))}

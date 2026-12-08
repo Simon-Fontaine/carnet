@@ -1,0 +1,149 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Job-search report: exact print typography (pt) for A4 landscape PDFs. */
+@layer primitives {
+  .root {
+    font-family: var(--doc-font);
+    font-size: 8.6pt;
+    line-height: 1.32;
+    color: var(--doc-ink);
+    font-variant-ligatures: none;
+  }
+
+  .title {
+    font-family: var(--doc-font);
+    font-size: 15pt;
+    font-weight: 700;
+  }
+
+  .name {
+    margin-top: 0.25rem;
+    font-size: 10pt;
+    font-weight: 600;
+  }
+
+  .soft {
+    color: var(--doc-soft);
+  }
+
+  .faint {
+    color: var(--doc-faint);
+  }
+
+  .summary {
+    margin-top: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .summaryItem {
+    display: flex;
+    gap: 0.375rem;
+  }
+
+  .sectionTitle {
+    margin-top: 1.25rem;
+    margin-bottom: 0.375rem;
+    font-family: var(--doc-font);
+    font-size: 11pt;
+    font-weight: 700;
+  }
+
+  .sectionTitleActivities {
+    margin-top: 1.5rem;
+    margin-bottom: 0.375rem;
+    font-family: var(--doc-font);
+    font-size: 11pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+
+    & thead {
+      display: table-header-group;
+
+      & tr {
+        border-bottom: 0.8pt solid var(--doc-ink);
+        text-align: left;
+      }
+    }
+
+    & th {
+      padding-block: 0.25rem;
+      padding-right: 0.5rem;
+      font-weight: 600;
+
+      &:last-child {
+        padding-right: 0;
+      }
+    }
+
+    & tbody tr {
+      break-inside: avoid;
+      border-bottom: 0.5pt solid var(--doc-rule);
+      vertical-align: top;
+    }
+
+    & td {
+      padding-block: 0.375rem;
+      padding-right: 0.5rem;
+
+      &:last-child {
+        padding-right: 0;
+      }
+    }
+  }
+
+  .tableApplications thead tr {
+    vertical-align: bottom;
+  }
+
+  .colNum {
+    width: 4%;
+  }
+
+  .colDate {
+    width: 8%;
+  }
+
+  .colCompany {
+    width: 17%;
+  }
+
+  .colPosition {
+    width: 16%;
+  }
+
+  .colHow {
+    width: 15%;
+  }
+
+  .colStatus {
+    width: 9%;
+  }
+
+  .colActivity {
+    width: 24%;
+  }
+
+  .colOutcome {
+    width: 20%;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .date {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .company {
+    font-weight: 600;
+  }
+}

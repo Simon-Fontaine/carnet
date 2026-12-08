@@ -4,9 +4,16 @@
  * update) sit above every page; the assistant opens beside or over it.
  */
 import { cn } from "@carnet/core/cn";
-import { nativeLangName, uiLangs } from "@carnet/core/text";
-import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
-import { locale, setUiLang, t, useUiLang } from "~/i18n";
+import {
+  type CSSProperties,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
+import { locale, t } from "~/i18n";
 import {
   closeAssistant,
   takeFocus,
@@ -15,15 +22,27 @@ import {
 } from "~/lib/assistant";
 import { attentionCount, isOpen } from "~/lib/insights";
 import { useMedia } from "~/lib/media";
-import { useStore } from "~/lib/store";
-import { setTheme, useTheme } from "~/lib/theme";
+import { useResizablePanel } from "~/lib/panel";
+import { shortcuts } from "~/lib/shortcuts";
+import { useStoreSelector } from "~/lib/store";
 import { Link, usePathname } from "~/router";
 import { Icon, type IconName } from "./icons";
 import { NewApplicationDialog, openNewApplication } from "./new-application";
 import { Notices } from "./notices";
-import { MenuItem, MenuSeparator, Popover } from "./overlays";
+import { MenuSeparator, Popover } from "./overlays";
+import { openQuickJump } from "./quick-jump";
+import { ResizeHandle } from "./resize-handle";
+import styles from "./shell.module.css";
+import {
+  AboutLinks,
+  DisplayItems,
+  LanguageSwitch,
+  Logo,
+  ThemeSwitch,
+} from "./shell-controls";
+import { Tooltip } from "./tooltip";
 import { Tour } from "./tour";
-import { buttonClass, IconButton, Segmented, Spinner } from "./ui";
+import { buttonClass, IconButton, Spinner } from "./ui";
 
 const Assistant = lazy(() => import("~/ai/assistant"));
 
@@ -33,6 +52,21 @@ interface NavItem {
   label: () => string;
   icon: IconName;
   count?: Count;
+}
+
+interface ShellMetrics {
+  today: number;
+  open: number;
+  companies: string[];
+}
+
+function sameShellMetrics(a: ShellMetrics, b: ShellMetrics) {
+  return (
+    a.today === b.today &&
+    a.open === b.open &&
+    a.companies.length === b.companies.length &&
+    a.companies.every((c, i) => c === b.companies[i])
+  );
 }
 
 const nav: NavItem[] = [
@@ -73,21 +107,12 @@ function isActive(pathname: string, href: string) {
 }
 
 const navClass = (active: boolean) =>
-  cn(
-    // Below large screens the sidebar shows only the icon: centre it.
-    "group flex h-9 items-center justify-center gap-3 rounded-md px-2.5 text-base transition-colors duration-150 lg:justify-start",
-    active
-      ? "bg-surface font-medium text-ink shadow-sm"
-      : "text-ink-2 hover:bg-hover hover:text-ink",
-  );
-
-const navIconClass = (active: boolean) =>
-  active ? "text-accent" : "text-ink-3 group-hover:text-ink-2";
+  cn(styles.navItem, active && styles.navItemActive);
 
 /**
  * A page's count as a badge on its icon, where the icon stands alone: the
- * phone's tabs and the tablet's sidebar. It starts at the right edge of the
- * centred icon; the caller sets how high it sits.
+ * phone's tabs and the icon-only sidebar, capped at "99+" so it stays a
+ * badge. The caller places it.
  */
 function IconCount({
   kind,
@@ -101,14 +126,12 @@ function IconCount({
   return (
     <span
       className={cn(
-        "absolute left-1/2 ml-2 min-w-4 rounded-full px-1 text-center text-2xs leading-4 tabular-nums",
-        kind === "today"
-          ? "bg-accent text-accent-ink"
-          : "border border-line bg-sunken text-ink-2",
+        styles.iconCount,
+        kind === "today" ? styles.iconCountToday : styles.iconCountOpen,
         className,
       )}
     >
-      {count}
+      {count > 99 ? "99+" : count}
     </span>
   );
 }
@@ -117,63 +140,64 @@ function NavLink({
   item,
   count,
   active,
+  iconOnly,
 }: {
   item: NavItem;
   count?: number;
   active: boolean;
+  iconOnly: boolean;
 }) {
   const label = item.label();
   return (
-    <Link
-      href={item.href}
-      title={label}
-      aria-current={active ? "page" : undefined}
-      data-tour={item.href}
-      className={cn("relative", navClass(active))}
-    >
-      <Icon name={item.icon} className={navIconClass(active)} />
-      <span className="hidden flex-1 truncate lg:inline">{label}</span>
-      <span className="sr-only lg:hidden">{label}</span>
-      {item.count && count ? (
-        <IconCount
-          kind={item.count}
-          count={count}
-          className="top-1 lg:hidden"
-        />
-      ) : null}
-      {count ? (
-        <span
-          className={cn(
-            "hidden min-w-5 rounded-full px-1.5 text-center text-xs font-medium tabular-nums lg:inline",
-            active ? "bg-accent-soft text-accent" : "bg-sunken text-ink-2",
-          )}
-        >
-          {count}
-        </span>
-      ) : null}
-    </Link>
+    <Tooltip label={label} block disabled={!iconOnly}>
+      <Link
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        data-tour={item.href}
+        className={navClass(active)}
+      >
+        <Icon name={item.icon} className={styles.navIcon} />
+        <span className={styles.navLabel}>{label}</span>
+        <span className={styles.srOnlyCompact}>{label}</span>
+        {item.count && count ? (
+          <IconCount
+            kind={item.count}
+            count={count}
+            className={styles.iconCountNav}
+          />
+        ) : null}
+        {count ? (
+          <span
+            className={cn(styles.wideCount, active && styles.wideCountActive)}
+          >
+            {count}
+          </span>
+        ) : null}
+      </Link>
+    </Tooltip>
   );
 }
 
 /** The assistant's switch, among the pages of the sidebar. */
-function AssistantButton() {
+function AssistantButton({ iconOnly }: { iconOnly: boolean }) {
   const { open } = useAssistant();
   const label = t("nav.assistant");
   return (
-    <button
-      type="button"
-      title={label}
-      aria-pressed={open}
-      data-tour="assistant"
-      onClick={toggleAssistant}
-      className={navClass(open)}
-    >
-      <Icon name="sparkles" className={navIconClass(open)} />
-      <span className="hidden flex-1 truncate text-left lg:inline">
-        {label}
-      </span>
-      <span className="sr-only lg:hidden">{label}</span>
-    </button>
+    <Tooltip label={label} block disabled={!iconOnly}>
+      <button
+        type="button"
+        aria-pressed={open}
+        data-tour="assistant"
+        onClick={toggleAssistant}
+        className={navClass(open)}
+      >
+        <Icon name="sparkles" className={styles.navIcon} />
+        <span className={cn(styles.navLabel, styles.navLabelLeft)}>
+          {label}
+        </span>
+        <span className={styles.srOnlyCompact}>{label}</span>
+      </button>
+    </Tooltip>
   );
 }
 
@@ -183,6 +207,15 @@ function AssistantButton() {
  */
 function AssistantPanel() {
   const panel = useRef<HTMLElement>(null);
+  const resize = useResizablePanel({
+    key: "carnet-panel-assistant-w",
+    defaultWidth: 384,
+    min: 300,
+    max: 640,
+    maxViewportRatio: 0.5,
+    collapseThreshold: 180,
+    onExternalCollapse: closeAssistant,
+  });
   useEffect(() => {
     if (!takeFocus()) return;
     const opener = document.activeElement;
@@ -198,185 +231,45 @@ function AssistantPanel() {
     };
   }, []);
   return (
-    <aside
-      ref={panel}
-      tabIndex={-1}
-      aria-label={t("nav.assistant")}
-      onKeyDown={(e) => {
-        // Escape closes a menu inside first.
-        if (
-          e.key === "Escape" &&
-          !e.currentTarget.querySelector(":popover-open")
-        )
-          closeAssistant();
-      }}
-      className="fixed inset-0 z-50 flex shrink-0 flex-col bg-surface outline-none md:left-auto md:w-96 md:border-l md:border-line md:shadow-xl 2xl:sticky 2xl:z-auto 2xl:h-dvh 2xl:shadow-none print:hidden"
-    >
-      <Suspense
-        fallback={
-          <div className="flex flex-1 items-center justify-center text-ink-3">
-            <Spinner />
-          </div>
-        }
-      >
-        <Assistant onClose={closeAssistant} />
-      </Suspense>
-    </aside>
-  );
-}
-
-export function ThemeSwitch() {
-  return (
-    <Segmented
-      label={t("shell.theme")}
-      value={useTheme()}
-      onChange={setTheme}
-      options={[
-        { value: "light", icon: "sun", label: t("shell.light") },
-        { value: "dark", icon: "moon", label: t("shell.dark") },
-        {
-          value: "system",
-          icon: "system",
-          label: t("shell.likeTheSystem"),
-        },
-      ]}
-    />
-  );
-}
-
-export function LanguageSwitch() {
-  const current = useUiLang();
-  if (uiLangs.length <= 2) {
-    return (
-      <Segmented
-        label={t("shell.interfaceLanguage")}
-        value={current}
-        onChange={setUiLang}
-        options={uiLangs.map((code) => ({
-          value: code,
-          label: code.toUpperCase(),
-          title: nativeLangName(code),
-          lang: code,
-        }))}
-      />
-    );
-  }
-  return (
-    <Popover
-      align="end"
-      button={(props) => (
-        <button
-          type="button"
-          {...props}
-          aria-label={t("shell.interfaceLanguage")}
-          className="flex h-7 items-center gap-1 rounded-md border border-line bg-surface px-2 text-xs font-medium text-ink transition-colors hover:border-line-strong"
-        >
-          <span>{current.toUpperCase()}</span>
-          <Icon name="chevronDown" size="xs" className="text-ink-3" />
-        </button>
-      )}
-    >
-      {(close) => (
-        <>
-          {uiLangs.map((code) => (
-            <MenuItem
-              key={code}
-              onSelect={() => {
-                close();
-                setUiLang(code);
-              }}
-            >
-              <span className="flex items-center gap-2" lang={code}>
-                <span className="w-6 text-xs font-semibold text-ink-3 uppercase">
-                  {code}
-                </span>
-                <span>{nativeLangName(code)}</span>
-                {code === current && (
-                  <Icon
-                    name="check"
-                    size="sm"
-                    className="ml-auto text-accent"
-                  />
-                )}
-              </span>
-            </MenuItem>
-          ))}
-        </>
-      )}
-    </Popover>
-  );
-}
-
-/** Theme, language, privacy, source code and credit: the end of a menu. */
-function DisplayItems({ close }: { close: () => void }) {
-  return (
     <>
-      <div className="flex items-center justify-between gap-3 px-2.5 py-1.5">
-        <ThemeSwitch />
-        <LanguageSwitch />
-      </div>
-      <MenuSeparator />
-      <Link
-        href="/privacy"
-        onClick={close}
-        className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base hover:bg-hover"
+      <div
+        aria-hidden="true"
+        onMouseDown={closeAssistant}
+        className={styles.assistantBackdrop}
+      />
+      <aside
+        ref={panel}
+        tabIndex={-1}
+        aria-label={t("nav.assistant")}
+        data-resizing={resize.resizing ? "" : undefined}
+        style={{ "--assistant-w": `${resize.width}px` } as CSSProperties}
+        onKeyDown={(e) => {
+          // Escape closes a menu inside first.
+          if (
+            e.key === "Escape" &&
+            !e.currentTarget.querySelector(":popover-open")
+          )
+            closeAssistant();
+        }}
+        className={styles.assistantPanel}
       >
-        <Icon name="lock" size="sm" className="text-ink-3" />
-        {t("nav.privacy")}
-      </Link>
-      <a
-        href="https://github.com/Simon-Fontaine/carnet"
-        target="_blank"
-        rel="noreferrer"
-        onClick={close}
-        className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base hover:bg-hover"
-      >
-        <Icon name="external" size="sm" className="text-ink-3" />
-        {t("shell.sourceCodeAgpl30")}
-      </a>
-      <div className="px-2.5 pt-1 pb-1.5">
-        <Credit />
-      </div>
+        <ResizeHandle
+          bindings={resize.bindHandle("left")}
+          label={t("shell.resizeAssistant")}
+          title={t("shell.resizeHint")}
+          className={styles.assistantHandle}
+        />
+        <Suspense
+          fallback={
+            <div className={styles.assistantLoading}>
+              <Spinner />
+            </div>
+          }
+        >
+          <Assistant onClose={closeAssistant} />
+        </Suspense>
+      </aside>
     </>
-  );
-}
-
-/** "Créé par Simon Fontaine": the only mention of the author. */
-export function Credit({ className }: { className?: string }) {
-  return (
-    <a
-      href="https://www.simonfontaine.com"
-      target="_blank"
-      rel="noreferrer"
-      className={cn(
-        "text-xs text-ink-3 underline-offset-2 hover:text-ink-2 hover:underline",
-        className,
-      )}
-    >
-      {t("shell.madeBySimonFontaine")}
-    </a>
-  );
-}
-
-export function Logo({ withName }: { withName?: boolean }) {
-  return (
-    <Link
-      href="/"
-      aria-label="Carnet"
-      className="flex items-center gap-2.5 px-1.5"
-    >
-      <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-ink shadow-sm">
-        <Icon name="logo" size="lg" />
-      </span>
-      <span
-        className={cn(
-          "font-display text-lg font-semibold tracking-tight",
-          !withName && "hidden lg:inline",
-        )}
-      >
-        Carnet
-      </span>
-    </Link>
   );
 }
 
@@ -396,7 +289,7 @@ function TabBar({
     <nav
       aria-label={t("shell.navigation")}
       inert={inert}
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
+      className={styles.tabBar}
     >
       {tabs.map((item) => {
         const active = isActive(pathname, item.href);
@@ -407,31 +300,29 @@ function TabBar({
             href={item.href}
             aria-current={active ? "page" : undefined}
             data-tour={item.href}
-            className={cn(
-              "relative flex h-14 flex-col items-center justify-center gap-0.5 text-2xs font-medium",
-              active ? "text-accent" : "text-ink-2",
-            )}
+            className={cn(styles.tabLink, active && styles.tabActive)}
           >
             <Icon name={item.icon} />
-            <span className="max-w-full truncate px-1">{item.label()}</span>
+            <span className={styles.tabLabel}>{item.label()}</span>
             {item.count && count > 0 && (
-              <IconCount kind={item.count} count={count} className="top-1.5" />
+              <IconCount
+                kind={item.count}
+                count={count}
+                className={styles.iconCountTab}
+              />
             )}
           </Link>
         );
       })}
       <Popover
         align="end"
-        className="mb-2"
+        className={styles.morePopover}
         button={(props) => (
           <button
             type="button"
             {...props}
             data-tour="more"
-            className={cn(
-              "flex h-14 w-full flex-col items-center justify-center gap-0.5 text-2xs font-medium",
-              moreActive ? "text-accent" : "text-ink-2",
-            )}
+            className={cn(styles.tabMoreBtn, moreActive && styles.tabActive)}
           >
             <Icon name="more" />
             {t("shell.more")}
@@ -447,7 +338,7 @@ function TabBar({
 function MoreMenu({ items, close }: { items: NavItem[]; close: () => void }) {
   const pathname = usePathname();
   return (
-    <div className="flex flex-col">
+    <div className={styles.menuStack}>
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
@@ -456,17 +347,12 @@ function MoreMenu({ items, close }: { items: NavItem[]; close: () => void }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             onClick={close}
-            className={cn(
-              "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base transition-colors",
-              active
-                ? "bg-accent-soft font-medium text-accent"
-                : "hover:bg-hover",
-            )}
+            className={cn(styles.moreItem, active && styles.moreItemActive)}
           >
             <Icon
               name={item.icon}
               size="sm"
-              className={active ? "text-accent" : "text-ink-3"}
+              className={active ? styles.moreIconActive : styles.moreIcon}
             />
             {item.label()}
           </Link>
@@ -479,135 +365,220 @@ function MoreMenu({ items, close }: { items: NavItem[]; close: () => void }) {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const store = useStore();
   const pathname = usePathname();
   const assistant = useAssistant();
+  const sidebar = useResizablePanel({
+    key: "carnet-panel-sidebar",
+    defaultWidth: 240,
+    // Wide enough for the French « Nouvelle candidature » to fit uncut.
+    min: 216,
+    max: 340,
+    maxViewportRatio: 0.3,
+    collapseThreshold: 132,
+    persistCollapsed: true,
+  });
   // On phones the assistant covers the page: what is under it is out of reach.
   const covered = useMedia("(width < 48rem)") && assistant.open;
-  const counts: Record<Count, number> = {
-    today: attentionCount(store),
-    open: store.applications.filter((a) => isOpen(a, store.settings)).length,
-  };
-  const collator = new Intl.Collator(locale());
-  const companies = [...new Set(store.applications.map((a) => a.company))].sort(
-    (a, b) => collator.compare(a, b),
+  const compactRail = useMedia("(width < 64rem)");
+  const iconOnly = sidebar.collapsed || compactRail;
+  const collapseLabel = sidebar.collapsed
+    ? t("shell.expandSidebar")
+    : t("shell.collapseSidebar");
+  const metrics = useStoreSelector(
+    (s): ShellMetrics => ({
+      today: attentionCount(s),
+      open: s.applications.filter((a) => isOpen(a, s.settings)).length,
+      companies: [...new Set(s.applications.map((a) => a.company))],
+    }),
+    sameShellMetrics,
   );
+  const counts: Record<Count, number> = {
+    today: metrics.today,
+    open: metrics.open,
+  };
+  const loc = locale();
+  const companies = useMemo(() => {
+    const collator = new Intl.Collator(loc);
+    return [...metrics.companies].sort((a, b) => collator.compare(a, b));
+  }, [metrics.companies, loc]);
 
   return (
-    <div className="flex min-h-dvh">
-      <a
-        href="#main"
-        className="sr-only z-50 rounded-md bg-surface px-3 py-2 shadow-md focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-      >
+    <div className={styles.shell}>
+      <a href="#main" className={styles.skipLink}>
         {t("shell.skipToContent")}
       </a>
-      <aside className="sticky top-0 hidden h-dvh w-16 shrink-0 flex-col border-r border-line bg-sunken px-2.5 py-4 md:flex lg:w-60 lg:px-3 print:hidden">
-        <div className="mb-5">
-          <Logo />
-        </div>
-        <button
-          type="button"
-          onClick={openNewApplication}
-          title={t("common.newApplication")}
-          className={buttonClass("primary", "md", "mb-5 h-9")}
-        >
-          <Icon name="plus" />
-          <span className="hidden lg:inline">{t("common.newApplication")}</span>
-          <span className="sr-only lg:hidden">
-            {t("common.newApplication")}
-          </span>
-        </button>
-        <nav
-          aria-label={t("shell.navigation")}
-          className="flex flex-col gap-0.5"
-        >
-          {nav.map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              count={item.count ? counts[item.count] : undefined}
-              active={isActive(pathname, item.href)}
-            />
-          ))}
-        </nav>
-        <div className="mt-auto flex flex-col gap-2">
-          <div className="flex flex-col gap-0.5">
-            <AssistantButton />
-            <NavLink
-              item={settingsItem}
-              active={isActive(pathname, settingsItem.href)}
-            />
-          </div>
-          <div className="flex justify-center lg:hidden">
-            <Popover
-              button={(props) => (
-                <button
-                  type="button"
-                  {...props}
-                  title={t("shell.displayAndPrivacy")}
-                  aria-label={t("shell.displayAndPrivacy")}
-                  className="flex h-9 w-full items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink"
-                >
-                  <Icon name="more" />
-                </button>
-              )}
+      <aside
+        className={styles.sidebar}
+        data-tooltip-edge=""
+        data-collapsed={sidebar.collapsed ? "" : undefined}
+        data-resizing={sidebar.resizing ? "" : undefined}
+        style={{ "--sidebar-w": `${sidebar.width}px` } as CSSProperties}
+      >
+        <ResizeHandle
+          bindings={sidebar.bindHandle("right")}
+          label={t("shell.resizeSidebar")}
+          title={t("shell.resizeHint")}
+          className={styles.sidebarHandle}
+        />
+        <div className={styles.sidebarInner}>
+          <div className={styles.sidebarHeader}>
+            <Tooltip label="Carnet" disabled={!iconOnly}>
+              <Logo collapsed={sidebar.collapsed} />
+            </Tooltip>
+            <Tooltip
+              label={collapseLabel}
+              side={iconOnly ? "right" : "bottom"}
+              className={styles.collapseSlot}
             >
-              {(close) => (
-                <div className="flex flex-col">
-                  <DisplayItems close={close} />
-                </div>
-              )}
-            </Popover>
+              <IconButton
+                icon="panelLeft"
+                size="sm"
+                label={collapseLabel}
+                title=""
+                aria-expanded={!sidebar.collapsed}
+                onClick={sidebar.toggleCollapsed}
+                className={styles.collapseBtn}
+              />
+            </Tooltip>
           </div>
-          {/* Preferences, then the privacy promise (it opens the privacy
-              page) and one quiet line for the licence and the credit. */}
-          <div className="mt-2 hidden flex-col gap-4 border-t border-line pt-4 lg:flex">
-            <div className="flex items-center justify-between gap-2">
-              <ThemeSwitch />
-              <LanguageSwitch />
+          <Tooltip
+            label={t("common.newApplication")}
+            block
+            disabled={!iconOnly}
+          >
+            <button
+              type="button"
+              onClick={openNewApplication}
+              className={buttonClass("primary", "md", styles.newAppBtn)}
+            >
+              <Icon name="plus" />
+              <span className={styles.wideLabel}>
+                {t("common.newApplication")}
+              </span>
+              <span className={styles.srOnlyCompact}>
+                {t("common.newApplication")}
+              </span>
+            </button>
+          </Tooltip>
+          <Tooltip
+            label={t("quickJump.title")}
+            shortcut={shortcuts.quickJump}
+            block
+            disabled={!iconOnly}
+          >
+            <button
+              type="button"
+              onClick={openQuickJump}
+              className={styles.searchBtn}
+            >
+              <Icon name="search" size="sm" className={styles.searchIcon} />
+              <span className={styles.searchLabel}>{t("common.search")}</span>
+              <span className={styles.srOnlyCompact}>
+                {t("quickJump.title")}
+              </span>
+              <kbd className={styles.kbd}>{shortcuts.quickJump}</kbd>
+            </button>
+          </Tooltip>
+          <nav
+            aria-label={t("shell.navigation")}
+            className={cn(styles.nav, styles.navScroll)}
+          >
+            {nav.map((item) => (
+              <NavLink
+                key={item.href}
+                item={item}
+                count={item.count ? counts[item.count] : undefined}
+                active={isActive(pathname, item.href)}
+                iconOnly={iconOnly}
+              />
+            ))}
+          </nav>
+          <div className={styles.sidebarFooter}>
+            <div className={styles.nav}>
+              <AssistantButton iconOnly={iconOnly} />
+              <NavLink
+                item={settingsItem}
+                active={isActive(pathname, settingsItem.href)}
+                iconOnly={iconOnly}
+              />
             </div>
-            <div className="flex flex-col gap-1.5 px-1 text-xs whitespace-nowrap">
-              <Link
-                href="/privacy"
-                title={t("nav.privacy")}
-                className="flex items-center gap-1.5 text-ink-2 underline-offset-2 hover:text-ink hover:underline"
+            <div className={styles.compactMenuWrap}>
+              <Popover
+                button={(props) => (
+                  <Tooltip
+                    label={t("shell.displayAndPrivacy")}
+                    side="right"
+                    disabled={!iconOnly}
+                  >
+                    <button
+                      type="button"
+                      {...props}
+                      aria-label={t("shell.displayAndPrivacy")}
+                      className={styles.compactMenuBtn}
+                    >
+                      <Icon name="more" />
+                    </button>
+                  </Tooltip>
+                )}
               >
-                <Icon name="lock" size="sm" className="shrink-0 text-ink-3" />
-                {t("shell.yourDataStaysOnYour")}
-              </Link>
-              <p className="flex items-center gap-1.5 text-ink-3">
-                <a
-                  href="https://github.com/Simon-Fontaine/carnet"
-                  target="_blank"
-                  rel="noreferrer"
-                  title={t("privacy.source.heading")}
-                  className="underline-offset-2 hover:text-ink-2 hover:underline"
-                >
-                  AGPL-3.0
-                </a>
-                <span aria-hidden="true">·</span>
-                <Credit />
-              </p>
+                {(close) => (
+                  <div className={styles.menuStack}>
+                    <DisplayItems close={close} />
+                  </div>
+                )}
+              </Popover>
+            </div>
+            {/* Preferences and a compact info popover for About, Privacy, AGPL and credit. */}
+            <div className={styles.prefsBar}>
+              <ThemeSwitch size="sm" />
+              <LanguageSwitch size="sm" />
+              <Popover
+                side="top"
+                align="end"
+                button={(props) => (
+                  <Tooltip label={t("shell.aboutAndPrivacy")} side="top">
+                    <IconButton
+                      icon="info"
+                      size="sm"
+                      label={t("shell.aboutAndPrivacy")}
+                      title=""
+                      {...props}
+                    />
+                  </Tooltip>
+                )}
+              >
+                {(close) => (
+                  <div className={styles.aboutMenuStack}>
+                    <AboutLinks close={close} />
+                  </div>
+                )}
+              </Popover>
             </div>
           </div>
         </div>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col" inert={covered}>
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-bg/95 px-4 backdrop-blur md:hidden print:hidden">
+      <div className={styles.contentCol} inert={covered}>
+        <header className={styles.mobileHeader}>
           <Logo withName />
-          <div className="flex items-center gap-2">
+          <div className={styles.mobileActions}>
+            <IconButton
+              icon="search"
+              label={t("quickJump.title")}
+              onClick={openQuickJump}
+              className={styles.mobileIconBtn}
+            />
             <IconButton
               icon="sparkles"
               label={t("nav.assistant")}
               aria-pressed={assistant.open}
               data-tour="assistant"
               onClick={toggleAssistant}
-              className="size-9"
+              className={styles.mobileIconBtn}
             />
             <button
               type="button"
               onClick={openNewApplication}
-              className={buttonClass("primary", "md", "h-9")}
+              className={buttonClass("primary", "md", styles.mobileNewBtn)}
             >
               <Icon name="plus" />
               {t("common.application")}
@@ -615,11 +586,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <Notices />
-        <main
-          id="main"
-          tabIndex={-1}
-          className="min-w-0 flex-1 pb-20 outline-none md:pb-0"
-        >
+        <main id="main" tabIndex={-1} className={styles.main}>
           {children}
         </main>
       </div>
@@ -636,9 +603,5 @@ export function Shell({ children }: { children: ReactNode }) {
  * A form narrows itself.
  */
 export function Page({ children }: { children: ReactNode }) {
-  return (
-    <div className="mx-auto w-full max-w-300 px-4 pt-6 pb-16 sm:px-6 md:pt-10 lg:px-10">
-      {children}
-    </div>
-  );
+  return <div className={styles.page}>{children}</div>;
 }

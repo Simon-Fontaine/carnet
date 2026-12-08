@@ -1,0 +1,96 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Analytics consent banner, anchored above the mobile nav bar or bottom-left on desktop. */
+@layer primitives {
+  .card {
+    position: fixed;
+    inset-inline: 0.75rem;
+    bottom: 4.5rem;
+    z-index: 40;
+    animation: var(--animate-pop);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    padding: 1rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    box-shadow: var(--shadow-lg);
+    outline: none;
+
+    @media (min-width: 40rem) {
+      inset-inline: auto;
+      bottom: 1rem;
+      left: 1rem;
+      width: 24rem;
+    }
+  }
+
+  .row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .prompt {
+    min-width: 0;
+    flex: 1;
+    color: var(--ink);
+  }
+
+  .more {
+    font-weight: 500;
+    color: var(--accent);
+    text-underline-offset: 2px;
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .close {
+    margin-top: -0.25rem;
+    margin-right: -0.25rem;
+    display: flex;
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    color: var(--ink-3);
+    transition:
+      color var(--duration-color),
+      background-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--hover);
+        color: var(--ink);
+      }
+    }
+  }
+
+  .status {
+    margin-top: 0.5rem;
+    color: var(--ink-3);
+  }
+
+  .actions {
+    margin-top: 0.75rem;
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .action {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media print {
+  .card {
+    display: none;
+  }
+}

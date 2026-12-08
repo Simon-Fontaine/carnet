@@ -4,9 +4,8 @@
  * the browser prints.
  *
  * Sizes are in points, as in print. No ligatures and no hyphenation:
- * applicant tracking systems read the text as written. The classes `paper`,
- * `paper-cv`, `paper-letter` and `paper-body` are hooks for printing and for
- * the editor (pagination, outline links); `data-block` names each block.
+ * applicant tracking systems read the text as written. Semantic `.paper*`
+ * classes live in `paper.css`; `data-block` names each block.
  *
  * One page by default (the portfolio's CV). `paged`, for Carnet: the content
  * flows on as many pages as it needs, and `data-unit` marks the blocks a page
@@ -112,11 +111,7 @@ interface PaperProps {
 
 /** The sheet: one A4 page, or the flow of a paged document. */
 const sheet = (paged: boolean, kind: string) =>
-  cn(
-    "paper relative w-[210mm] overflow-hidden bg-paper font-doc text-doc-ink [font-kerning:normal] [font-variant-ligatures:none] font-features-['liga'_0,'clig'_0,'dlig'_0] break-normal hyphens-manual text-wrap [&_p]:text-wrap",
-    paged ? "min-h-[297mm] overflow-visible bg-transparent" : "h-[297mm]",
-    kind,
-  );
+  cn("paper", paged && "paper-paged", kind);
 
 /**
  * A block a page may start with, in a paged document. Its first child never
@@ -125,17 +120,18 @@ const sheet = (paged: boolean, kind: string) =>
 const unit = (mode: Mode, keep = false) =>
   mode.paged ? { "data-unit": keep ? "keep" : "" } : undefined;
 
+/** Block identity plus optional proposal mark / outline highlight attributes. */
+const blockAttrs = (mode: Mode, block: string) => ({
+  "data-block": block,
+  "data-marked": mode.marks?.has(block) ? "" : undefined,
+  "data-highlighted": mode.highlight === block ? "" : undefined,
+});
+
 /** The accent only goes inline when it differs from the default ink. */
 const accentStyle = (accent: string): CSSProperties | undefined =>
   accent && accent.toLowerCase() !== DEFAULT_ACCENT
     ? ({ "--doc-accent": accent } as CSSProperties)
     : undefined;
-const accentText = "text-[var(--doc-accent,var(--color-doc-ink))]";
-const accentBorder = "border-[var(--doc-accent,var(--color-doc-ink))]";
-
-const entryClass = "mb-[5pt] break-inside-avoid";
-const row = "flex items-baseline justify-between gap-[12pt]";
-const aside = "shrink-0 text-right whitespace-nowrap text-doc-muted";
 
 function T({
   field,
@@ -190,51 +186,31 @@ function Linked({
   return <a href={url}>{children}</a>;
 }
 
-/** The block the editor points at gets a soft tint; proposed changes a blue one. */
-const blockClass = (mode: Mode, block: string, base?: string) =>
-  cn(
-    base,
-    mode.marks?.has(block) &&
-      "rounded-[2pt] bg-proposal/8 ring-[3pt] ring-proposal/12",
-    mode.highlight === block &&
-      "rounded-[2pt] bg-mark/7 ring-[3pt] ring-mark/7",
-  );
-
 function Header({ header, mode }: { header: HeaderView; mode: Mode }) {
   return (
     <header
-      data-block="header"
-      className={blockClass(
-        mode,
-        "header",
-        header.photo
-          ? "flex items-start justify-between gap-[14pt]"
-          : undefined,
-      )}
+      {...blockAttrs(mode, "header")}
+      className={cn("paper-header", header.photo && "paper-header-photo")}
     >
-      <div className="min-w-0">
-        <div className={cn("text-[21pt]/[1.1] font-bold", accentText)}>
-          {header.name}
-        </div>
+      <div className="paper-header-main">
+        <div className="paper-name">{header.name}</div>
         <T
           field={header.headline}
           mode={mode}
           block="header"
           as="div"
-          className="mt-[2pt] text-[11pt] text-doc-muted"
+          className="paper-headline"
           placeholder={mode.edit?.placeholders.headline}
         />
-        <div className="mt-[6pt] text-[9pt]/[1.3]">
+        <div className="paper-contacts">
           {header.lines.map((line) => (
             <div
               key={line.map((c) => c.label).join("|")}
-              className="not-first:mt-[1pt]"
+              className="paper-contact-line"
             >
               {line.map((contact, index) => (
                 <span key={contact.label}>
-                  {index > 0 && (
-                    <span className="mx-[5pt] text-doc-muted">|</span>
-                  )}
+                  {index > 0 && <span className="paper-contact-sep">|</span>}
                   <Linked url={contact.url} mode={mode}>
                     {contact.label}
                   </Linked>
@@ -245,11 +221,7 @@ function Header({ header, mode }: { header: HeaderView; mode: Mode }) {
         </div>
       </div>
       {header.photo && (
-        <img
-          src={header.photo}
-          alt=""
-          className="size-[64pt] shrink-0 rounded-[4pt] object-cover"
-        />
+        <img src={header.photo} alt="" className="paper-photo" />
       )}
     </header>
   );
@@ -261,27 +233,24 @@ function Entry({ entry, mode }: { entry: EntryView; mode: Mode }) {
   const edit = mode.edit;
   return (
     <div
-      data-block={b}
+      {...blockAttrs(mode, b)}
       {...unit(mode)}
-      className={blockClass(
-        mode,
-        b,
-        cn(entryClass, edit && "group/entry relative"),
-      )}
+      data-editable={edit ? "" : undefined}
+      className="paper-entry"
     >
       {edit?.renderEntryBar?.(sid, entry.id)}
-      <div className={row}>
-        <div className="min-w-0">
+      <div className="paper-row">
+        <div className="paper-row-main">
           <Linked url={entry.titleUrl} mode={mode}>
             <T
               field={entry.title}
               mode={mode}
               block={b}
-              className="text-[10.2pt] font-bold"
+              className="paper-entry-title"
             />
           </Linked>
           {entry.note && (
-            <span className="italic">
+            <span className="paper-italic">
               {" – "}
               <T field={entry.note} mode={mode} block={b} />
             </span>
@@ -294,17 +263,17 @@ function Entry({ entry, mode }: { entry: EntryView; mode: Mode }) {
               onClick={(e) =>
                 edit.onEntryMetaClick?.(sid, entry.id, e.currentTarget)
               }
-              className={cn(aside, edit.dateClass)}
+              className={cn("paper-aside", edit.dateClass)}
             >
               {entry.period}
             </button>
           ) : (
-            <span className={aside}>{entry.period}</span>
+            <span className="paper-aside">{entry.period}</span>
           ))}
       </div>
       {(entry.subtitle || entry.place) && (
-        <div className={row}>
-          <span className="min-w-0 italic">
+        <div className="paper-row">
+          <span className="paper-subtitle">
             {entry.subtitle && (
               <Linked url={entry.subtitleUrl} mode={mode}>
                 <T field={entry.subtitle} mode={mode} block={b} />
@@ -318,12 +287,12 @@ function Entry({ entry, mode }: { entry: EntryView; mode: Mode }) {
                 onClick={(e) =>
                   edit.onEntryMetaClick?.(sid, entry.id, e.currentTarget)
                 }
-                className={cn(aside, edit.dateClass)}
+                className={cn("paper-aside", edit.dateClass)}
               >
                 {entry.place}
               </button>
             ) : (
-              <span className={aside}>{entry.place}</span>
+              <span className="paper-aside">{entry.place}</span>
             ))}
         </div>
       )}
@@ -333,7 +302,7 @@ function Entry({ entry, mode }: { entry: EntryView; mode: Mode }) {
           mode={mode}
           block={b}
           as="div"
-          className="text-doc-muted italic"
+          className="paper-tags"
         />
       )}
       {entry.summary && (
@@ -342,22 +311,22 @@ function Entry({ entry, mode }: { entry: EntryView; mode: Mode }) {
           mode={mode}
           block={b}
           as="div"
-          className="mt-[1.5pt]"
+          className="paper-summary"
         />
       )}
       {entry.bullets.length > 0 && (
-        <div className="mt-[1.5pt]">
+        <div className="paper-bullets">
           {entry.bullets
             .filter((bullet) => edit || bullet.text.value.trim())
             .map((bullet) => (
-              <div key={bullet.id} className="mt-[0.6pt] flex">
-                <span className="w-[9pt] shrink-0 pl-[1pt]">•</span>
+              <div key={bullet.id} className="paper-bullet">
+                <span className="paper-bullet-mark">•</span>
                 <T
                   field={bullet.text}
                   mode={mode}
                   block={b}
                   as="span"
-                  className="min-w-0 flex-1"
+                  className="paper-bullet-text"
                   placeholder={
                     bullet.local ? edit?.placeholders.newBullet : undefined
                   }
@@ -400,10 +369,7 @@ export function CvPaper({
   const labels = labelsFor(view.lang);
   return (
     <div
-      className={sheet(
-        paged,
-        "paper-cv px-[32pt] pt-[28pt] pb-[18pt] text-[9.3pt]/[1.26]",
-      )}
+      className={sheet(paged, "paper-cv")}
       style={accentStyle(view.accent)}
       lang={view.lang}
     >
@@ -411,50 +377,40 @@ export function CvPaper({
         <Header header={view.header} mode={mode} />
         {view.sections.map((section) => {
           const block = `section:${section.id}`;
+          const textBlock =
+            section.id === "summary" ? "summary" : `${section.id}:text`;
           return (
             <section
               key={section.id}
               data-block={block}
               {...unit(mode, true)}
-              className="mt-[8pt]"
+              className="paper-section"
             >
-              <div className={cn(edit && "group/section relative")}>
+              <div
+                data-editable={edit ? "" : undefined}
+                className="paper-section-head"
+              >
                 {edit?.renderSectionBar?.(section.id, section.kind)}
                 <T
                   field={section.title}
                   mode={mode}
                   block={block}
                   as="h2"
-                  className={cn(
-                    // The host app's heading styles must not leak in.
-                    "mb-[4.5pt] border-b-[0.8pt] pb-[1.5pt] font-doc text-[9.8pt] leading-[inherit] font-bold tracking-[0.5pt] text-wrap uppercase break-after-avoid",
-                    accentText,
-                    accentBorder,
-                  )}
+                  className="paper-section-title"
                 />
               </div>
               {(section.kind === "summary" || section.kind === "text") && (
                 <div
-                  data-block={
-                    section.id === "summary" ? "summary" : `${section.id}:text`
-                  }
+                  {...blockAttrs(mode, textBlock)}
                   {...unit(mode)}
-                  className={blockClass(
-                    mode,
-                    section.id === "summary" ? "summary" : `${section.id}:text`,
-                    entryClass,
-                  )}
+                  className="paper-text-block"
                 >
                   <T
                     field={section.text}
                     mode={mode}
-                    block={
-                      section.id === "summary"
-                        ? "summary"
-                        : `${section.id}:text`
-                    }
+                    block={textBlock}
                     as="div"
-                    className="whitespace-pre-line"
+                    className="paper-preline"
                     multiline
                   />
                 </div>
@@ -467,16 +423,13 @@ export function CvPaper({
                 section.lines.map((line) => (
                   <div
                     key={line.id}
-                    data-block={line.block}
+                    {...blockAttrs(mode, line.block)}
                     {...unit(mode)}
-                    className={blockClass(
-                      mode,
-                      line.block,
-                      cn("mb-[1.4pt]", edit && "group/skill relative"),
-                    )}
+                    data-editable={edit ? "" : undefined}
+                    className="paper-skill"
                   >
                     {edit?.renderSkillBar?.(section.id, line.id)}
-                    <span className="font-bold">
+                    <span className="paper-skill-label">
                       <T field={line.label} mode={mode} block={line.block} />
                       {labels.colon.trimEnd()}
                     </span>{" "}
@@ -517,26 +470,20 @@ export function LetterPaper({
   const colon = labelsFor(view.lang).colon;
   return (
     <div
-      className={sheet(
-        paged,
-        "paper-letter px-[56pt] py-[36pt] text-[10.4pt]/[1.38]",
-      )}
+      className={sheet(paged, "paper-letter")}
       style={accentStyle(view.accent)}
       lang={view.lang}
     >
       <div className="paper-body">
         <Header header={view.header} mode={mode} />
-        <div className="mt-[30pt] flex justify-between gap-[24pt]">
-          <div
-            data-block="recipient"
-            className={blockClass(mode, "recipient", "min-w-0")}
-          >
+        <div className="paper-letter-meta">
+          <div {...blockAttrs(mode, "recipient")} className="paper-recipient">
             <T
               field={plain("recipient", view.recipient)}
               mode={mode}
               block="recipient"
               as="div"
-              className="whitespace-pre-line"
+              className="paper-preline"
               placeholder={edit?.placeholders.recipient}
               multiline
             />
@@ -544,19 +491,19 @@ export function LetterPaper({
           {edit?.onDateClick ? (
             <button
               type="button"
-              className={cn(edit.dateClass, "shrink-0 text-right")}
+              className={cn("paper-place-date", edit.dateClass)}
               onClick={(e) => edit.onDateClick?.(e.currentTarget)}
             >
               {view.placeDate || edit.placeholders.placeDate}
             </button>
           ) : (
-            <div className="shrink-0 text-right">{view.placeDate}</div>
+            <div className="paper-place-date">{view.placeDate}</div>
           )}
         </div>
         <p
-          data-block="subject"
+          {...blockAttrs(mode, "subject")}
           {...unit(mode, true)}
-          className={blockClass(mode, "subject", "mt-[22pt] font-bold")}
+          className="paper-subject"
         >
           {view.subjectLabel}
           {colon}
@@ -568,9 +515,9 @@ export function LetterPaper({
           />
         </p>
         <div
-          data-block="greeting"
+          {...blockAttrs(mode, "greeting")}
           {...unit(mode, true)}
-          className={blockClass(mode, "greeting", "mt-[18pt]")}
+          className="paper-greeting"
         >
           <T
             field={plain("greeting", view.greeting)}
@@ -586,13 +533,10 @@ export function LetterPaper({
           return (
             <div
               key={paragraph.id}
-              data-block={block}
+              {...blockAttrs(mode, block)}
               {...unit(mode)}
-              className={blockClass(
-                mode,
-                block,
-                cn("mt-[9pt]", edit && "group/para relative"),
-              )}
+              data-editable={edit ? "" : undefined}
+              className="paper-paragraph"
             >
               {edit?.renderParagraphBar?.(paragraph.id)}
               <T
@@ -617,8 +561,8 @@ export function LetterPaper({
           );
         })}
         {/* The closing and the signature stay on one page. */}
-        <div {...unit(mode)} className="mt-[14pt]">
-          <div data-block="closing" className={blockClass(mode, "closing")}>
+        <div {...unit(mode)} className="paper-closing-group">
+          <div {...blockAttrs(mode, "closing")}>
             <T
               field={plain("closing", view.closing)}
               mode={mode}
@@ -632,7 +576,7 @@ export function LetterPaper({
             mode={mode}
             block="signature"
             as="p"
-            className="mt-[22pt] font-bold"
+            className="paper-signature"
           />
         </div>
       </div>

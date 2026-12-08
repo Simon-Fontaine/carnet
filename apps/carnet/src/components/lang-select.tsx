@@ -13,6 +13,7 @@ import {
 import { useState } from "react";
 import { t, useUiLang } from "~/i18n";
 import { Icon } from "./icons";
+import styles from "./lang-select.module.css";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./overlays";
 import { Button, Input } from "./ui";
 
@@ -73,22 +74,19 @@ export function LangPicker({
           disabled={disabled}
           aria-label={label}
           title={`${label}: ${displayLang(value, ui)}`}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-md border border-line bg-surface font-medium text-ink shadow-xs transition-colors hover:border-line-strong disabled:pointer-events-none disabled:opacity-60",
-            compact ? "h-7 px-2 text-xs" : "h-8 px-2.5 text-sm",
-            className,
-          )}
+          data-compact={compact ? "" : undefined}
+          className={cn(styles.trigger, className)}
         >
-          <span className="font-semibold uppercase">{value}</span>
+          <span className={styles.code}>{value}</span>
           {!compact && (
-            <span className="text-ink-2">{displayLang(value, ui)}</span>
+            <span className={styles.name}>{displayLang(value, ui)}</span>
           )}
-          <Icon name="chevronDown" size="xs" className="text-ink-3" />
+          <Icon name="chevronDown" size="xs" className={styles.caret} />
         </button>
       )}
     >
       {(close) => (
-        <div className="min-w-44">
+        <div className={styles.menu}>
           <MenuLabel>{label}</MenuLabel>
           {list.map((code) => (
             <MenuItem
@@ -99,19 +97,19 @@ export function LangPicker({
                 onChange(code);
               }}
             >
-              <span className="flex items-center gap-2">
-                <span className="w-7 text-xs font-semibold text-ink-3 uppercase">
-                  {code}
+              <span className={styles.optionRow}>
+                <span className={styles.optionCode}>{code}</span>
+                <span className={styles.optionName}>
+                  {displayLang(code, ui)}
                 </span>
-                <span className="flex-1 truncate">{displayLang(code, ui)}</span>
                 {nativeLangName(code).toLowerCase() !==
                   displayLang(code, ui).toLowerCase() && (
-                  <span className="text-xs text-ink-3" lang={code}>
+                  <span className={styles.optionNative} lang={code}>
                     {nativeLangName(code)}
                   </span>
                 )}
                 {code === value && (
-                  <Icon name="check" size="sm" className="text-accent" />
+                  <Icon name="check" size="sm" className={styles.optionCheck} />
                 )}
               </span>
             </MenuItem>
@@ -119,7 +117,7 @@ export function LangPicker({
           <MenuSeparator />
           {customOpen ? (
             <form
-              className="flex items-center gap-1.5 px-2 py-1.5"
+              className={styles.customForm}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!customValid) return;
@@ -135,7 +133,7 @@ export function LangPicker({
                 onChange={(e) => setCustom(e.target.value)}
                 placeholder="es, it, pt…"
                 aria-label={t("langSelect.languageCodeIso")}
-                className="h-7 w-24 text-sm"
+                className={styles.customInput}
                 maxLength={8}
               />
               <Button

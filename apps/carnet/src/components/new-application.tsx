@@ -1,3 +1,4 @@
+import { cn } from "@carnet/core/cn";
 import { profileLanguages } from "@carnet/core/profile";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { t, uiLang } from "~/i18n";
@@ -9,6 +10,7 @@ import { navigate } from "~/router";
 import { DateField } from "./date-field";
 import { Icon } from "./icons";
 import { LangPicker } from "./lang-select";
+import styles from "./new-application.module.css";
 import { attempt, Dialog, toast } from "./overlays";
 import {
   Button,
@@ -152,13 +154,13 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
       }
     >
       <form
-        className="flex flex-col gap-4"
+        className={styles.form}
         onSubmit={(e) => {
           e.preventDefault();
           if (company.trim()) submit();
         }}
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className={styles.twoCol}>
           <Field label={t("report.doc.col.company")}>
             <Input
               autoFocus
@@ -190,7 +192,7 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
             onChange={(e) => setOfferUrl(e.target.value)}
           />
         </Field>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className={styles.row}>
           <Segmented
             label={t("newApplication.applicationType")}
             value={kind}
@@ -212,14 +214,14 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
             onChange={setLang}
           />
         </div>
-        <div className="rounded-lg bg-sunken px-3 py-2.5">
+        <div className={styles.sentBox}>
           <Checkbox
             checked={sent}
             onChange={setSent}
             label={t("newApplication.iAlreadySentIt")}
           />
           {sent && (
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={cn(styles.twoCol, styles.sentFields)}>
               <Field label={t("common.sentOn")}>
                 <DateField
                   value={appliedOn}
@@ -236,14 +238,14 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
         <button
           type="button"
           onClick={() => setMore(!more)}
-          className="flex items-center gap-1 self-start text-sm text-ink-2 hover:text-ink"
+          className={styles.moreBtn}
         >
           <Icon name={more ? "chevronDown" : "chevronRight"} size="sm" />
           {t("newApplication.moreDetails")}
         </button>
         {more && (
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className={styles.moreFields}>
+            <div className={styles.twoCol}>
               <Field label={t("report.doc.col.location")}>
                 <Input
                   value={location}
@@ -271,7 +273,7 @@ export function NewApplicationDialog({ companies }: { companies: string[] }) {
               <Textarea
                 value={description}
                 rows={2}
-                className="max-h-40"
+                className={styles.descriptionInput}
                 onChange={(e) => setDescription(e.target.value)}
               />
             </Field>

@@ -50,10 +50,10 @@ npm run test:e2e       # when Carnet changed
 ## Versions
 
 Releases are tagged on `main` with [semantic versions](https://semver.org): a
-feature bumps the minor version (`v1.1.0`), a fix the patch version
-(`v1.0.1`). Each release gets a short entry at the top of
-[CHANGELOG.md](../CHANGELOG.md), and the root `package.json` carries the same
-number.
+change to the data format bumps the major version (`v2.0.0`), a feature the
+minor version (`v1.1.0`), a fix the patch version (`v1.0.1`). Each release
+gets a short entry at the top of [CHANGELOG.md](../CHANGELOG.md), and the root
+`package.json` carries the same number.
 
 ```sh
 git switch main && git pull

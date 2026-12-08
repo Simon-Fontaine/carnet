@@ -1,0 +1,56 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Paginated A4 sheet stack on screen; collapsed to raw flow when printed. */
+@layer primitives {
+  .frame {
+    position: relative;
+    height: var(--sheets);
+  }
+
+  .flow {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: top left;
+  }
+
+  .flowScaled {
+    transform: scale(var(--paper-scale));
+  }
+
+  .sheet {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    background-color: var(--doc-paper);
+    box-shadow: var(--shadow-paper);
+  }
+
+  .pageNumber {
+    position: absolute;
+    inset-inline: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media print {
+  .frame {
+    height: auto;
+  }
+
+  .flow {
+    position: static;
+    transform: none;
+  }
+
+  .sheet,
+  .pageNumber {
+    display: none;
+  }
+}

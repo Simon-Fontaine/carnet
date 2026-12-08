@@ -9,6 +9,7 @@ import { toast } from "~/components/overlays";
 import { ButtonLink, Spinner } from "~/components/ui";
 import { t } from "~/i18n";
 import { navigate } from "~/router";
+import styles from "./connect-openrouter.module.css";
 
 // A code is traded once, even when React runs the effect twice.
 let finishing: { search: string; done: Promise<string> } | null = null;
@@ -37,20 +38,20 @@ export default function OpenRouterCallback() {
   }, []);
 
   return (
-    <main className="mx-auto flex min-h-[60dvh] max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
+    <main className={styles.main}>
       {error ? (
         <>
-          <Icon name="warning" className="text-red" />
-          <h1 className="font-display text-xl font-semibold">
+          <Icon name="warning" className={styles.errorIcon} />
+          <h1 className={styles.heading}>
             {t("app.theConnectionDidntGoThrough")}
           </h1>
-          <p className="text-ink-2">{error}</p>
+          <p className={styles.body}>{error}</p>
           <ButtonLink href="/settings#assistant" variant="primary">
             {t("app.backToTheSettings")}
           </ButtonLink>
         </>
       ) : (
-        <p className="flex items-center gap-2 text-ink-2" role="status">
+        <p className={styles.status} role="status">
           <Spinner />
           {t("app.connectingToOpenrouter")}
         </p>

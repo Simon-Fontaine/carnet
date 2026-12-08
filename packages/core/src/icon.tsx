@@ -13,16 +13,7 @@ export interface GlyphPath {
 export type Glyph = readonly GlyphPath[];
 
 /** On the type scale: 12, 14, 16, 20 and 24 px, or the size of the text around it. */
-const sizes = {
-  xs: "size-3",
-  sm: "size-3.5",
-  md: "size-4",
-  lg: "size-5",
-  xl: "size-6",
-  em: "size-[1em]",
-} as const;
-
-export type IconSize = keyof typeof sizes;
+export type IconSize = "xs" | "sm" | "md" | "lg" | "xl" | "em";
 
 /**
  * The icon component of both apps, for Papicons glyphs (papicons.ts) and the
@@ -49,7 +40,8 @@ export function Icon({
       aria-label={label}
       aria-hidden={label ? undefined : true}
       focusable="false"
-      className={cn("shrink-0", sizes[size], className)}
+      data-size={size}
+      className={cn("carnet-icon", className)}
     >
       {glyph.map(({ d, evenOdd, stroke }) =>
         stroke ? (

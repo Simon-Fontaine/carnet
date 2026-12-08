@@ -9,6 +9,7 @@ import type {
   InputHTMLAttributes,
   KeyboardEvent,
   ReactNode,
+  Ref,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
@@ -16,22 +17,22 @@ import { t } from "~/i18n";
 import { channelLabel, channels } from "~/lib/vocab";
 import { Link } from "~/router";
 import { Icon, type IconName } from "./icons";
+import styles from "./ui.module.css";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "dangerSolid";
 type Size = "sm" | "md";
 
 const variants: Record<Variant, string> = {
-  primary:
-    "bg-accent text-accent-ink hover:bg-accent-hover shadow-sm disabled:opacity-50",
-  secondary:
-    "bg-surface text-ink border border-line hover:bg-hover hover:border-line-strong shadow-sm disabled:opacity-50",
-  ghost: "text-ink-2 hover:text-ink hover:bg-hover disabled:opacity-40",
-  danger: "text-red hover:bg-red-soft disabled:opacity-40",
+  primary: styles.buttonPrimary,
+  secondary: styles.buttonSecondary,
+  ghost: styles.buttonGhost,
+  danger: styles.buttonDanger,
+  dangerSolid: styles.buttonDangerSolid,
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-7 px-2.5 gap-1.5 text-sm",
-  md: "h-8 px-3 gap-2 text-base",
+  sm: styles.buttonSm,
+  md: styles.buttonMd,
 };
 
 export function buttonClass(
@@ -39,12 +40,7 @@ export function buttonClass(
   size: Size = "md",
   extra?: string,
 ) {
-  return cn(
-    "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-md font-medium transition-colors duration-150",
-    variants[variant],
-    sizes[size],
-    extra,
-  );
+  return cn(styles.button, variants[variant], sizes[size], extra);
 }
 
 export function Button({
@@ -132,20 +128,24 @@ export function IconButton({
   label,
   size = "md",
   className,
+  ref,
+  title,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   icon: IconName;
   label: string;
   size?: Size;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-label={label}
-      title={label}
+      title={title === undefined ? label : title || undefined}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-md text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink disabled:opacity-35 disabled:hover:bg-transparent",
-        size === "sm" ? "size-7" : "size-8",
+        styles.iconButton,
+        size === "sm" ? styles.iconButtonSm : styles.iconButtonMd,
         className,
       )}
       {...props}
@@ -161,7 +161,8 @@ export function Spinner({ size = 15 }: { size?: number }) {
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      className="animate-spin"
+      data-spinner=""
+      className={styles.spinner}
       aria-hidden="true"
     >
       <circle
@@ -184,14 +185,13 @@ export function Spinner({ size = 15 }: { size?: number }) {
   );
 }
 
-const control =
-  "min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink shadow-sm transition-colors duration-150 hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft disabled:bg-sunken disabled:text-ink-2";
-
 export function Input({
   className,
   ...props
 }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(control, "h-8", className)} {...props} />;
+  return (
+    <input className={cn(styles.control, styles.input, className)} {...props} />
+  );
 }
 
 export function Textarea({
@@ -200,37 +200,31 @@ export function Textarea({
 }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
-      className={cn(
-        control,
-        "min-h-16 resize-none py-1.5 leading-relaxed field-sizing-content",
-        className,
-      )}
+      className={cn(styles.control, styles.textarea, className)}
       {...props}
     />
   );
 }
 
 export function Select({
+  size = "md",
   className,
   children,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement>) {
+}: Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> & { size?: Size }) {
   return (
-    <span className={cn("relative block", className)}>
+    <span className={cn(styles.selectWrap, className)}>
       <select
         className={cn(
-          control,
-          "h-8 w-full cursor-pointer appearance-none pr-8",
+          styles.control,
+          styles.select,
+          size === "sm" && styles.selectSm,
         )}
         {...props}
       >
         {children}
       </select>
-      <Icon
-        name="chevronDown"
-        size="sm"
-        className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-3"
-      />
+      <Icon name="chevronDown" size="sm" className={styles.selectCaret} />
     </span>
   );
 }
@@ -265,7 +259,7 @@ export function ChannelSelect({
 
 /** After the label of a field a form can do without; never in its placeholder. */
 export function OptionalMark() {
-  return <span className="font-normal text-ink-3"> {t("ui.optional")}</span>;
+  return <span className={styles.optionalMark}> {t("ui.optional")}</span>;
 }
 
 /** A label above its control; the hint or the error below it. */
@@ -274,6 +268,7 @@ export function Field({
   optional,
   hint,
   error,
+  htmlFor,
   children,
   className,
 }: {
@@ -282,22 +277,38 @@ export function Field({
   optional?: boolean;
   hint?: ReactNode;
   error?: ReactNode;
+  /** Labels this control only, for a field made of several (a phone and its code). */
+  htmlFor?: string;
   children: ReactNode;
   className?: string;
 }) {
+  const text = (
+    <>
+      {label}
+      {optional && <OptionalMark />}
+    </>
+  );
+  const below = error ? (
+    <span className={styles.fieldError}>{error}</span>
+  ) : (
+    hint && <span className={styles.fieldHint}>{hint}</span>
+  );
+  if (htmlFor)
+    return (
+      <div className={cn(styles.field, className)}>
+        <label htmlFor={htmlFor} className={styles.fieldLabel}>
+          {text}
+        </label>
+        {children}
+        {below}
+      </div>
+    );
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is a child
-    <label className={cn("flex flex-col gap-1.5", className)}>
-      <span className="text-sm font-medium text-ink-2">
-        {label}
-        {optional && <OptionalMark />}
-      </span>
+    <label className={cn(styles.field, className)}>
+      <span className={styles.fieldLabel}>{text}</span>
       {children}
-      {error ? (
-        <span className="text-sm text-red">{error}</span>
-      ) : (
-        hint && <span className="text-sm text-ink-3">{hint}</span>
-      )}
+      {below}
     </label>
   );
 }
@@ -317,25 +328,18 @@ export function Checkbox({
 }) {
   return (
     <label
-      className={cn(
-        "inline-flex select-none items-start gap-2",
-        disabled ? "cursor-default opacity-50" : "cursor-pointer",
-        className,
-      )}
+      data-disabled={disabled ? "" : undefined}
+      className={cn(styles.checkbox, className)}
     >
       {/* One line high: the box stays on the first line of a long label. */}
-      <span className="flex h-[1lh] shrink-0 items-center">
+      <span className={styles.checkboxLine}>
         <span
-          className={cn(
-            "relative flex size-4 items-center justify-center rounded-xs border transition-colors duration-150 has-[:focus-visible]:border-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-soft",
-            checked
-              ? "border-accent bg-accent text-accent-ink"
-              : "border-line-strong bg-surface",
-          )}
+          data-checked={checked ? "" : undefined}
+          className={styles.checkboxBox}
         >
           <input
             type="checkbox"
-            className="absolute inset-0 cursor-pointer opacity-0"
+            className={styles.checkboxInput}
             checked={checked}
             disabled={disabled}
             onChange={(e) => onChange(e.target.checked)}
@@ -415,11 +419,8 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn(
-        "rounded-md border border-line bg-sunken p-0.5",
-        fullWidth ? "grid w-full auto-cols-fr grid-flow-col" : "inline-flex",
-        className,
-      )}
+      data-full={fullWidth ? "" : undefined}
+      className={cn(styles.segmented, className)}
     >
       {options.map((option, index) => {
         const checked = option.value === value;
@@ -434,17 +435,12 @@ export function Segmented<T extends string>({
             title={option.title ?? (option.icon ? option.label : undefined)}
             lang={option.lang}
             tabIndex={checked || (!selected && index === 0) ? 0 : -1}
+            data-size={size}
+            data-icon-only={option.icon ? "" : undefined}
+            data-full={fullWidth ? "" : undefined}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => radioKeys(event, index, options, onChange)}
-            className={cn(
-              "flex items-center justify-center rounded-xs font-medium transition-colors duration-150",
-              size === "sm" ? "h-6 text-sm" : "h-7 text-base",
-              option.icon ? (size === "sm" ? "w-6" : "w-7") : "px-2.5",
-              fullWidth && "min-w-0 truncate",
-              checked
-                ? "bg-surface text-ink shadow-sm"
-                : "text-ink-2 hover:text-ink",
-            )}
+            className={styles.segmentedBtn}
           >
             {option.icon ? <Icon name={option.icon} size="sm" /> : option.label}
           </button>
@@ -477,7 +473,7 @@ export function Choices<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn("flex flex-wrap gap-1.5", className)}
+      className={cn(styles.choices, className)}
     >
       {options.map((option, index) => {
         const checked = option.value === value;
@@ -492,23 +488,10 @@ export function Choices<T extends string>({
             tabIndex={checked || (!selected && index === 0) ? 0 : -1}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => radioKeys(event, index, options, onChange)}
-            className={cn(
-              "flex h-7 items-center gap-1.5 rounded-md border bg-surface px-2.5 text-sm transition-colors duration-150",
-              checked
-                ? "border-accent font-medium text-ink"
-                : "border-line text-ink-2 hover:border-line-strong hover:text-ink",
-            )}
+            className={styles.choiceBtn}
           >
-            <span
-              aria-hidden
-              className={cn(
-                "flex size-3.5 shrink-0 items-center justify-center rounded-full border",
-                ringTones[tone],
-              )}
-            >
-              {checked && (
-                <span className={cn("size-1.5 rounded-full", dotTones[tone])} />
-              )}
+            <span aria-hidden data-tone={tone} className={styles.choiceRing}>
+              {checked && <span className={styles.choiceDot} />}
             </span>
             {option.label}
           </button>
@@ -538,23 +521,11 @@ export function FilterChip({
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={cn(
-        "flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-sm transition-colors",
-        pressed
-          ? "border-accent bg-accent-soft font-medium text-ink"
-          : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink",
-      )}
+      className={styles.chip}
     >
-      {tone && (
-        <span
-          aria-hidden
-          className={cn("size-1.5 rounded-full", dotTones[tone])}
-        />
-      )}
+      {tone && <span aria-hidden data-tone={tone} className={styles.chipDot} />}
       {children}
-      {count !== undefined && (
-        <span className="text-xs text-ink-3 tabular-nums">{count}</span>
-      )}
+      {count !== undefined && <span className={styles.chipCount}>{count}</span>}
     </button>
   );
 }
@@ -571,28 +542,21 @@ export function PageHeader({
   back?: { href: string; label: string };
 }) {
   return (
-    <header className="mb-8">
+    <header className={styles.pageHeader}>
       {back && (
-        <Link
-          href={back.href}
-          className="mb-3 inline-flex items-center gap-1 text-sm text-ink-2 transition-colors hover:text-ink"
-        >
+        <Link href={back.href} className={styles.backLink}>
           <Icon name="arrowLeft" size="sm" />
           {back.label}
         </Link>
       )}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold tracking-tight">
-            {title}
-          </h1>
+      <div className={styles.pageHeaderRow}>
+        <div className={styles.pageHeaderMain}>
+          <h1 className={styles.pageTitle}>{title}</h1>
           {description && (
-            <div className="mt-1 text-md text-ink-2">{description}</div>
+            <div className={styles.pageDescription}>{description}</div>
           )}
         </div>
-        {actions && (
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
-        )}
+        {actions && <div className={styles.pageActions}>{actions}</div>}
       </div>
     </header>
   );
@@ -603,6 +567,7 @@ export function Card({
   title,
   description,
   actions,
+  flush,
   children,
   className,
   bodyClassName,
@@ -611,34 +576,38 @@ export function Card({
   title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  /** Divided card whose header sits above full-bleed rows separated by a rule. */
+  flush?: boolean;
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
 }) {
+  const hasHeader = Boolean(title || actions);
   return (
     <section
       id={id}
-      className={cn(
-        "scroll-mt-24 rounded-lg border border-line bg-surface shadow-sm",
-        className,
-      )}
+      data-flush={flush ? "" : undefined}
+      className={cn(styles.card, className)}
     >
-      {(title || actions) && (
-        <header className="flex items-start justify-between gap-4 px-5 pt-4">
-          <div className="min-w-0">
-            {title && <h2 className="text-md font-semibold">{title}</h2>}
+      {hasHeader && (
+        <header className={styles.cardHeader}>
+          <div className={styles.cardHeaderMain}>
+            {title && <h2 className={styles.cardTitle}>{title}</h2>}
             {description && (
-              <p className="mt-0.5 text-sm text-ink-2">{description}</p>
+              <p className={styles.cardDescription}>{description}</p>
             )}
           </div>
-          {actions && (
-            <div className="-mt-1 -mr-1.5 flex items-center gap-1">
-              {actions}
-            </div>
-          )}
+          {actions && <div className={styles.cardActions}>{actions}</div>}
         </header>
       )}
-      <div className={cn("px-5 pt-3 pb-5", bodyClassName)}>{children}</div>
+      <div
+        className={cn(
+          hasHeader ? styles.cardBodyWithHeader : styles.cardBody,
+          bodyClassName,
+        )}
+      >
+        {children}
+      </div>
     </section>
   );
 }
@@ -663,33 +632,17 @@ export function Empty({
   className?: string;
 }) {
   if (compact)
-    return (
-      <p
-        className={cn(
-          "rounded-lg border border-dashed border-line-strong px-4 py-5 text-center text-ink-3",
-          className,
-        )}
-      >
-        {title}
-      </p>
-    );
+    return <p className={cn(styles.emptyCompact, className)}>{title}</p>;
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center rounded-lg border border-dashed border-line-strong px-6 py-10 text-center",
-        className,
-      )}
-    >
+    <div className={cn(styles.empty, className)}>
       {icon && (
-        <span className="mb-3 flex size-10 items-center justify-center rounded-full bg-sunken text-ink-3">
+        <span className={styles.emptyIcon}>
           <Icon name={icon} size="lg" />
         </span>
       )}
-      <p className="text-md font-medium">{title}</p>
-      {children && (
-        <div className="mt-1 max-w-sm text-base text-ink-2">{children}</div>
-      )}
-      {action && <div className="mt-4">{action}</div>}
+      <p className={styles.emptyTitle}>{title}</p>
+      {children && <div className={styles.emptyText}>{children}</div>}
+      {action && <div className={styles.emptyAction}>{action}</div>}
     </div>
   );
 }
@@ -704,15 +657,7 @@ export function Badge({
   className?: string;
 }) {
   return (
-    <span
-      className={cn(
-        "inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium whitespace-nowrap",
-        tones[tone],
-        className,
-      )}
-    >
-      {children}
-    </span>
+    <span className={cn(styles.badge, tones[tone], className)}>{children}</span>
   );
 }
 
@@ -726,32 +671,21 @@ export type Tone =
   | "accent";
 
 export const tones: Record<Tone, string> = {
-  grey: "bg-sunken text-ink-2",
-  blue: "bg-blue-soft text-blue",
-  violet: "bg-violet-soft text-violet",
-  amber: "bg-amber-soft text-amber",
-  green: "bg-green-soft text-green",
-  red: "bg-red-soft text-red",
-  accent: "bg-accent-soft text-accent",
+  grey: styles.toneGrey,
+  blue: styles.toneBlue,
+  violet: styles.toneViolet,
+  amber: styles.toneAmber,
+  green: styles.toneGreen,
+  red: styles.toneRed,
+  accent: styles.toneAccent,
 };
 
 export const dotTones: Record<Tone, string> = {
-  grey: "bg-ink-3",
-  blue: "bg-blue",
-  violet: "bg-violet",
-  amber: "bg-amber",
-  green: "bg-green",
-  red: "bg-red",
-  accent: "bg-accent",
-};
-
-/** The ring of a radio mark in each tone (Choices). */
-const ringTones: Record<Tone, string> = {
-  grey: "border-ink-3",
-  blue: "border-blue",
-  violet: "border-violet",
-  amber: "border-amber",
-  green: "border-green",
-  red: "border-red",
-  accent: "border-accent",
+  grey: styles.dotGrey,
+  blue: styles.dotBlue,
+  violet: styles.dotViolet,
+  amber: styles.dotAmber,
+  green: styles.dotGreen,
+  red: styles.dotRed,
+  accent: styles.dotAccent,
 };

@@ -12,7 +12,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
@@ -31,22 +30,27 @@ function offline(): Plugin {
       const files = readdirSync(dir, { recursive: true })
         .map((f) => String(f).replaceAll("\\", "/"))
         // Not cached in advance: the worker itself, link previews, the
-        // landing's screenshots (sw.js keeps those shown), source maps, and
-        // the .woff fonts, asked for only by browsers without .woff2 (none
-        // that can run Carnet: see build.target).
+        // public JSON Schema, the landing's screenshots (sw.js keeps those
+        // shown), source maps, and the .woff fonts, asked for only by
+        // browsers without .woff2 (none that can run Carnet: see build.target).
         .filter(
           (f) =>
             /\.[a-z0-9]+$/i.test(f) &&
-            !["sw.js", "og.png"].includes(f) &&
+            !["sw.js", "og.png", "profile.schema.json"].includes(f) &&
             !f.startsWith("screens/") &&
             !/\.(map|woff)$/.test(f),
         )
         .sort();
-      const version = createHash("sha256")
-        .update(files.join("\n"))
-        .update(readFileSync(join(dir, "index.html")))
-        .digest("hex")
-        .slice(0, 12);
+      // Hash every precached file's contents so edits to unhashed assets
+      // (theme.js, manifest.webmanifest, icons) always rotate the SW cache.
+      const hash = createHash("sha256");
+      for (const file of files) {
+        hash
+          .update(file)
+          .update("\0")
+          .update(readFileSync(join(dir, file)));
+      }
+      const version = hash.digest("hex").slice(0, 12);
       writeFileSync(
         join(dir, "sw.js"),
         readFileSync(here("sw.js"), "utf8")
@@ -72,8 +76,43 @@ const headers = Object.fromEntries(
 );
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), offline()],
+  plugins: [react(), offline()],
   resolve: { alias: { "~": here("src") } },
-  build: { target: "es2023" },
+  build: {
+    target: "es2023",
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "vendor-react",
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: "vendor-zod",
+              test: /node_modules[\\/]zod[\\/]/,
+              priority: 25,
+            },
+            {
+              name: "vendor-dnd",
+              test: /node_modules[\\/]@dnd-kit[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "vendor-floating",
+              test: /node_modules[\\/]@floating-ui[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "carnet-core",
+              test: /packages[\\/]core[\\/]/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
+  },
   preview: { headers },
 });

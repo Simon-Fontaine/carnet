@@ -9,6 +9,7 @@ import { Icon } from "~/components/icons";
 import { Pages } from "~/components/pages";
 import { t } from "~/i18n";
 import { A4_W, type Pagination } from "~/lib/paginate";
+import styles from "./editor.module.css";
 
 export function Canvas({
   children,
@@ -55,21 +56,18 @@ export function Canvas({
   };
 
   return (
-    <div
-      ref={containerRef}
-      className="scrollbar-thin scrollbar-thumb-line-strong relative min-w-0 flex-1 overflow-auto bg-desk"
-    >
+    <div ref={containerRef} className={styles.canvas}>
       <div
-        className="mx-auto pt-6 pb-16 sm:pt-10"
+        className={styles.canvasInner}
         style={{ width: A4_W * scale + 2 * gutter, paddingInline: gutter }}
       >
         <Pages version={version} scale={scale} onPaginate={paginated}>
           {children}
         </Pages>
-        {afterSheet && <div className="mt-4">{afterSheet}</div>}
+        {afterSheet && <div className={styles.afterSheet}>{afterSheet}</div>}
         {over && (
-          <p className="mt-4 flex items-center justify-center gap-2 text-center font-medium text-red text-sm text-balance">
-            <Icon name="warning" size="sm" className="shrink-0" />
+          <p className={styles.overflowWarn}>
+            <Icon name="warning" size="sm" className={styles.shrink0} />
             {t("editor.aBlockIsLongerThan")}
           </p>
         )}

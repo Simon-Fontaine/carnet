@@ -1,0 +1,49 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Floating analytics consent card at the bottom of the viewport. */
+@layer features {
+  .card {
+    position: fixed;
+    inset-inline: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 30;
+    border-radius: var(--radius-panel);
+    border: 2px solid var(--line);
+    background-color: var(--bg);
+    padding: 1rem;
+    font-size: var(--text-meta);
+    line-height: 1.375;
+    transition:
+      opacity 240ms ease,
+      visibility 240ms ease;
+
+    @media (width >= 40rem) {
+      inset-inline: auto;
+      right: 1rem;
+      bottom: 1rem;
+      width: 25rem;
+      padding: 1.25rem;
+    }
+
+    &[data-hidden] {
+      pointer-events: none;
+      visibility: hidden;
+      opacity: 0;
+    }
+  }
+
+  .status {
+    margin-top: 0.5rem;
+    color: var(--ink-2);
+  }
+
+  .actions {
+    margin-top: 0.75rem;
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .actionBtn {
+    flex: 1;
+  }
+}

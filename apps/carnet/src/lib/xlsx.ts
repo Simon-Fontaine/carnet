@@ -32,8 +32,32 @@ function column(index: number) {
   return name;
 }
 
+const XLSX_MIME =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** Excel forbids `:\/*?[]`, leading/trailing apostrophes, names > 31 chars and case-insensitive duplicates. */
+function safeSheetNames(sheets: Sheet[]): string[] {
+  const used = new Set<string>();
+  return sheets.map((sheet, index) => {
+    const cleaned = sheet.name
+      .replace(/[:\\/?*[\]]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^'+|'+$/g, "");
+    const base = (cleaned || `Sheet${index + 1}`).slice(0, 31).trim();
+    let candidate = base;
+    for (let n = 2; used.has(candidate.toLowerCase()); n++) {
+      const suffix = ` (${n})`;
+      candidate = `${base.slice(0, 31 - suffix.length).trim()}${suffix}`;
+    }
+    used.add(candidate.toLowerCase());
+    return candidate;
+  });
+}
+
 function sheetXml(sheet: Sheet) {
-  const last = `${column(sheet.columns.length - 1)}${sheet.rows.length + 1}`;
+  const cols = sheet.columns.length;
+  const last = cols > 0 ? `${column(cols - 1)}${sheet.rows.length + 1}` : "A1";
   const cell = (value: string, ref: string, style: number) =>
     `<c r="${ref}" t="inlineStr" s="${style}"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
   const header = `<row r="1">${sheet.columns.map((c, i) => cell(c.title, `${column(i)}1`, 1)).join("")}</row>`;
@@ -48,23 +72,24 @@ function sheetXml(sheet: Sheet) {
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
 <cols>${sheet.columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width}" customWidth="1"/>`).join("")}</cols>
 <sheetData>${header}${body}</sheetData>
-${sheet.rows.length ? `<autoFilter ref="A1:${last}"/>` : ""}
+${sheet.rows.length && cols > 0 ? `<autoFilter ref="A1:${last}"/>` : ""}
 </worksheet>`;
 }
 
 /** Excel needs one hidden name per filtered sheet. */
-function filterNames(sheets: Sheet[]) {
-  const names = sheets
+function filterNames(sheets: Sheet[], names: string[]) {
+  const entries = sheets
     .map((s, i) =>
-      s.rows.length
-        ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${xml(s.name)}'!$A$1:${column(s.columns.length - 1)}${s.rows.length + 1}</definedName>`
+      s.rows.length && s.columns.length > 0
+        ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${xml(names[i].replaceAll("'", "''"))}'!$A$1:$${column(s.columns.length - 1)}$${s.rows.length + 1}</definedName>`
         : "",
     )
     .join("");
-  return names ? `<definedNames>${names}</definedNames>` : "";
+  return entries ? `<definedNames>${entries}</definedNames>` : "";
 }
 
 export function xlsx(sheets: Sheet[]): Promise<Blob> {
+  const names = safeSheetNames(sheets);
   const files = [
     {
       name: "[Content_Types].xml",
@@ -88,8 +113,8 @@ ${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" Co
       name: "xl/workbook.xml",
       text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets>${sheets.map((s, i) => `<sheet name="${xml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>
-${filterNames(sheets)}
+<sheets>${sheets.map((_, i) => `<sheet name="${xml(names[i])}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>
+${filterNames(sheets, names)}
 </workbook>`,
     },
     {
@@ -125,5 +150,7 @@ ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       name: f.name,
       data: new TextEncoder().encode(f.text),
     })),
+    undefined,
+    XLSX_MIME,
   );
 }

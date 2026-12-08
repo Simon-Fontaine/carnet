@@ -1,0 +1,143 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Print preview frame: desk backdrop, sticky bar, PDF save guide. */
+@layer primitives {
+  .root {
+    min-height: 100dvh;
+    background-color: var(--desk);
+  }
+
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: 1px solid var(--line);
+    background-color: color-mix(in oklch, var(--bg) 95%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  .barInner {
+    margin-inline: auto;
+    display: flex;
+    max-width: 75rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 1rem;
+
+    @media (min-width: 40rem) {
+      padding-inline: 1.5rem;
+    }
+
+    @media (min-width: 64rem) {
+      padding-inline: 2.5rem;
+    }
+  }
+
+  .back {
+    display: flex;
+    height: 2rem;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: var(--radius-md);
+    padding-inline: 0.5rem;
+    color: var(--ink-2);
+    transition:
+      color var(--duration-color),
+      background-color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--hover);
+        color: var(--ink);
+      }
+    }
+  }
+
+  .title {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-3);
+  }
+
+  .guideWrap {
+    padding-inline: 1rem;
+  }
+
+  .guide {
+    margin-inline: auto;
+    margin-top: 1rem;
+    max-width: 42rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    padding: 1.25rem;
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .guideTitle {
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+  }
+
+  .guideSteps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-left: 1.25rem;
+    list-style-type: decimal;
+    color: var(--ink-2);
+  }
+
+  .guideFile {
+    font-weight: 500;
+    word-break: break-all;
+    color: var(--ink);
+  }
+
+  .guideWarn {
+    margin-top: 0.75rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    background-color: var(--amber-soft);
+    padding: 0.5rem 0.75rem;
+    color: var(--ink-2);
+  }
+
+  .guideWarnIcon {
+    margin-top: 0.125rem;
+    flex-shrink: 0;
+    color: var(--amber);
+  }
+
+  .stage {
+    overflow-x: auto;
+    padding: 2rem 1rem;
+  }
+
+  .sheetWrap {
+    margin-inline: auto;
+    width: fit-content;
+  }
+}
+
+@media print {
+  .root {
+    min-height: 0;
+    background-color: transparent;
+  }
+
+  .stage {
+    overflow: visible;
+    padding: 0;
+  }
+}

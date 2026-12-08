@@ -32,7 +32,7 @@ export async function focusCheck(): Promise<FocusReport> {
     document.body;
   const fields = [
     ...scope.querySelectorAll<HTMLElement>(
-      'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]), select, textarea, [contenteditable]:not([contenteditable=false]), button.text-left[title^="Modifier"]',
+      "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]), select, textarea, [contenteditable]:not([contenteditable=false]), button[data-inline-field]",
     ),
   ].filter(visible);
   const name = (el: Element) =>

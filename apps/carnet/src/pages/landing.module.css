@@ -1,0 +1,447 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Public landing page: hero, three chapters with screenshots, the privacy
+   promises, and a closing call to action. Sections are spaced as separate
+   beats: 4.5–5rem apart on a phone, 8–9rem on a computer. */
+@layer features {
+  .container {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 75rem;
+    padding-inline: 1rem;
+
+    @media (min-width: 40rem) {
+      padding-inline: 1.5rem;
+    }
+
+    @media (min-width: 64rem) {
+      padding-inline: 2.5rem;
+    }
+  }
+
+  .big {
+    height: 2.75rem;
+    padding-inline: 1.25rem;
+    font-size: var(--text-md);
+    line-height: var(--leading-md);
+  }
+
+  .actions {
+    margin-top: 2.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+
+    @media (min-width: 40rem) {
+      flex-direction: row;
+    }
+  }
+
+  .shotImg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* Hero: the copy, then the Today page. From 1024 px they sit side by side
+     and the screenshot runs off the right edge; `clip` (not `hidden`) keeps
+     the sticky header working. */
+  .hero {
+    overflow-x: clip;
+    padding-top: 3rem;
+    padding-bottom: 5rem;
+
+    @media (min-width: 48rem) {
+      padding-top: 5rem;
+      padding-bottom: 7rem;
+    }
+
+    @media (min-width: 64rem) {
+      padding-top: 6rem;
+      padding-bottom: 9rem;
+    }
+  }
+
+  .heroGrid {
+    display: grid;
+    gap: 3.5rem;
+
+    @media (min-width: 64rem) {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+      align-items: center;
+      gap: 5rem;
+    }
+  }
+
+  .heroCopy {
+    max-width: 38rem;
+  }
+
+  .heroTitle {
+    font-family: var(--font-display);
+    font-size: var(--text-4xl);
+    line-height: var(--leading-4xl);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+
+    @media (min-width: 40rem) {
+      font-size: var(--text-5xl);
+      line-height: var(--leading-5xl);
+    }
+
+    @media (min-width: 64rem) {
+      font-size: var(--text-6xl);
+      line-height: var(--leading-6xl);
+    }
+  }
+
+  .heroLead {
+    margin-top: 1.5rem;
+    font-size: var(--text-lg);
+    line-height: var(--leading-lg);
+    color: var(--ink-2);
+
+    @media (min-width: 64rem) {
+      margin-top: 1.75rem;
+    }
+  }
+
+  .facts {
+    margin-top: 1.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+    row-gap: 0.5rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    color: var(--ink-2);
+  }
+
+  .fact {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+
+    & svg {
+      color: var(--accent);
+    }
+  }
+
+  .heroShot {
+    display: block;
+    margin-inline: auto;
+    width: 100%;
+    max-width: 19rem;
+
+    & .shotImg {
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--line);
+      background-color: var(--surface);
+      box-shadow: var(--shadow-lg);
+    }
+
+    @media (min-width: 40rem) {
+      max-width: none;
+    }
+
+    @media (min-width: 64rem) {
+      width: calc(100% + max(2.5rem, (100vw - 75rem) / 2 + 2.5rem) + 4rem);
+      max-width: 64rem;
+    }
+  }
+
+  /* Chapters: copy and a framed screenshot, alternating sides from 1024 px. */
+  .story {
+    display: grid;
+    gap: 5rem;
+    padding-bottom: 5rem;
+
+    @media (min-width: 48rem) {
+      gap: 7rem;
+      padding-bottom: 7rem;
+    }
+
+    @media (min-width: 64rem) {
+      gap: 9rem;
+      padding-bottom: 9rem;
+    }
+  }
+
+  .chapter {
+    display: grid;
+    gap: 2.5rem;
+
+    @media (min-width: 64rem) {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      align-items: center;
+      gap: 5rem;
+    }
+  }
+
+  .chapterFlip {
+    @media (min-width: 64rem) {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+
+      & .chapterCopy {
+        order: 2;
+      }
+    }
+  }
+
+  .chapterCopy {
+    max-width: 34rem;
+  }
+
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .kickerIndex {
+    border-radius: 9999px;
+    border: 1px solid var(--accent-line);
+    padding: 0 0.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chapterTitle {
+    margin-top: 1.25rem;
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    line-height: var(--leading-2xl);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+
+    @media (min-width: 40rem) {
+      font-size: var(--text-3xl);
+      line-height: var(--leading-3xl);
+    }
+  }
+
+  .chapterText {
+    margin-top: 1rem;
+    font-size: var(--text-lg);
+    line-height: var(--leading-lg);
+    color: var(--ink-2);
+  }
+
+  .points {
+    margin-top: 1.75rem;
+    display: grid;
+    gap: 0.875rem;
+  }
+
+  .point {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .pointIcon {
+    margin-top: 0.3125rem;
+    flex-shrink: 0;
+    color: var(--accent);
+  }
+
+  /* A quiet well with room around the app window. */
+  .stage {
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--line);
+    background-color: var(--sunken);
+    padding: 1rem;
+
+    @media (min-width: 40rem) {
+      padding: 2.5rem;
+    }
+  }
+
+  .stageShot {
+    display: block;
+    width: 100%;
+
+    & .shotImg {
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--line);
+      background-color: var(--surface);
+      box-shadow: var(--shadow-md);
+    }
+  }
+
+  /* From 640 px the phone stands on its own, in a device frame over a soft
+     pool of shade; below, the desktop shot takes its place on an ordinary
+     stage. */
+  .stageDevice {
+    @media (min-width: 40rem) {
+      display: flex;
+      justify-content: center;
+      border: 0;
+      background-color: transparent;
+      background-image: radial-gradient(
+        closest-side,
+        var(--sunken),
+        transparent
+      );
+      padding: 1rem 0;
+    }
+  }
+
+  .phoneShot {
+    @media (min-width: 40rem) {
+      width: 19.5rem;
+      border-radius: 2.25rem;
+      border: 1px solid var(--line-strong);
+      background-color: var(--surface);
+      padding: 0.5rem;
+      box-shadow: var(--shadow-lg);
+
+      /* Concentric with the frame: 36 px − 8 px padding − 1 px border. */
+      & .shotImg {
+        border: 0;
+        border-radius: 1.6875rem;
+        box-shadow: none;
+      }
+    }
+  }
+
+  /* What happens to your data. */
+  .trust {
+    border-block: 1px solid var(--line);
+    background-color: var(--surface);
+    padding-block: 5rem;
+
+    @media (min-width: 48rem) {
+      padding-block: 7rem;
+    }
+  }
+
+  .trustHeading {
+    max-width: 36rem;
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    line-height: var(--leading-2xl);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+
+    @media (min-width: 40rem) {
+      font-size: var(--text-3xl);
+      line-height: var(--leading-3xl);
+    }
+  }
+
+  .promises {
+    margin-top: 2.5rem;
+    display: grid;
+    gap: 2.5rem;
+
+    @media (min-width: 48rem) {
+      margin-top: 3.5rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 3.5rem;
+    }
+  }
+
+  .promise {
+    border-top: 1px solid var(--line);
+    padding-top: 1.5rem;
+  }
+
+  .promiseIcon {
+    display: flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .promiseTitle {
+    margin-top: 1.25rem;
+    font-size: var(--text-lg);
+    line-height: var(--leading-lg);
+    font-weight: 600;
+  }
+
+  .promiseText {
+    margin-top: 0.5rem;
+    color: var(--ink-2);
+  }
+
+  .trustLinks {
+    margin-top: 3rem;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 2.5rem;
+    row-gap: 1rem;
+
+    @media (min-width: 48rem) {
+      margin-top: 4rem;
+    }
+  }
+
+  .trustLink {
+    display: inline-flex;
+    min-height: 1.5rem;
+    align-items: center;
+    gap: 0.375rem;
+    font-weight: 500;
+    color: var(--accent);
+    text-underline-offset: 3px;
+    transition: color var(--duration-color);
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    &:active {
+      color: var(--accent-hover);
+    }
+  }
+
+  /* The way in, again: an open, centred band. */
+  .closing {
+    padding-block: 5rem;
+
+    @media (min-width: 48rem) {
+      padding-block: 8rem;
+    }
+  }
+
+  .closingInner {
+    margin-inline: auto;
+    max-width: 36rem;
+    text-align: center;
+
+    & .actions {
+      justify-content: center;
+    }
+  }
+
+  .closingHeading {
+    font-family: var(--font-display);
+    font-size: var(--text-3xl);
+    line-height: var(--leading-3xl);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+
+    @media (min-width: 40rem) {
+      font-size: var(--text-4xl);
+      line-height: var(--leading-4xl);
+    }
+  }
+
+  .closingText {
+    margin-top: 1rem;
+    font-size: var(--text-lg);
+    line-height: var(--leading-lg);
+    color: var(--ink-2);
+  }
+}

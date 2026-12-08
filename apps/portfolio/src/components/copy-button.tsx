@@ -2,12 +2,8 @@
 
 import { cn } from "@carnet/core/cn";
 import { useEffect, useState } from "react";
+import styles from "./copy-button.module.css";
 import { buttonClass } from "./ui";
-
-// Both labels share one grid cell, so the button keeps its width and the text
-// swaps in place: the old one leaves upwards, the new one comes from below.
-const label =
-  "col-start-1 row-start-1 [transition:opacity_120ms_ease,translate_240ms_var(--ease-out)]";
 
 /**
  * Copies a value to the clipboard. The label changes in place ("Copy address"
@@ -32,7 +28,7 @@ export function CopyButton({
   return (
     <button
       type="button"
-      className={buttonClass("secondary", { className: "inline-grid" })}
+      className={buttonClass("secondary", { className: styles.button })}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);
@@ -42,11 +38,9 @@ export function CopyButton({
         }
       }}
     >
-      <span className={cn(label, copied && "-translate-y-2 opacity-0")}>
-        {idle}
-      </span>
+      <span className={cn(styles.label, copied && styles.leaveUp)}>{idle}</span>
       <span
-        className={cn(label, !copied && "translate-y-2 opacity-0")}
+        className={cn(styles.label, !copied && styles.enterBelow)}
         aria-hidden="true"
       >
         {copiedLabel}

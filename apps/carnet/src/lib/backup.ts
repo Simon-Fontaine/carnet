@@ -18,13 +18,26 @@ import {
   collectGarbage,
   downloadBlob,
   getBlob,
-  putBlob,
+  putBlobWithSha,
   sha256,
 } from "./files";
 import { setMeta } from "./meta";
+import {
+  cachePhotoBlob,
+  parsePhotoDataUrl,
+  photoExtForMime,
+  referencedPhotoShas,
+} from "./photos";
 import { readData } from "./read-data";
+import { stripProfilePhoto } from "./snapshots";
 import { flushed, getStore, now, replaceStore } from "./store";
-import type { FileRecord, Store } from "./types";
+import {
+  type FileRecord,
+  fileActivityId,
+  fileApplicationId,
+  isLibraryFile,
+  type Store,
+} from "./types";
 import { unzip, type ZipEntry, ZipError, zip } from "./zip";
 
 const readme = (date: string) =>
@@ -45,17 +58,21 @@ const readme = (date: string) =>
 
 /** Where a file goes in the ZIP: by application, activity or kind. */
 function folderOf(file: FileRecord, store: Store) {
-  const application = store.applications.find(
-    (a) => a.id === file.applicationId,
-  );
+  const appId = fileApplicationId(file);
+  const application = appId
+    ? store.applications.find((a) => a.id === appId)
+    : undefined;
   if (application)
     return `${t("backup.applications")}/${
       application.appliedOn || t("backup.inPreparation")
     } ${shortOrganisation(application.company) || "?"}`;
-  const activity = store.activities.find((a) => a.id === file.activityId);
+  const actId = fileActivityId(file);
+  const activity = actId
+    ? store.activities.find((a) => a.id === actId)
+    : undefined;
   if (activity)
     return `${t("backup.activities")}/${activity.date} ${ascii(activity.title).slice(0, 40)}`;
-  return file.role === "library" ? t("backup.attachments") : "documents";
+  return isLibraryFile(file) ? t("backup.attachments") : "documents";
 }
 
 /** Characters Windows refuses in a file name. */
@@ -86,6 +103,16 @@ export async function buildBackup(store: Store): Promise<Blob> {
     used.add(name.toLowerCase());
     entries.push({ name, data: new Uint8Array(await blob.arrayBuffer()) });
   }
+  const exportedShas = new Set(store.files.map((f) => f.sha).filter(Boolean));
+  for (const sha of referencedPhotoShas(store)) {
+    if (exportedShas.has(sha)) continue;
+    const blob = await getBlob(sha);
+    if (!blob) continue;
+    entries.push({
+      name: `media/${sha}${photoExtForMime(blob.type)}`,
+      data: new Uint8Array(await blob.arrayBuffer()),
+    });
+  }
   return zip(entries);
 }
 
@@ -99,8 +126,10 @@ export async function downloadBackup() {
 }
 
 export class ImportError extends Error {
-  constructor(readonly issues: string[]) {
+  readonly issues: string[];
+  constructor(issues: string[]) {
     super(issues[0]);
+    this.issues = issues;
   }
 }
 
@@ -145,21 +174,23 @@ async function withFiles(
   raw: unknown,
   files: { name: string; data: Uint8Array }[],
 ): Promise<Incoming> {
-  const result = readData(raw);
+  const result = await readData(raw);
   if (!result.ok) throw new ImportError(result.issues);
-  const wanted = new Map<string, FileRecord>();
+  const wantedFiles = new Map<string, FileRecord>();
   for (const record of result.store.files)
-    if (record.sha) wanted.set(record.sha, record);
-  const blobs = new Map<string, Blob>();
+    if (record.sha) wantedFiles.set(record.sha, record);
+  const wantedPhotos = referencedPhotoShas(result.store);
+  const blobs = new Map<string, Blob>(result.extractedBlobs);
   for (const file of files) {
     const sha = await sha256(file.data);
-    const record = wanted.get(sha);
-    if (!record || blobs.has(sha)) continue;
+    const record = wantedFiles.get(sha);
+    const isPhoto = wantedPhotos.has(sha);
+    if ((!record && !isPhoto) || blobs.has(sha)) continue;
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
     blobs.set(
       sha,
       new Blob([file.data as BlobPart], {
-        type: record.mime || mimes[ext] || "",
+        type: record?.mime || mimes[ext] || "",
       }),
     );
   }
@@ -167,7 +198,7 @@ async function withFiles(
     kind: "data",
     store: result.store,
     blobs,
-    missing: [...wanted.keys()].filter((sha) => !blobs.has(sha)).length,
+    missing: [...wantedFiles.keys()].filter((sha) => !blobs.has(sha)).length,
     notes: result.notes,
   };
 }
@@ -211,11 +242,18 @@ export async function readIncoming(file: File): Promise<Incoming> {
   try {
     entries = await unzip(await file.arrayBuffer());
   } catch (error) {
-    throw new ImportError([
-      error instanceof ZipError && error.message === "compression"
-        ? t("backup.thisArchiveUsesACompression")
-        : t("backup.thisArchiveIsDamaged"),
-    ]);
+    if (error instanceof ZipError) {
+      const messages: Record<typeof error.code, string> = {
+        compression: t("backup.thisArchiveUsesACompression"),
+        encrypted: t("backup.thisArchiveIsEncrypted"),
+        zip64: t("backup.thisArchiveUsesZip64"),
+        "too-large": t("backup.thisArchiveIsTooLarge"),
+        "not-a-zip": t("backup.thisArchiveIsDamaged"),
+        damaged: t("backup.thisArchiveIsDamaged"),
+      };
+      throw new ImportError([messages[error.code]]);
+    }
+    throw new ImportError([t("backup.thisArchiveIsDamaged")]);
   }
   const data = find(entries, "carnet.json");
   const profile = find(entries, "profile.json");
@@ -248,10 +286,23 @@ export async function applyIncoming(
 ): Promise<Store> {
   const before = getStore();
   if (incoming.kind === "profile") {
+    let photoSha = "";
+    if (incoming.profile.photo) {
+      const parsed = parsePhotoDataUrl(incoming.profile.photo);
+      if (parsed) {
+        photoSha = await sha256(parsed.bytes);
+        const blob = new Blob([parsed.bytes as BlobPart], {
+          type: parsed.mime,
+        });
+        await putBlobWithSha(photoSha, blob);
+        cachePhotoBlob(photoSha, blob);
+      }
+    }
     await replaceStore(
       {
         ...before,
-        profile: { ...incoming.profile, updated: now() },
+        profile: { ...stripProfilePhoto(incoming.profile), updated: now() },
+        photoSha,
         startedAt: before.startedAt || now(),
         demo: false,
       },
@@ -259,7 +310,7 @@ export async function applyIncoming(
     );
     return before;
   }
-  for (const blob of incoming.blobs.values()) await putBlob(blob);
+  for (const [sha, blob] of incoming.blobs) await putBlobWithSha(sha, blob);
   const store = structuredClone(incoming.store);
   // A file that wasn't found is "to add" again rather than a broken link.
   for (const record of store.files)
@@ -268,6 +319,9 @@ export async function applyIncoming(
       record.sha = "";
       record.size = 0;
     }
+  if (store.photoSha && !incoming.blobs.has(store.photoSha)) {
+    if (!(await getBlob(store.photoSha))) store.photoSha = "";
+  }
   await replaceStore(
     { ...store, startedAt: store.startedAt || now() },
     options,

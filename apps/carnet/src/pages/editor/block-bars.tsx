@@ -18,37 +18,9 @@ import { undoToast } from "~/components/overlays";
 import { t } from "~/i18n";
 import { newId } from "~/lib/store";
 import type { CvDoc, Doc, Lang, LetterDoc, Profile } from "~/lib/types";
+import styles from "./block-bars.module.css";
 
-const pill =
-  "flex items-center gap-0.5 rounded-md border border-line bg-surface/95 p-0.5 font-sans text-xs leading-none font-medium tracking-normal normal-case not-italic text-ink-2 shadow-sm backdrop-blur-xs";
-const pillBtn =
-  "flex h-5 items-center gap-1 rounded-xs px-1.5 text-xs text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
-const pillIconBtn =
-  "flex size-5 items-center justify-center rounded-xs text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
-
-/** Where each bar sits above its block, and the hover or focus that shows it. */
-const places = {
-  section: {
-    at: "-top-[4pt]",
-    reveal:
-      "group-focus-within/section:pointer-events-auto group-focus-within/section:opacity-100 group-hover/section:pointer-events-auto group-hover/section:opacity-100",
-  },
-  entry: {
-    at: "-top-[21pt] pb-[4pt]",
-    reveal:
-      "group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
-  },
-  skill: {
-    at: "-top-[20pt] pb-[3pt]",
-    reveal:
-      "group-focus-within/skill:pointer-events-auto group-focus-within/skill:opacity-100 group-hover/skill:pointer-events-auto group-hover/skill:opacity-100",
-  },
-  paragraph: {
-    at: "-top-[20pt] pb-[4pt]",
-    reveal:
-      "group-focus-within/para:pointer-events-auto group-focus-within/para:opacity-100 group-hover/para:pointer-events-auto group-hover/para:opacity-100",
-  },
-};
+type Place = "section" | "entry" | "skill" | "paragraph";
 
 interface Action {
   icon: IconName;
@@ -65,33 +37,36 @@ interface Action {
 function BlockBar({
   place,
   pinned,
+  suppressed,
   actions,
 }: {
-  place: keyof typeof places;
+  place: Place;
   /** Shown without hover, while something it opened is open. */
   pinned?: boolean;
+  /** Hidden while TextToolbar is shown for this block so the two never overlap. */
+  suppressed?: boolean;
   actions: Action[];
 }) {
-  const { at, reveal } = places[place];
   return (
     <div
       data-editor-ui=""
-      className={cn(
-        "absolute right-0 z-20 transition-opacity duration-150 print:hidden",
-        at,
-        pinned
-          ? "pointer-events-auto opacity-100"
-          : cn("pointer-events-none opacity-0", reveal),
-      )}
+      data-place={place}
+      data-pinned={pinned ? "" : undefined}
+      data-suppressed={suppressed && !pinned ? "" : undefined}
+      style={{
+        transform: "scale(calc(1 / min(1, var(--paper-scale, 1))))",
+        transformOrigin: "top right",
+      }}
+      className={styles.bar}
     >
-      <div className={pill}>
+      <div className={styles.pill}>
         {actions.map((action) => (
           <button
             key={action.icon}
             type="button"
             className={cn(
-              action.text ? pillBtn : pillIconBtn,
-              action.pressed && "bg-accent-soft text-accent",
+              action.text ? styles.pillBtn : styles.pillIconBtn,
+              action.pressed && styles.pillPressed,
             )}
             disabled={action.disabled}
             title={action.title}
@@ -155,6 +130,7 @@ export function blockBars({
   updateLetter,
   details,
   setDetails,
+  suppressedBlock,
   onAdd,
   onReuse,
 }: {
@@ -166,6 +142,8 @@ export function blockBars({
   /** The entry whose details are open. */
   details: Details | null;
   setDetails: (details: Details | null) => void;
+  /** Block currently showing TextToolbar, to prevent overlapping pills. */
+  suppressedBlock?: string | null;
   /** Opens the add dialog on this section. */
   onAdd: (sectionId: string) => void;
   /** Opens the paragraphs of other letters, to reuse one here. */
@@ -206,6 +184,7 @@ export function blockBars({
       return (
         <BlockBar
           place="section"
+          suppressed={suppressedBlock === `section:${sid}`}
           actions={[
             ...moves(
               index,
@@ -243,6 +222,7 @@ export function blockBars({
         <BlockBar
           place="entry"
           pinned={open}
+          suppressed={suppressedBlock === `${sid}:${entryId}`}
           actions={[
             ...moves(
               index,
@@ -307,6 +287,7 @@ export function blockBars({
       return (
         <BlockBar
           place="skill"
+          suppressed={suppressedBlock === `${sid}:${groupId}`}
           actions={[
             ...moves(
               index,

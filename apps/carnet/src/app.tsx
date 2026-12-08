@@ -6,19 +6,22 @@
  */
 import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
 import { Consent } from "~/components/consent";
+import { ErrorBoundary, LoadRecovery } from "~/components/error-boundary";
 import { NotFound } from "~/components/not-found";
 import { Toaster } from "~/components/overlays";
+import { QuickJump } from "~/components/quick-jump";
 import { Shell } from "~/components/shell";
 import { Spinner } from "~/components/ui";
 import { t, useUiLang } from "~/i18n";
-import { useStore } from "~/lib/store";
-import ActivitiesPage from "~/pages/activities/page";
-import ApplicationPage from "~/pages/application/page";
-import ApplicationsPage from "~/pages/applications/page";
-import DocumentsPage from "~/pages/documents/page";
-import TodayPage from "~/pages/today";
+import { shallowEqual, useStoreSelector, useStoreStatus } from "~/lib/store";
 import { match, navigate, usePathname } from "~/router";
+import styles from "./app.module.css";
 
+const TodayPage = lazy(() => import("~/pages/today"));
+const ApplicationsPage = lazy(() => import("~/pages/applications/page"));
+const ApplicationPage = lazy(() => import("~/pages/application/page"));
+const ActivitiesPage = lazy(() => import("~/pages/activities/page"));
+const DocumentsPage = lazy(() => import("~/pages/documents/page"));
 const Landing = lazy(() => import("~/pages/landing"));
 const Welcome = lazy(() => import("~/pages/welcome"));
 const Privacy = lazy(() => import("~/pages/privacy"));
@@ -129,7 +132,7 @@ const routes: Route[] = [
 
 function Loading() {
   return (
-    <div className="flex min-h-[50dvh] items-center justify-center text-ink-3">
+    <div className={styles.loading}>
       <Spinner size={20} />
     </div>
   );
@@ -179,22 +182,29 @@ function resolve(pathname: string, started: boolean, demo: boolean) {
     route: null,
     node: <NotFound />,
     framed: started,
-    title: t("app.pageNotFound"),
+    title: t("notFound.pageNotFound"),
   };
 }
 
 export function App() {
   useUiLang();
   const pathname = usePathname();
-  const store = useStore();
-  const started = Boolean(store.startedAt);
-  const { node, framed, title } = resolve(pathname, started, store.demo);
+  const { started, demo } = useStoreSelector(
+    (s) => ({ started: Boolean(s.startedAt), demo: s.demo }),
+    shallowEqual,
+  );
+  const { loadIssues, rawOnError } = useStoreStatus();
+  const { node, framed, title } = resolve(pathname, started, demo);
 
   useEffect(() => {
+    if (loadIssues) {
+      document.title = `${t("store.recoveryTitle")} · Carnet`;
+      return;
+    }
     if (title === null) return;
     document.title =
       title && title !== "Carnet" ? `${title} · Carnet` : "Carnet";
-  }, [title]);
+  }, [title, loadIssues]);
 
   // After a change of page, move the focus to it (screen readers announce it).
   const first = useRef(true);
@@ -208,18 +218,32 @@ export function App() {
       document.getElementById("main")?.focus({ preventScroll: true });
   }, [pathname]);
 
+  if (loadIssues) {
+    return (
+      <ErrorBoundary>
+        <div className={styles.contents}>
+          <LoadRecovery issues={loadIssues} raw={rawOnError} />
+          <Toaster />
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
   const page = <Suspense fallback={<Loading />}>{node}</Suspense>;
   return (
-    <div className="contents">
-      {framed ? (
-        <Shell>{page}</Shell>
-      ) : (
-        <div id="main" tabIndex={-1} className="outline-none">
-          {page}
-        </div>
-      )}
-      <Toaster />
-      <Consent />
-    </div>
+    <ErrorBoundary>
+      <div className={styles.contents}>
+        {framed ? (
+          <Shell>{page}</Shell>
+        ) : (
+          <div id="main" tabIndex={-1} className={styles.unframedMain}>
+            {page}
+          </div>
+        )}
+        {started && <QuickJump />}
+        <Toaster />
+        <Consent />
+      </div>
+    </ErrorBoundary>
   );
 }

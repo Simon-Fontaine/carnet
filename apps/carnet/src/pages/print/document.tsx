@@ -7,7 +7,8 @@ import { NotFound } from "~/components/not-found";
 import { Pages } from "~/components/pages";
 import { PrintFrame } from "~/components/print-frame";
 import { t } from "~/i18n";
-import { cvView, letterView, pdfName } from "~/lib/docs";
+import { cvView, docProfile, letterView, pdfName } from "~/lib/docs";
+import { usePhotoUrl } from "~/lib/photos";
 import { useStore } from "~/lib/store";
 import { useSearchParams } from "~/router";
 
@@ -15,16 +16,14 @@ export default function PrintDocument({ id }: { id: string }) {
   const store = useStore();
   const params = useSearchParams();
   const doc = store.documents.find((d) => d.id === id);
-  if (!doc) return <NotFound />;
+  const resolved = doc ? docProfile(doc, store) : null;
+  usePhotoUrl(resolved?.photoSha ?? "");
+  if (!doc || !resolved) return <NotFound />;
   const cv = doc.kind === "cv" ? cvView(doc, store) : null;
   const letter = doc.kind === "letter" ? letterView(doc, store) : null;
   const application =
     store.applications.find((a) => a.id === doc.applicationId) ?? null;
-  const fileName = pdfName(
-    doc,
-    doc.frozen?.profile ?? store.profile,
-    application,
-  );
+  const fileName = pdfName(doc, resolved.profile, application);
   const from = params.get("from");
   const back =
     from === "documents"
@@ -45,6 +44,7 @@ export default function PrintDocument({ id }: { id: string }) {
             ? t("print.editor")
             : t("common.application")
       }
+      autoPrint={params.get("auto") === "1"}
     >
       <Pages version={JSON.stringify(cv ?? letter)}>
         {cv ? (

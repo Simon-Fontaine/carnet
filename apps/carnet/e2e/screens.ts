@@ -60,10 +60,22 @@ async function encode(
  */
 async function shoot(page: Page, name: string, lang: string) {
   // No toast over the picture ("Offer summary saved", say).
-  const toasts = page.locator('div.fixed[aria-live="polite"] > div > div');
+  const toasts = page.locator(
+    '[popover="manual"][aria-live="polite"] > div > div',
+  );
   for (const toast of await toasts.all())
     await toast.getByRole("button").last().click();
   await expect(toasts).toHaveCount(0);
+  // Nor the demo's notice: the pictures' alt texts already say the data is
+  // fictional, and the page itself should take the space.
+  await page
+    .getByRole("status")
+    .filter({
+      hasText: /Vous explorez Carnet|You are exploring Carnet/,
+    })
+    .evaluateAll((notices) => {
+      for (const notice of notices) (notice as HTMLElement).hidden = true;
+    });
   const onPhone = name.endsWith("-phone");
   let light: Buffer | undefined;
   for (const theme of themes) {
@@ -163,6 +175,9 @@ for (const lang of ["fr", "en"] as const) {
           exact: true,
         }),
       });
+      await row
+        .getByRole("button", { name: say("Connecter", "Connect") })
+        .click();
       await row
         .getByLabel(
           say("Clé API Anthropic (Claude)", "Anthropic (Claude) API key"),

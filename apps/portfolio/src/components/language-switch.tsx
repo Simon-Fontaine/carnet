@@ -4,6 +4,7 @@ import { Icon } from "@carnet/core/icon";
 import { Globe } from "@carnet/core/papicons";
 import { usePathname } from "next/navigation";
 import { type Locale, localeInfo, locales } from "@/i18n/config";
+import styles from "./language-switch.module.css";
 import { buttonClass } from "./ui";
 
 /** The section currently being read (the last one that starts above 30% of the viewport). */
@@ -41,7 +42,7 @@ export function LanguageSwitch({
         hrefLang={other}
         lang={other}
         aria-label={label}
-        className={buttonClass("ghost", { className: "px-3" })}
+        className={buttonClass("ghost", { className: styles.link })}
         onClick={(event) => {
           const id = currentSectionId();
           if (id && id !== "top")

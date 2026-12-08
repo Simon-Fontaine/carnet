@@ -5,6 +5,7 @@ import { Icon } from "@carnet/core/icon";
 import { Moon } from "@carnet/core/papicons";
 import { useEffect } from "react";
 import { THEME_STORAGE_KEY as STORAGE_KEY } from "@/lib/theme";
+import styles from "./theme-toggle.module.css";
 import { buttonClass } from "./ui";
 
 function readStored() {
@@ -49,9 +50,9 @@ export function ThemeToggle({ label }: { label: string }) {
         }
       }}
     >
-      {/* The icon shows the theme you would switch to (the `dark:` variant). */}
-      <Icon glyph={Moon} size="lg" className="dark:hidden" />
-      <Icon glyph={Sun} size="lg" className="hidden dark:block" />
+      {/* The icon shows the theme you would switch to. */}
+      <Icon glyph={Moon} size="lg" className={styles.moon} />
+      <Icon glyph={Sun} size="lg" className={styles.sun} />
     </button>
   );
 }

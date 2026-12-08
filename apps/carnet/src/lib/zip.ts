@@ -16,17 +16,47 @@ function crc32(data: Uint8Array) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-async function through(
-  data: Uint8Array,
-  stream: CompressionStream | DecompressionStream,
-): Promise<Uint8Array> {
-  const out = new Blob([data as BlobPart]).stream().pipeThrough(stream);
+const MAX_ENTRY_BYTES = 256 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 512 * 1024 * 1024;
+
+async function deflate(data: Uint8Array): Promise<Uint8Array> {
+  const out = new Blob([data as BlobPart])
+    .stream()
+    .pipeThrough(new CompressionStream("deflate-raw"));
   return new Uint8Array(await new Response(out).arrayBuffer());
 }
-const deflate = (data: Uint8Array) =>
-  through(data, new CompressionStream("deflate-raw"));
-const inflate = (data: Uint8Array) =>
-  through(data, new DecompressionStream("deflate-raw"));
+
+/** Decompress a raw deflate stream, aborting early if output exceeds `limit`. */
+async function inflate(data: Uint8Array, limit: number): Promise<Uint8Array> {
+  const stream = new Blob([data as BlobPart])
+    .stream()
+    .pipeThrough(new DecompressionStream("deflate-raw"));
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel().catch(() => {});
+        throw new ZipError("too-large");
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    if (error instanceof ZipError) throw error;
+    throw new ZipError("damaged");
+  }
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+}
 
 function dosTime(date: Date) {
   return {
@@ -52,7 +82,9 @@ const packed = /\.(pdf|png|jpe?g|webp|gif|zip|docx|xlsx|pptx|odt|mp4|heic)$/i;
 export async function zip(
   entries: ZipEntry[],
   when = new Date(),
+  mime = "application/zip",
 ): Promise<Blob> {
+  if (entries.length > 0xffff) throw new ZipError("too-large");
   const { time, date } = dosTime(when);
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];
@@ -62,6 +94,13 @@ export async function zip(
     const name = encoder.encode(entry.name.replaceAll("\\", "/"));
     const method = packed.test(entry.name) ? 0 : 8;
     const body = method === 8 ? await deflate(entry.data) : entry.data;
+    if (
+      name.length > 0xffff ||
+      entry.data.length > 0xffffffff ||
+      body.length > 0xffffffff ||
+      offset > 0xffffffff
+    )
+      throw new ZipError("too-large");
     const crc = crc32(entry.data);
 
     const local = new DataView(new ArrayBuffer(30));
@@ -94,6 +133,7 @@ export async function zip(
     offset += 30 + name.length + body.length;
   }
   const size = central.reduce((sum, part) => sum + part.length, 0);
+  if (offset > 0xffffffff || size > 0xffffffff) throw new ZipError("too-large");
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true);
   end.setUint16(8, entries.length, true);
@@ -102,46 +142,117 @@ export async function zip(
   end.setUint32(16, offset, true);
   return new Blob(
     [...parts, ...central, new Uint8Array(end.buffer)] as BlobPart[],
-    {
-      type: "application/zip",
-    },
+    { type: mime },
   );
 }
 
-export class ZipError extends Error {}
+export type ZipErrorCode =
+  | "not-a-zip"
+  | "damaged"
+  | "compression"
+  | "encrypted"
+  | "zip64"
+  | "too-large";
 
-export async function unzip(input: ArrayBuffer): Promise<ZipEntry[]> {
+export class ZipError extends Error {
+  readonly code: ZipErrorCode;
+  constructor(code: ZipErrorCode) {
+    super(code);
+    this.code = code;
+  }
+}
+
+export async function unzip(
+  input: ArrayBuffer,
+  options: { maxEntryBytes?: number; maxTotalBytes?: number } = {},
+): Promise<ZipEntry[]> {
+  const maxEntryBytes = options.maxEntryBytes ?? MAX_ENTRY_BYTES;
+  const maxTotalBytes = options.maxTotalBytes ?? MAX_TOTAL_BYTES;
   const bytes = new Uint8Array(input);
+  if (bytes.length < 22) throw new ZipError("not-a-zip");
   const view = new DataView(input);
+  // EOCD sits at the end, preceded by at most 65,535 bytes of archive comment.
+  const minEnd = Math.max(0, bytes.length - 22 - 0xffff);
   let end = bytes.length - 22;
-  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) throw new ZipError("not-a-zip");
+  while (end >= minEnd) {
+    if (
+      view.getUint32(end, true) === 0x06054b50 &&
+      end + 22 + view.getUint16(end + 20, true) === bytes.length
+    )
+      break;
+    end--;
+  }
+  if (end < minEnd) throw new ZipError("not-a-zip");
   const count = view.getUint16(end + 10, true);
-  let pointer = view.getUint32(end + 16, true);
+  const cdSize = view.getUint32(end + 12, true);
+  const cdOffset = view.getUint32(end + 16, true);
+  if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff)
+    throw new ZipError("zip64");
+  const cdEnd = cdOffset + cdSize;
+  if (cdEnd > end) throw new ZipError("damaged");
+
+  let pointer = cdOffset;
+  let totalBytes = 0;
   const decoder = new TextDecoder();
   const entries: ZipEntry[] = [];
   for (let i = 0; i < count; i++) {
-    if (view.getUint32(pointer, true) !== 0x02014b50)
+    if (pointer + 46 > cdEnd || view.getUint32(pointer, true) !== 0x02014b50)
       throw new ZipError("damaged");
+    const flags = view.getUint16(pointer + 8, true);
+    if (flags & 1) throw new ZipError("encrypted");
     const method = view.getUint16(pointer + 10, true);
-    const size = view.getUint32(pointer + 20, true);
+    const expectedCrc = view.getUint32(pointer + 16, true);
+    const compressedSize = view.getUint32(pointer + 20, true);
+    const uncompressedSize = view.getUint32(pointer + 24, true);
     const nameLength = view.getUint16(pointer + 28, true);
     const extraLength = view.getUint16(pointer + 30, true);
     const commentLength = view.getUint16(pointer + 32, true);
     const localOffset = view.getUint32(pointer + 42, true);
+    if (
+      compressedSize === 0xffffffff ||
+      uncompressedSize === 0xffffffff ||
+      localOffset === 0xffffffff
+    )
+      throw new ZipError("zip64");
+    const nextPointer = pointer + 46 + nameLength + extraLength + commentLength;
+    if (nextPointer > cdEnd) throw new ZipError("damaged");
     const name = decoder.decode(
       bytes.subarray(pointer + 46, pointer + 46 + nameLength),
     );
+    if (
+      localOffset + 30 > cdOffset ||
+      view.getUint32(localOffset, true) !== 0x04034b50
+    )
+      throw new ZipError("damaged");
     const localName = view.getUint16(localOffset + 26, true);
     const localExtra = view.getUint16(localOffset + 28, true);
     const start = localOffset + 30 + localName + localExtra;
-    const raw = bytes.slice(start, start + size);
+    if (start + compressedSize > cdOffset) throw new ZipError("damaged");
     if (!name.endsWith("/")) {
-      if (method === 0) entries.push({ name, data: raw });
-      else if (method === 8) entries.push({ name, data: await inflate(raw) });
-      else throw new ZipError("compression");
+      if (
+        uncompressedSize > maxEntryBytes ||
+        totalBytes + uncompressedSize > maxTotalBytes
+      )
+        throw new ZipError("too-large");
+      let data: Uint8Array;
+      if (method === 0) {
+        if (compressedSize !== uncompressedSize) throw new ZipError("damaged");
+        data = bytes.slice(start, start + compressedSize);
+      } else if (method === 8) {
+        const limit = Math.min(maxEntryBytes, maxTotalBytes - totalBytes);
+        data = await inflate(
+          bytes.subarray(start, start + compressedSize),
+          limit,
+        );
+      } else {
+        throw new ZipError("compression");
+      }
+      if (data.length !== uncompressedSize || crc32(data) !== expectedCrc)
+        throw new ZipError("damaged");
+      totalBytes += data.length;
+      entries.push({ name, data });
     }
-    pointer += 46 + nameLength + extraLength + commentLength;
+    pointer = nextPointer;
   }
   return entries;
 }

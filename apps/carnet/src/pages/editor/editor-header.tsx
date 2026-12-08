@@ -15,7 +15,7 @@ import {
   undoToast,
 } from "~/components/overlays";
 import { Button, ButtonLink, IconButton, Select } from "~/components/ui";
-import { t } from "~/i18n";
+import { t, tPlural } from "~/i18n";
 import {
   deleteDoc,
   duplicateDoc,
@@ -25,28 +25,127 @@ import {
 } from "~/lib/actions";
 import { describe } from "~/lib/dates";
 import { openFile } from "~/lib/files";
+import { useMedia } from "~/lib/media";
+import type { Pagination } from "~/lib/paginate";
+import { shortcuts } from "~/lib/shortcuts";
 import { useStore } from "~/lib/store";
-import type { Doc, Lang } from "~/lib/types";
+import { type Doc, fileDocumentId, isSentFile, type Lang } from "~/lib/types";
 import { navigate, useSearchParams } from "~/router";
+import styles from "./editor.module.css";
 
-/** The editor's top bar: back, panels, name, language, history, actions, print. */
+/** Compact CV | Letter pill pair when the document belongs to an application. */
+function DocKindSwitcher({
+  doc,
+  readOnly,
+  siblings,
+  onSwitch,
+  onCreate,
+  className,
+}: {
+  doc: Doc;
+  readOnly: boolean;
+  siblings: { cv: Doc | null; letter: Doc | null };
+  onSwitch: (id: string) => void;
+  onCreate: (kind: "cv" | "letter") => void;
+  className?: string;
+}) {
+  const showCv = doc.kind === "cv" || Boolean(siblings.cv) || !readOnly;
+  const showLetter =
+    doc.kind === "letter" || Boolean(siblings.letter) || !readOnly;
+  if (!showCv || !showLetter) return null;
+
+  const pick = (kind: "cv" | "letter") => {
+    if (doc.kind === kind) return;
+    const target = kind === "cv" ? siblings.cv : siblings.letter;
+    if (target) onSwitch(target.id);
+    else if (!readOnly) onCreate(kind);
+  };
+
+  const itemClass = (active: boolean, missing: boolean) =>
+    cn(
+      styles.switcherBtn,
+      active ? styles.switcherBtnActive : missing && styles.switcherBtnMissing,
+    );
+
+  return (
+    <fieldset
+      aria-label={t("editor.switchDocument")}
+      className={cn(styles.switcher, className)}
+    >
+      <button
+        type="button"
+        aria-current={doc.kind === "cv" ? "page" : undefined}
+        title={
+          doc.kind !== "cv" && !siblings.cv ? t("editor.createCv") : undefined
+        }
+        onClick={() => pick("cv")}
+        className={itemClass(doc.kind === "cv", !siblings.cv)}
+      >
+        {doc.kind !== "cv" && !siblings.cv && <Icon name="plus" size="xs" />}
+        CV
+      </button>
+      <button
+        type="button"
+        aria-current={doc.kind === "letter" ? "page" : undefined}
+        title={
+          doc.kind !== "letter" && !siblings.letter
+            ? t("editor.createLetter")
+            : undefined
+        }
+        onClick={() => pick("letter")}
+        className={itemClass(doc.kind === "letter", !siblings.letter)}
+      >
+        {doc.kind !== "letter" && !siblings.letter && (
+          <Icon name="plus" size="xs" />
+        )}
+        {t("documents.letter")}
+      </button>
+    </fieldset>
+  );
+}
+
+function PageFitBadge({
+  pagination,
+  className,
+}: {
+  pagination: Pagination;
+  className?: string;
+}) {
+  const warn = pagination.pages > 1 || pagination.over;
+  return (
+    <span className={cn(styles.pageFit, warn && styles.pageFitWarn, className)}>
+      {warn && <Icon name="warning" size="xs" />}
+      {tPlural("editor.pageCount", pagination.pages)}
+    </span>
+  );
+}
+
+/** The editor's top bar: back, panels, switcher, name, page-fit, language, history, actions, print. */
 export function EditorHeader({
   doc,
   readOnly,
-  phone,
   reviewing,
+  pagination,
+  siblings,
+  onSwitchDoc,
+  onCreateCounterpart,
   onLang,
   history,
   save,
   contentOpen,
+  leftTab,
   onContent,
+  onLeftTab,
   assistantOpen,
   onAssistant,
 }: {
   doc: Doc;
   readOnly: boolean;
-  phone: boolean;
   reviewing: boolean;
+  pagination: Pagination;
+  siblings: { cv: Doc | null; letter: Doc | null };
+  onSwitchDoc: (id: string) => void;
+  onCreateCounterpart: (kind: "cv" | "letter") => void;
   onLang: (lang: Lang) => void;
   history: {
     undo: () => void;
@@ -57,7 +156,9 @@ export function EditorHeader({
   /** Writes what is being typed, before the document is copied or left. */
   save: () => void;
   contentOpen: boolean;
+  leftTab: "content" | "offer";
   onContent: (open: boolean) => void;
+  onLeftTab: (tab: "content" | "offer") => void;
   assistantOpen: boolean;
   onAssistant: (open: boolean) => void;
 }) {
@@ -89,7 +190,7 @@ export function EditorHeader({
     attempt(() => {
       const removed = deleteDoc(doc.id);
       navigate(back.href);
-      undoToast(t("editor.deleted", { title: doc.title }), () =>
+      undoToast(t("documents.deleted", { title: doc.title }), () =>
         restoreDoc(removed),
       );
     });
@@ -101,50 +202,95 @@ export function EditorHeader({
         Number(b.status === "preparing") - Number(a.status === "preparing") ||
         b.updatedAt.localeCompare(a.updatedAt),
     );
-  const print = () => {
+  const print = (auto = false) => {
     save();
-    navigate(`/print/${doc.id}`);
+    navigate(`/print/${doc.id}${auto ? "?auto=1" : ""}`);
   };
+
+  const toggleLeft = (tab: "content" | "offer") => {
+    if (contentOpen && leftTab === tab) {
+      onContent(false);
+    } else {
+      onLeftTab(tab);
+      onContent(true);
+    }
+  };
+
+  const showMobileStrip = Boolean(
+    application || pagination.pages > 1 || pagination.over,
+  );
+  // The panel switches show their names from 80rem (.toggleLabel); below,
+  // they are icons whose name shows on hover, like the icon buttons beside them.
+  const named = useMedia("(min-width: 80rem)");
+  const hint = (label: string) => (named ? undefined : label);
 
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 sm:gap-3 sm:px-4">
+      <header className={styles.header}>
         <ButtonLink
           href={back.href}
           variant="ghost"
           icon="arrowLeft"
-          className="max-w-44 min-w-0"
+          className={styles.backBtn}
         >
-          <span className="truncate max-sm:sr-only">{back.label}</span>
+          <span className={styles.backLabel}>{back.label}</span>
         </ButtonLink>
         {!readOnly && (
           <Button
             icon="sliders"
             variant="secondary"
-            aria-pressed={contentOpen}
-            onClick={() => onContent(!contentOpen)}
+            aria-pressed={contentOpen && leftTab === "content"}
+            onClick={() => toggleLeft("content")}
+            title={hint(t("editor.content"))}
             className={cn(
-              "max-sm:hidden",
-              contentOpen && "border-accent bg-accent-soft",
+              styles.panelBtnCompact,
+              contentOpen && leftTab === "content" && styles.panelBtnActive,
             )}
           >
-            {t("editor.content")}
+            <span className={styles.toggleLabel}>{t("editor.content")}</span>
           </Button>
         )}
-        <span className="h-5 w-px bg-line max-sm:hidden" />
+        {application && (
+          <Button
+            icon="applications"
+            variant="secondary"
+            aria-pressed={contentOpen && leftTab === "offer"}
+            onClick={() => toggleLeft("offer")}
+            title={hint(t("editor.offer"))}
+            className={cn(
+              styles.panelBtnCompact,
+              styles.hideLg,
+              contentOpen && leftTab === "offer" && styles.panelBtnActive,
+            )}
+          >
+            <span className={styles.toggleLabel}>{t("editor.offer")}</span>
+          </Button>
+        )}
+        {application && (
+          <DocKindSwitcher
+            doc={doc}
+            readOnly={readOnly}
+            siblings={siblings}
+            onSwitch={onSwitchDoc}
+            onCreate={onCreateCounterpart}
+            className={styles.hideLg}
+          />
+        )}
+        <span className={styles.divider} />
         <input
           value={title}
-          disabled={readOnly || phone}
+          disabled={readOnly}
           aria-label={t("editor.documentName")}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={rename}
           onKeyDown={(e) =>
             e.key === "Enter" && (e.target as HTMLInputElement).blur()
           }
-          className="h-8 min-w-0 max-w-lg flex-1 rounded-md bg-transparent px-2 font-semibold hover:bg-hover focus:bg-surface focus:ring-2 focus:ring-accent-soft focus:outline-none disabled:hover:bg-transparent"
+          className={styles.titleInput}
         />
 
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <div className={styles.headerRight}>
+          <PageFitBadge pagination={pagination} className={styles.hideLg} />
           <LangPicker
             compact
             label={t("editor.documentLanguage")}
@@ -152,19 +298,19 @@ export function EditorHeader({
             options={profileLanguages(store.profile)}
             disabled={readOnly || reviewing}
             onChange={onLang}
-            className="max-sm:hidden"
+            className={styles.hideSm}
           />
           {!readOnly && (
-            <div className="flex items-center max-sm:hidden">
+            <div className={styles.historyGroup}>
               <IconButton
                 icon="undo"
-                label={t("editor.undoCtrlZ")}
+                label={t("editor.undoKeys", { keys: shortcuts.undo })}
                 onClick={history.undo}
                 disabled={!history.canUndo || reviewing}
               />
               <IconButton
                 icon="redo"
-                label={t("editor.redoCtrlY")}
+                label={t("editor.redoKeys", { keys: shortcuts.redo })}
                 onClick={history.redo}
                 disabled={!history.canRedo || reviewing}
               />
@@ -182,6 +328,56 @@ export function EditorHeader({
           >
             {(close) => (
               <>
+                {!readOnly && (
+                  <div className={styles.showSmOnly}>
+                    <div className={styles.mobileMenuRow}>
+                      <LangPicker
+                        compact
+                        align="start"
+                        label={t("editor.documentLanguage")}
+                        value={doc.lang}
+                        options={profileLanguages(store.profile)}
+                        disabled={reviewing}
+                        onChange={(next) => {
+                          close();
+                          onLang(next);
+                        }}
+                      />
+                      <div className={styles.inlineFlex}>
+                        <IconButton
+                          icon="undo"
+                          size="sm"
+                          label={t("editor.undoKeys", { keys: shortcuts.undo })}
+                          onClick={() => {
+                            close();
+                            history.undo();
+                          }}
+                          disabled={!history.canUndo || reviewing}
+                        />
+                        <IconButton
+                          icon="redo"
+                          size="sm"
+                          label={t("editor.redoKeys", { keys: shortcuts.redo })}
+                          onClick={() => {
+                            close();
+                            history.redo();
+                          }}
+                          disabled={!history.canRedo || reviewing}
+                        />
+                      </div>
+                    </div>
+                    <MenuSeparator />
+                  </div>
+                )}
+                <MenuItem
+                  icon="print"
+                  onSelect={() => {
+                    close();
+                    print(true);
+                  }}
+                >
+                  {t("editor.quickPrint", { keys: shortcuts.print })}
+                </MenuItem>
                 <MenuItem
                   icon="copy"
                   hint={readOnly ? t("editor.anEditableCopy") : undefined}
@@ -190,11 +386,11 @@ export function EditorHeader({
                     save();
                     attempt(() => {
                       navigate(`/editor/${duplicateDoc(doc.id)}`);
-                      toast(t("editor.copyCreated"));
+                      toast(t("documents.copyCreated"));
                     });
                   }}
                 >
-                  {t("editor.duplicate")}
+                  {t("documents.duplicate")}
                 </MenuItem>
                 {(!readOnly || !doc.applicationId) && (
                   <MenuItem
@@ -230,20 +426,54 @@ export function EditorHeader({
               variant="secondary"
               aria-pressed={assistantOpen}
               onClick={() => onAssistant(!assistantOpen)}
+              title={hint(t("nav.assistant"))}
               className={cn(
-                "max-sm:hidden",
-                assistantOpen && "border-accent bg-accent-soft",
+                styles.panelBtnCompact,
+                assistantOpen && styles.panelBtnActive,
               )}
             >
-              {t("nav.assistant")}
+              <span className={styles.toggleLabel}>{t("nav.assistant")}</span>
             </Button>
           )}
-          <Button variant="primary" icon="print" onClick={print}>
-            <span className="max-sm:hidden">{t("common.printPdf")}</span>
-            <span className="sm:hidden">PDF</span>
+          <Button variant="primary" icon="print" onClick={() => print(false)}>
+            <span className={styles.hideSm}>{t("common.printPdf")}</span>
+            <span className={styles.showSmOnly}>PDF</span>
           </Button>
         </div>
       </header>
+
+      {showMobileStrip && (
+        <div className={styles.mobileStrip}>
+          <div className={styles.mobileStripLeft}>
+            {application && (
+              <DocKindSwitcher
+                doc={doc}
+                readOnly={readOnly}
+                siblings={siblings}
+                onSwitch={onSwitchDoc}
+                onCreate={onCreateCounterpart}
+              />
+            )}
+            {application && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="applications"
+                aria-pressed={contentOpen && leftTab === "offer"}
+                onClick={() => toggleLeft("offer")}
+                className={
+                  contentOpen && leftTab === "offer"
+                    ? styles.mobileOfferActive
+                    : undefined
+                }
+              >
+                {t("editor.offer")}
+              </Button>
+            )}
+          </div>
+          <PageFitBadge pagination={pagination} />
+        </div>
+      )}
 
       <LinkDialog
         key={linking ? "open" : "closed"}
@@ -268,8 +498,8 @@ export function EditorHeader({
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title={t("editor.deleteThisSentDocument")}
-        message={t("editor.wasFrozenWhenSentDeleting", { title: doc.title })}
+        title={t("documents.deleteThisSentDocument")}
+        message={t("documents.wasFrozenWhenSentDeleting", { title: doc.title })}
         confirmLabel={t("common.delete")}
         danger
         onConfirm={remove}
@@ -282,10 +512,10 @@ export function EditorHeader({
 export function SentBanner({ doc }: { doc: Doc }) {
   const store = useStore();
   const sentPdf = store.files.find(
-    (f) => f.documentId === doc.id && f.role === "sent" && f.sha,
+    (f) => fileDocumentId(f) === doc.id && isSentFile(f) && Boolean(f.sha),
   );
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-line bg-sunken px-4 py-2 text-ink-2">
+    <div className={styles.sentBanner}>
       <Icon name="lock" size="sm" />
       {t("editor.sentOnThisDocumentStays", {
         sentAt: describe(doc.sentAt, false),

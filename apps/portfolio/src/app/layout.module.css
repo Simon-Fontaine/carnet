@@ -1,0 +1,118 @@
+@layer reset, tokens, base, core, primitives, features;
+
+/* Root shell layout, skip link, 404 and error pages. */
+@layer features {
+  .html {
+    scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--spacing-topbar) + 1.25rem);
+    scroll-padding-bottom: var(--consent-space, 0px);
+
+    @media (prefers-reduced-motion: reduce) {
+      scroll-behavior: auto;
+    }
+
+    @media (width >= 80rem) {
+      scroll-padding-top: 1.5rem;
+    }
+
+    /* The page does not scroll behind the open menu dialog. */
+    &:has(dialog[open]) {
+      overflow: hidden;
+    }
+  }
+
+  .body {
+    display: flex;
+    min-height: 100svh;
+    flex-direction: column;
+    padding-bottom: var(--consent-space, 0px);
+  }
+
+  .skipLink {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 50;
+    transform: translateY(-6rem);
+
+    &:focus {
+      transform: translateY(0);
+    }
+  }
+
+  .frame {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+
+    @media (width >= 80rem) {
+      padding-left: var(--spacing-rail);
+    }
+  }
+
+  .main {
+    flex: 1;
+  }
+
+  .notFound {
+    display: flex;
+    min-height: 100svh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3rem;
+    padding-block: 4rem;
+    text-align: center;
+  }
+
+  .notFoundCode {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .notFoundLocale {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .errorPage {
+    display: flex;
+    min-height: 60svh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    padding-block: 6rem;
+    text-align: center;
+  }
+
+  .statusHeading {
+    font-size: 2.25rem;
+
+    @media (width >= 40rem) {
+      font-size: 3rem;
+    }
+  }
+
+  .statusText {
+    max-width: 28rem;
+    color: var(--ink-2);
+  }
+
+  .statusActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+}
+
+@media print {
+  .frame {
+    padding-left: 0;
+  }
+}

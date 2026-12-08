@@ -26,8 +26,10 @@ import { Icon } from "~/components/icons";
 import { type HandleProps, SortableList } from "~/components/sortable";
 import { Checkbox } from "~/components/ui";
 import { t } from "~/i18n";
+import { scrollBehavior } from "~/lib/media";
 import { newId } from "~/lib/store";
 import type { CvDoc, Lang } from "~/lib/types";
+import styles from "./panels.module.css";
 
 type Update = (change: (doc: CvDoc) => CvDoc, coalesce?: string) => void;
 
@@ -189,23 +191,17 @@ function Handle({
     <span
       {...handle}
       title={t("editor.dragToMove")}
-      className={cn(
-        "absolute right-full mr-0.5 flex h-[1lh] w-3.5 cursor-grab touch-none items-center justify-center rounded-xs text-ink-3 opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-ink focus-visible:opacity-100 active:cursor-grabbing pointer-coarse:opacity-60",
-        className,
-      )}
+      className={cn(styles.handle, className)}
     >
       <Icon name="grip" size="sm" />
     </span>
   );
 }
 
-const chevron =
-  "flex h-[1lh] w-6 shrink-0 items-center justify-center rounded-xs text-ink-3 hover:text-ink";
-
 function scrollToBlock(block: string) {
   document
     .querySelector(`.paper [data-block="${CSS.escape(block)}"]`)
-    ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    ?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
 }
 
 export function CvOutline({
@@ -241,11 +237,11 @@ export function CvOutline({
     if (!selected?.includes(":") || selected.startsWith("section:")) return;
     setOpen((s) => (s.has(selected) ? s : new Set(s).add(selected)));
     const row = document.querySelector(`[data-row="${CSS.escape(selected)}"]`);
-    row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    row?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   }, [selected]);
 
   return (
-    <div className="flex flex-col gap-1 py-3 pr-3 pl-4">
+    <div className={styles.outlineList}>
       <SortableList
         items={sections}
         getId={(s) => s.id}
@@ -302,9 +298,13 @@ function SectionRow({
   const included = section.entries.filter((e) => e.included);
   const others = section.entries.filter((e) => !e.included);
   return (
-    <div className={cn(!section.on && "opacity-70")}>
-      <div className="group/row relative flex items-start gap-2 rounded-md px-1.5 py-1.5 hover:bg-hover">
-        <Handle handle={handle} disabled={readOnly} className="top-1.5" />
+    <div className={cn(!section.on && styles.sectionDim)}>
+      <div className={styles.outlineRow}>
+        <Handle
+          handle={handle}
+          disabled={readOnly}
+          className={styles.handleSection}
+        />
         <Checkbox
           checked={section.on}
           disabled={readOnly}
@@ -322,13 +322,13 @@ function SectionRow({
               );
             if (section.on && section.entries.length) toggleOpen(key);
           }}
-          className="flex min-w-0 flex-1 items-baseline gap-1.5 text-left font-semibold"
+          className={styles.sectionTitleBtn}
         >
-          <span className="line-clamp-2">
+          <span className={styles.clamp2}>
             {section.title || t("common.untitled")}
           </span>
           {section.entries.length > 0 && (
-            <span className="shrink-0 text-xs font-normal text-ink-3 tabular-nums">
+            <span className={styles.sectionCount}>
               {included.length}/{section.entries.length}
             </span>
           )}
@@ -339,19 +339,17 @@ function SectionRow({
             aria-label={folded ? t("editor.expand") : t("editor.collapse")}
             aria-expanded={!folded}
             onClick={() => toggleOpen(key)}
-            className={chevron}
+            className={styles.chevron}
           >
             <Icon name={folded ? "chevronRight" : "chevronDown"} size="sm" />
           </button>
         )}
       </div>
       {section.on && section.kind === "summary" && (
-        <p className="mb-2 ml-7.5 pr-1.5 text-sm text-ink-3">
-          {t("editor.tailorItOnThePage")}
-        </p>
+        <p className={styles.summaryNote}>{t("editor.tailorItOnThePage")}</p>
       )}
       {section.on && !folded && section.entries.length > 0 && (
-        <div className="mb-2 ml-3.5 border-l border-line">
+        <div className={styles.nested}>
           <SortableList
             items={included}
             getId={(e) => e.id}
@@ -378,24 +376,23 @@ function SectionRow({
             )}
           </SortableList>
           {others.map((entry) => (
-            <div
-              key={entry.id}
-              className="flex rounded-md px-1.5 py-1 text-ink-3 hover:bg-hover hover:text-ink-2"
-            >
+            <div key={entry.id} className={styles.excludedEntry}>
               <Checkbox
                 checked={false}
                 disabled={readOnly}
                 label={
                   <>
-                    <span className="line-clamp-2">
+                    <span className={styles.clamp2}>
                       {entry.label || t("common.untitled")}
                     </span>
                     {entry.sub && (
-                      <span className="line-clamp-1 text-sm">{entry.sub}</span>
+                      <span className={styles.entrySubExcluded}>
+                        {entry.sub}
+                      </span>
                     )}
                   </>
                 }
-                className="min-w-0 flex-1"
+                className={styles.flexCheck}
                 onChange={() =>
                   update((d) =>
                     cvEdit.setEntry(d, profile, sid, entry.id, true),
@@ -452,13 +449,18 @@ function EntryRow({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: hovering a row only highlights its block on the page */}
       <div
         className={cn(
-          "group/row relative flex items-start gap-2 rounded-md px-1.5 py-1 transition-colors",
-          selected ? "bg-accent-soft" : "hover:bg-hover",
+          styles.outlineRow,
+          styles.outlineRowCompact,
+          selected && styles.outlineRowSelected,
         )}
         onMouseEnter={() => setHighlight(block)}
         onMouseLeave={() => setHighlight(null)}
       >
-        <Handle handle={handle} disabled={readOnly} className="top-1" />
+        <Handle
+          handle={handle}
+          disabled={readOnly}
+          className={styles.handleEntry}
+        />
         <Checkbox
           checked
           disabled={readOnly}
@@ -473,17 +475,15 @@ function EntryRow({
             scrollToBlock(block);
             if (hasDetails && !expanded) toggle();
           }}
-          className="min-w-0 flex-1 text-left"
+          className={styles.entryBtn}
           title={entry.sub ? `${entry.label} · ${entry.sub}` : entry.label}
         >
-          <span className="line-clamp-2">
+          <span className={styles.clamp2}>
             {entry.label || (
-              <em className="text-ink-3">{t("common.untitled")}</em>
+              <em className={styles.faint}>{t("common.untitled")}</em>
             )}
           </span>
-          {entry.sub && (
-            <span className="line-clamp-1 text-sm text-ink-3">{entry.sub}</span>
-          )}
+          {entry.sub && <span className={styles.entrySub}>{entry.sub}</span>}
         </button>
         {hasDetails && (
           <button
@@ -491,16 +491,16 @@ function EntryRow({
             aria-label={expanded ? t("editor.collapse") : t("editor.expand")}
             aria-expanded={expanded}
             onClick={toggle}
-            className={chevron}
+            className={styles.chevron}
           >
             <Icon name={expanded ? "chevronDown" : "chevronRight"} size="sm" />
           </button>
         )}
       </div>
       {expanded && hasDetails && (
-        <div className="mb-1.5 ml-3.5 border-l border-line">
+        <div className={styles.nestedBullets}>
           {entry.lines.length > 0 && (
-            <div className="my-1.5 flex flex-wrap gap-1 px-1.5">
+            <div className={styles.linePills}>
               {entry.lines.map((line) => (
                 <button
                   key={line.line}
@@ -520,10 +520,8 @@ function EntryRow({
                     )
                   }
                   className={cn(
-                    "h-6 rounded-full border px-2 text-xs transition-colors",
-                    line.hidden
-                      ? "border-dashed border-line-strong text-ink-3 line-through"
-                      : "border-line bg-surface text-ink-2 hover:border-line-strong",
+                    styles.linePill,
+                    line.hidden && styles.linePillHidden,
                   )}
                   title={
                     line.hidden
@@ -547,11 +545,11 @@ function EntryRow({
             }
           >
             {(bullet, bulletHandle) => (
-              <div className="group/row relative flex items-start gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-hover">
+              <div className={styles.outlineBulletRow}>
                 <Handle
                   handle={bulletHandle}
                   disabled={readOnly}
-                  className="top-1"
+                  className={styles.handleEntry}
                 />
                 <Checkbox
                   checked
@@ -568,14 +566,14 @@ function EntryRow({
                   onClick={() =>
                     focusField(bulletKey(sid, entry.id, bullet.id))
                   }
-                  className="line-clamp-2 min-w-0 flex-1 text-left text-ink-2"
+                  className={styles.bulletBtn}
                 >
                   {bullet.label || (
-                    <em className="text-ink-3">{t("editor.emptyPoint")}</em>
+                    <em className={styles.faint}>{t("editor.emptyPoint")}</em>
                   )}
                 </button>
                 {(bullet.local || bullet.adapted) && (
-                  <span className="flex h-[1lh] shrink-0 items-center">
+                  <span className={styles.bulletBadgeWrap}>
                     <span
                       title={
                         bullet.local
@@ -583,10 +581,10 @@ function EntryRow({
                           : t("editor.wordingAdaptedForThisCv")
                       }
                       className={cn(
-                        "rounded-xs px-1 text-2xs font-semibold",
+                        styles.bulletBadge,
                         bullet.local
-                          ? "bg-violet-soft text-violet"
-                          : "bg-accent-soft text-accent",
+                          ? styles.bulletBadgeLocal
+                          : styles.bulletBadgeAdapted,
                       )}
                     >
                       {bullet.local ? "CV" : t("editor.adapted")}
@@ -597,15 +595,12 @@ function EntryRow({
             )}
           </SortableList>
           {excluded.map((bullet) => (
-            <div
-              key={bullet.id}
-              className="flex rounded-md px-1.5 py-1 text-sm text-ink-3 hover:bg-hover"
-            >
+            <div key={bullet.id} className={styles.excludedBullet}>
               <Checkbox
                 checked={false}
                 disabled={readOnly}
-                className="min-w-0 flex-1"
-                label={<span className="line-clamp-2">{bullet.label}</span>}
+                className={styles.flexCheck}
+                label={<span className={styles.clamp2}>{bullet.label}</span>}
                 onChange={() =>
                   update((d) =>
                     cvEdit.setBullet(
@@ -626,12 +621,12 @@ function EntryRow({
               type="button"
               onClick={addBullet}
               title={t("editor.thePointWillExistIn")}
-              className="flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left text-sm text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+              className={styles.addBulletBtn}
             >
-              <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center">
+              <span className={styles.addBulletIcon}>
                 <Icon name="plus" size="sm" />
               </span>
-              {t("editor.addAPoint")}
+              {t("profile.addAPoint")}
             </button>
           )}
         </div>

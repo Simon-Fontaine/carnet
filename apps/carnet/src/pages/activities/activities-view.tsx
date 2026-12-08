@@ -29,22 +29,28 @@ import {
 } from "~/lib/actions";
 import { compact, monthTitle, startOf, today } from "~/lib/dates";
 import { needsOutcome } from "~/lib/insights";
+import { scrollBehavior } from "~/lib/media";
 import {
   type Activity,
   type ActivityKind,
   activityKinds,
   type FileRecord,
+  fileActivityId,
 } from "~/lib/types";
 import { activityInfo } from "~/lib/vocab";
 import { useHash } from "~/router";
+import styles from "./activities-view.module.css";
 
 function NewActivity({
   organisations,
+  empty,
   onCreated,
 }: {
   organisations: string[];
+  empty: boolean;
   onCreated: (id: string) => void;
 }) {
+  const [expanded, setExpanded] = useState(empty);
   const [kind, setKind] = useState<ActivityKind>("appointment");
   const [date, setDate] = useState(today());
   const [organisation, setOrganisation] = useState("");
@@ -54,60 +60,91 @@ function NewActivity({
       const id = createActivity({ kind, date, organisation, title });
       setTitle("");
       setOrganisation("");
+      setExpanded(false);
       toast(t("activities.activityAdded"));
       onCreated(id);
     });
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (title.trim()) submit();
-      }}
-      className="mb-8 rounded-lg border border-line bg-surface p-4 shadow-sm"
-    >
-      <Choices
-        label={t("activities.typeOfActivity")}
-        value={kind}
-        onChange={setKind}
-        className="mb-3"
-        options={activityKinds.map((k) => ({
-          value: k,
-          label: activityInfo[k].label,
-          tone: activityInfo[k].tone,
-        }))}
-      />
-      <div className="flex flex-wrap items-start gap-2">
-        <DateField value={date} onChange={setDate} className="w-full sm:w-36" />
-        <Input
-          value={organisation}
-          list="known-organisations"
-          placeholder={t("activities.organisationAgencySchool")}
-          aria-label={t("report.doc.col.organisation")}
-          onChange={(e) => setOrganisation(e.target.value)}
-          className="w-full sm:w-56"
-        />
-        <datalist id="known-organisations">
-          {organisations.map((o) => (
-            <option key={o} value={o} />
-          ))}
-        </datalist>
-        <Input
-          value={title}
-          placeholder={t("activities.whatIDidInA")}
-          aria-label={t("report.doc.col.activity")}
-          onChange={(e) => setTitle(e.target.value)}
-          className="w-full flex-1 sm:min-w-56"
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          icon="plus"
-          disabled={!title.trim()}
-        >
-          {t("common.add")}
-        </Button>
-      </div>
-    </form>
+    <>
+      {!expanded && (
+        <div className={styles.mobileAddWrap}>
+          <Button
+            variant="primary"
+            icon="plus"
+            aria-expanded={false}
+            onClick={() => setExpanded(true)}
+            className={styles.mobileAddBtn}
+          >
+            {t("activities.newActivity")}
+          </Button>
+        </div>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (title.trim()) submit();
+        }}
+        className={cn(styles.newForm, !expanded && styles.newFormCollapsed)}
+      >
+        <div className={styles.newFormHeader}>
+          <Choices
+            label={t("activities.typeOfActivity")}
+            value={kind}
+            onChange={setKind}
+            options={activityKinds.map((k) => ({
+              value: k,
+              label: activityInfo[k].label,
+              tone: activityInfo[k].tone,
+            }))}
+          />
+          {!empty && (
+            <button
+              type="button"
+              aria-label={t("common.close")}
+              onClick={() => setExpanded(false)}
+              className={styles.closeBtn}
+            >
+              <Icon name="x" size="sm" />
+            </button>
+          )}
+        </div>
+        <div className={styles.newFormRow}>
+          <DateField
+            value={date}
+            onChange={setDate}
+            className={styles.dateInput}
+          />
+          <Input
+            value={organisation}
+            list="known-organisations"
+            placeholder={t("activities.organisationAgencySchool")}
+            aria-label={t("report.doc.col.organisation")}
+            onChange={(e) => setOrganisation(e.target.value)}
+            className={styles.orgInput}
+          />
+          <datalist id="known-organisations">
+            {organisations.map((o) => (
+              <option key={o} value={o} />
+            ))}
+          </datalist>
+          <Input
+            value={title}
+            placeholder={t("activities.whatIDidInA")}
+            aria-label={t("report.doc.col.activity")}
+            onChange={(e) => setTitle(e.target.value)}
+            className={styles.titleInput}
+          />
+          <Button
+            type="submit"
+            variant="primary"
+            icon="plus"
+            disabled={!title.trim()}
+          >
+            {t("common.add")}
+          </Button>
+        </div>
+      </form>
+    </>
   );
 }
 
@@ -133,30 +170,26 @@ function ActivityRow({
   return (
     <li
       id={activity.id}
-      className={cn("scroll-mt-24 transition-colors", open && "bg-bg")}
+      className={cn(styles.rowItem, open && styles.rowItemOpen)}
     >
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-bg sm:gap-4"
+        className={styles.rowToggle}
       >
-        <div className="w-14 shrink-0 text-sm tabular-nums text-ink-2">
-          {compact(activity.date)}
-        </div>
-        <span
-          className={cn("size-2 shrink-0 rounded-full", dotTones[info.tone])}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="line-clamp-2 font-medium lg:line-clamp-1">
+        <div className={styles.rowDate}>{compact(activity.date)}</div>
+        <span className={cn(styles.dot, dotTones[info.tone])} />
+        <div className={styles.rowMain}>
+          <div className={styles.rowTitle}>
             {activity.title || t("common.untitled")}
           </div>
-          <div className="line-clamp-2 text-sm text-ink-2 lg:line-clamp-1">
+          <div className={styles.rowSub}>
             {info.label}
             {activity.organisation && ` · ${activity.organisation}`}
           </div>
           {(pendingOutcome || future) && (
-            <div className="mt-1 md:hidden">
+            <div className={styles.mobileBadge}>
               {pendingOutcome ? (
                 <Badge tone="amber">{t("common.outcomeToNote")}</Badge>
               ) : (
@@ -165,20 +198,17 @@ function ActivityRow({
             </div>
           )}
         </div>
-        <div className="hidden max-w-64 min-w-0 shrink text-right text-sm md:block">
+        <div className={styles.desktopOutcome}>
           {pendingOutcome ? (
             <Badge tone="amber">{t("common.outcomeToNote")}</Badge>
           ) : future ? (
             <Badge tone="blue">{t("activities.upcoming")}</Badge>
           ) : (
-            <span className="line-clamp-1 text-ink-2">{activity.outcome}</span>
+            <span className={styles.outcomeClamp}>{activity.outcome}</span>
           )}
         </div>
         {files.length > 0 && (
-          <span
-            className="flex items-center gap-0.5 text-sm text-ink-3"
-            title={t("activities.files")}
-          >
+          <span className={styles.fileCount} title={t("activities.files")}>
             <Icon name="link" size="sm" />
             {files.length}
           </span>
@@ -186,12 +216,12 @@ function ActivityRow({
         <Icon
           name={open ? "chevronDown" : "chevronRight"}
           size="sm"
-          className="text-ink-3"
+          className={styles.chevron}
         />
       </button>
       {open && (
-        <div className="grid grid-cols-1 gap-x-6 gap-y-3 px-4 pt-1 pb-5 md:grid-cols-2 md:pl-26">
-          <div className="grid grid-cols-[1fr_7rem] gap-x-6">
+        <div className={styles.detail}>
+          <div className={styles.dateTimeGrid}>
             <InlineDate
               label={t("common.date")}
               value={activity.date}
@@ -229,7 +259,7 @@ function ActivityRow({
             onSave={save("place")}
             placeholder={t("activities.addressCityOrVideoCall")}
           />
-          <div className="md:col-span-2">
+          <div className={styles.spanFull}>
             <InlineField
               label={t("activities.detail")}
               multiline
@@ -238,7 +268,7 @@ function ActivityRow({
               placeholder={t("activities.theUsefulFactsReferenceProgramme")}
             />
           </div>
-          <div className="md:col-span-2">
+          <div className={styles.spanFull}>
             <InlineField
               label={t("report.doc.col.outcome")}
               multiline
@@ -251,11 +281,9 @@ function ActivityRow({
               }
             />
           </div>
-          <div className="md:col-span-2">
-            <div className="mb-1 flex items-center justify-between">
-              <span className="text-sm text-ink-3">
-                {t("activities.proofs")}
-              </span>
+          <div className={styles.spanFull}>
+            <div className={styles.proofsHeader}>
+              <span className={styles.faintText}>{t("activities.proofs")}</span>
               <AddFileButton
                 activityId={activity.id}
                 date={activity.date}
@@ -265,12 +293,12 @@ function ActivityRow({
             {files.length ? (
               <FileList files={files} waitingByLabel={waitingByLabel} />
             ) : (
-              <p className="text-sm text-ink-3">
+              <p className={styles.faintText}>
                 {t("activities.invitationCertificateEMailAdd")}
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-2">
+          <div className={styles.detailActions}>
             <Button
               size="sm"
               variant="secondary"
@@ -310,6 +338,12 @@ function ActivityRow({
   );
 }
 
+const fold = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
 type ActivityFilter = "all" | "upcoming" | "outcome" | ActivityKind;
 
 export function ActivitiesView({
@@ -325,12 +359,14 @@ export function ActivitiesView({
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [query, setQuery] = useState("");
   const hash = useHash();
 
   // /activities#id opens that activity (links from Aujourd'hui).
   useEffect(() => {
     if (hash) {
       setFilter("all");
+      setQuery("");
       setOpen(hash);
     }
   }, [hash]);
@@ -349,14 +385,23 @@ export function ActivitiesView({
     [activities],
   );
 
+  const q = fold(query.trim());
   const visible = useMemo(() => {
-    if (filter === "all") return activities;
-    if (filter === "upcoming")
-      return activities.filter((a) => startOf(a.date) >= now);
-    if (filter === "outcome")
-      return activities.filter((a) => needsOutcome(a, now));
-    return activities.filter((a) => a.kind === filter);
-  }, [activities, filter, now]);
+    const byTab =
+      filter === "all"
+        ? activities
+        : filter === "upcoming"
+          ? activities.filter((a) => startOf(a.date) >= now)
+          : filter === "outcome"
+            ? activities.filter((a) => needsOutcome(a, now))
+            : activities.filter((a) => a.kind === filter);
+    if (!q) return byTab;
+    return byTab.filter((a) =>
+      fold(
+        `${a.title} ${a.organisation} ${a.place} ${a.detail} ${a.outcome} ${activityInfo[a.kind].label}`,
+      ).includes(q),
+    );
+  }, [activities, filter, now, q]);
 
   const months = new Map<string, Activity[]>();
   for (const activity of visible) {
@@ -368,63 +413,78 @@ export function ActivitiesView({
     <>
       <NewActivity
         organisations={organisations}
+        empty={activities.length === 0}
         onCreated={(id) => {
           setFilter("all");
           setOpen(id);
           setTimeout(
             () =>
-              document
-                .getElementById(id)
-                ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+              document.getElementById(id)?.scrollIntoView({
+                block: "center",
+                behavior: scrollBehavior(),
+              }),
             60,
           );
         }}
       />
       {activities.length > 0 && (
-        <div className="mb-5 flex flex-wrap gap-1.5">
-          <FilterChip
-            pressed={filter === "all"}
-            onClick={() => setFilter("all")}
-            count={activities.length}
-          >
-            {t("activities.all")}
-          </FilterChip>
-          {upcomingCount > 0 && (
+        <div className={styles.filterBar}>
+          <div className={styles.chips}>
             <FilterChip
-              pressed={filter === "upcoming"}
-              onClick={() =>
-                setFilter(filter === "upcoming" ? "all" : "upcoming")
-              }
-              tone="blue"
-              count={upcomingCount}
+              pressed={filter === "all"}
+              onClick={() => setFilter("all")}
+              count={activities.length}
             >
-              {t("activities.upcoming")}
+              {t("activities.all")}
             </FilterChip>
-          )}
-          {outcomeCount > 0 && (
-            <FilterChip
-              pressed={filter === "outcome"}
-              onClick={() =>
-                setFilter(filter === "outcome" ? "all" : "outcome")
-              }
-              tone="amber"
-              count={outcomeCount}
-            >
-              {t("common.outcomeToNote")}
-            </FilterChip>
-          )}
-          {usedKinds.length > 1 &&
-            usedKinds.map((kind) => (
+            {upcomingCount > 0 && (
               <FilterChip
-                key={kind}
-                pressed={filter === kind}
-                onClick={() => setFilter(filter === kind ? "all" : kind)}
-                tone={activityInfo[kind].tone}
-                count={activities.filter((a) => a.kind === kind).length}
+                pressed={filter === "upcoming"}
+                onClick={() =>
+                  setFilter(filter === "upcoming" ? "all" : "upcoming")
+                }
+                tone="blue"
+                count={upcomingCount}
               >
-                {activityInfo[kind].label}
+                {t("activities.upcoming")}
               </FilterChip>
-            ))}
+            )}
+            {outcomeCount > 0 && (
+              <FilterChip
+                pressed={filter === "outcome"}
+                onClick={() =>
+                  setFilter(filter === "outcome" ? "all" : "outcome")
+                }
+                tone="amber"
+                count={outcomeCount}
+              >
+                {t("common.outcomeToNote")}
+              </FilterChip>
+            )}
+            {usedKinds.length > 1 &&
+              usedKinds.map((kind) => (
+                <FilterChip
+                  key={kind}
+                  pressed={filter === kind}
+                  onClick={() => setFilter(filter === kind ? "all" : kind)}
+                  tone={activityInfo[kind].tone}
+                  count={activities.filter((a) => a.kind === kind).length}
+                >
+                  {activityInfo[kind].label}
+                </FilterChip>
+              ))}
+          </div>
+          <label className={styles.searchWrap}>
+            <span className="sr-only">{t("common.search")}</span>
+            <Icon name="search" size="sm" className={styles.searchIcon} />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("common.search")}
+              className={styles.searchInput}
+            />
+          </label>
         </div>
       )}
       {activities.length === 0 ? (
@@ -434,25 +494,33 @@ export function ActivitiesView({
       ) : visible.length === 0 ? (
         <Empty
           icon="search"
-          title={t("activities.noActivitiesInThisFilter")}
+          title={
+            q
+              ? t("common.nothingFor", { query: query.trim() })
+              : t("activities.noActivitiesInThisFilter")
+          }
           action={
-            <Button size="sm" onClick={() => setFilter("all")}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setFilter("all");
+                setQuery("");
+              }}
+            >
               {t("activities.showAll")}
             </Button>
           }
         />
       ) : (
         [...months.entries()].map(([month, items]) => (
-          <section key={month} className="mb-6">
-            <h2 className="mb-2 px-1 text-sm font-semibold text-ink-2">
-              {monthTitle(month)}
-            </h2>
-            <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+          <section key={month} className={styles.monthSection}>
+            <h2 className={styles.monthHeading}>{monthTitle(month)}</h2>
+            <ul className={styles.list}>
               {items.map((activity) => (
                 <ActivityRow
                   key={activity.id}
                   activity={activity}
-                  files={files.filter((f) => f.activityId === activity.id)}
+                  files={files.filter((f) => fileActivityId(f) === activity.id)}
                   waitingByLabel={waitingByLabel}
                   open={open === activity.id}
                   onToggle={() =>

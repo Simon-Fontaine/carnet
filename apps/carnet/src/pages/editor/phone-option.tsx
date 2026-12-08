@@ -2,6 +2,7 @@ import { Icon } from "~/components/icons";
 import { Checkbox } from "~/components/ui";
 import { t } from "~/i18n";
 import { Link } from "~/router";
+import styles from "./editor.module.css";
 
 /**
  * Whether a CV or a letter shows the phone number. Without a number in the
@@ -22,10 +23,7 @@ export function PhoneOption({
 }) {
   if (!hasPhone && !disabled)
     return (
-      <Link
-        href="/profile#contact"
-        className="inline-flex min-h-6 items-center gap-2 text-accent underline-offset-2 hover:underline"
-      >
+      <Link href="/profile#contact" className={styles.phoneLink}>
         <Icon name="plus" size="sm" />
         {t("editor.addAPhoneNumberTo")}
       </Link>

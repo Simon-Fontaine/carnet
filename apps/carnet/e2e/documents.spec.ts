@@ -1,9 +1,9 @@
 /**
  * Documents: the print view, multi-page CVs and letters (on screen and in
- * the PDF Chrome makes), each document's colour, and a name or a link
- * changed in the editor.
+ * the PDF Chrome makes), each document's colour, a name or a link changed
+ * in the editor, and two tabs editing at once.
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   draft,
   expect,
@@ -182,12 +182,20 @@ test("colours: favourites, a default, each document its own", async ({
     await expect
       .poll(async () => (await settings()).accents)
       .toContain("#225577");
+    await expect
+      .poll(async () => (await settings()).defaultAccent)
+      .toBe("#225577");
     await group.getByRole("radio", { name: "#225577" }).hover();
     await card
       .getByRole("button", { name: "Retirer #225577 des favoris" })
       .click();
     await expect.poll(async () => (await settings()).accents).toHaveLength(6);
     expect((await settings()).accents).not.toContain("#225577");
+
+    await group.getByRole("radio", { name: "Bordeaux" }).click();
+    await expect
+      .poll(async () => (await settings()).defaultAccent)
+      .toBe("#8c2f39");
 
     await group.getByLabel("Autre couleur").fill("#f5e050");
     await expect(
@@ -214,7 +222,7 @@ test("colours: favourites, a default, each document its own", async ({
     });
     await colours.getByRole("radio", { name: "Vert", exact: true }).click();
     await expect(
-      page.locator(".paper header .font-bold").first(),
+      page.locator(".paper .paper-name").first(),
       "the name takes the colour",
     ).toHaveCSS("color", "rgb(47, 107, 79)");
     await expect.poll(() => accentOf(cv.id)).toBe("#2f6b4f");
@@ -290,6 +298,60 @@ test("editor: a new name and a link survive the next save", async ({
   expect(await stored()).toMatchObject({
     title: "CV renommé",
     applicationId: application.id,
+  });
+});
+
+test("two tabs: each shows the other's edits, neither writes over them", async ({
+  page,
+  context,
+}) => {
+  const demo = await startDemo(page);
+  const cv = draft(demo, "cv");
+  const letter = draft(demo, "letter");
+  const saved = async (id: string) =>
+    JSON.stringify((await readStore(page)).documents.find((d) => d.id === id));
+  /** Types at the end of a text, and waits until the document is saved. */
+  const type = async (field: Locator, id: string, text: string) => {
+    await field.click();
+    await field.page().keyboard.press("Control+End");
+    await field.page().keyboard.type(text);
+    await expect.poll(() => saved(id)).toContain(text.trim());
+  };
+  const cvText = (tab: Page) => tab.locator(".paper [contenteditable]").nth(2);
+  const other = await context.newPage();
+
+  await test.step("the same document in both: each shows the other's text", async () => {
+    await open(page, `/editor/${cv.id}`);
+    await open(other, `/editor/${cv.id}`);
+    await type(cvText(page), cv.id, " alpha");
+    await expect(cvText(other)).toContainText("alpha");
+    await type(cvText(other), cv.id, " beta");
+    await expect(cvText(page)).toContainText("alpha beta");
+  });
+
+  await test.step("a tab that missed a save doesn't write over it", async () => {
+    const late = await context.newPage();
+    // It hears no other tab, like a tab asleep: what it holds gets older
+    // than what is saved.
+    await late.addInitScript(() => {
+      const Native = window.BroadcastChannel;
+      window.BroadcastChannel = class extends Native {
+        constructor(name: string) {
+          super(name);
+          this.addEventListener("message", (event) =>
+            event.stopImmediatePropagation(),
+          );
+        }
+      };
+    });
+    await open(late, `/editor/${letter.id}`);
+    await type(cvText(page), cv.id, " gamma");
+    const paragraph = late.locator(".paper [contenteditable]", {
+      hasText: letter.paragraphs[0].text.slice(0, 40),
+    });
+    await type(paragraph, letter.id, " delta");
+    expect(await saved(cv.id)).toContain("alpha beta gamma");
+    await expect(cvText(other)).toContainText("alpha beta gamma");
   });
 });
 
