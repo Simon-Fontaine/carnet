@@ -1,110 +1,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-
-/**
- * Tiny in-memory IndexedDB stub so store.ts and meta.ts can be exercised
- * deterministically in Node (including artificial write latency to test races).
- */
-const tables = new Map<string, Map<string, unknown>>();
-let putDelayMs = 0;
-
-function makeIdb() {
-  const getTable = (name: string) => {
-    let map = tables.get(name);
-    if (!map) {
-      map = new Map();
-      tables.set(name, map);
-    }
-    return map;
-  };
-  const db = {
-    objectStoreNames: {
-      contains: (name: string) => tables.has(name),
-    },
-    createObjectStore: (name: string) => {
-      getTable(name);
-    },
-    close: () => {},
-    onversionchange: null as (() => void) | null,
-    transaction: (storeName: string) => {
-      const table = getTable(storeName);
-      const tx = {
-        oncomplete: null as (() => void) | null,
-        onerror: null as (() => void) | null,
-        onabort: null as (() => void) | null,
-        error: null as Error | null,
-        objectStore: () => ({
-          get: (key: string) => {
-            const req = { result: undefined as unknown, error: null };
-            queueMicrotask(() => {
-              req.result = table.get(key);
-              tx.oncomplete?.();
-            });
-            return req;
-          },
-          put: (value: unknown, key: string) => {
-            const req = { result: key, error: null };
-            const finish = () => {
-              table.set(key, structuredClone(value));
-              tx.oncomplete?.();
-            };
-            if (putDelayMs > 0) setTimeout(finish, putDelayMs);
-            else queueMicrotask(finish);
-            return req;
-          },
-          delete: (key: string) => {
-            const req = { result: undefined, error: null };
-            queueMicrotask(() => {
-              table.delete(key);
-              tx.oncomplete?.();
-            });
-            return req;
-          },
-          getAllKeys: () => {
-            const req = { result: [] as string[], error: null };
-            queueMicrotask(() => {
-              req.result = [...table.keys()];
-              tx.oncomplete?.();
-            });
-            return req;
-          },
-          clear: () => {
-            const req = { result: undefined, error: null };
-            queueMicrotask(() => {
-              table.clear();
-              tx.oncomplete?.();
-            });
-            return req;
-          },
-        }),
-      };
-      return tx;
-    },
-  };
-  return {
-    open: () => {
-      const req = {
-        result: db,
-        error: null,
-        onupgradeneeded: null as (() => void) | null,
-        onsuccess: null as (() => void) | null,
-        onerror: null as (() => void) | null,
-        onblocked: null as (() => void) | null,
-      };
-      queueMicrotask(() => {
-        req.onupgradeneeded?.();
-        req.onsuccess?.();
-      });
-      return req;
-    },
-  };
-}
-
-// Install stub before importing modules that touch indexedDB lazily.
-Object.defineProperty(globalThis, "indexedDB", {
-  value: makeIdb(),
-  configurable: true,
-});
+import type { Revision } from "~/lib/db";
+import type { Store } from "~/lib/types";
+import { latency, tables } from "./fake-idb";
 
 const {
   afterSave,
@@ -124,10 +22,11 @@ const { connectFolder } = await import("~/lib/sync");
 const { cachePhotoBlob, hydratePhotos, resolvePhotoUrl } = await import(
   "~/lib/photos"
 );
+const { deepEqual, rebase } = await import("~/lib/rebase");
 
 describe("store & meta persistence races", () => {
   beforeEach(async () => {
-    putDelayMs = 0;
+    latency.put = 0;
     for (const map of tables.values()) map.clear();
     await loadStore();
     await loadMeta();
@@ -168,7 +67,7 @@ describe("store & meta persistence races", () => {
     };
     afterSave.add(listener);
     try {
-      putDelayMs = 20;
+      latency.put = 20;
       mutate((s) => {
         s.profile.name = "Stale edit";
       });
@@ -241,7 +140,7 @@ describe("store & meta persistence races", () => {
     assert.equal(getMeta().syncState, "conflict");
 
     // Simulate slow IDB write on setMeta immediately followed by loadMeta (as in sync.ts).
-    putDelayMs = 25;
+    latency.put = 25;
     setMeta({ syncState: "on", syncStamp: "fresh" });
     await loadMeta();
     assert.equal(getMeta().syncState, "on");
@@ -285,7 +184,7 @@ describe("store & meta persistence races", () => {
 
 describe("store structural sharing, shallowEqual & memoized indexes", () => {
   beforeEach(async () => {
-    putDelayMs = 0;
+    latency.put = 0;
     for (const map of tables.values()) map.clear();
     await loadStore();
   });
@@ -394,5 +293,159 @@ describe("store structural sharing, shallowEqual & memoized indexes", () => {
     const idx3 = getStoreIndexes(getStore());
     assert.notEqual(idx3, idx1);
     assert.equal(idx3.applicationsById.get(appId)?.company, "Acme Corp");
+  });
+});
+
+describe("two tabs, one data", () => {
+  beforeEach(async () => {
+    latency.put = 0;
+    for (const map of tables.values()) map.clear();
+    await loadStore();
+    await loadMeta();
+  });
+
+  const data = () => tables.get("data") ?? new Map<string, unknown>();
+  const saved = () => data().get("store") as Store;
+  const apply = (company: string) =>
+    createApplication({ company, position: "Dev", kind: "offer", lang: "en" });
+
+  /** Another tab saves its version; this one hasn't heard of it yet. */
+  function otherTabSaves(change: (store: Store) => void, epoch?: string) {
+    const store = structuredClone(saved());
+    change(store);
+    const rev = data().get("rev") as Revision | undefined;
+    data().set("store", store);
+    data().set("rev", {
+      epoch: epoch ?? rev?.epoch ?? "",
+      n: (rev?.n ?? 0) + 1,
+    });
+  }
+
+  it("saves its changes over another tab's save, and keeps that save", async () => {
+    apply("Here");
+    await flushed();
+    otherTabSaves((s) => {
+      s.applications.push({
+        ...s.applications[0],
+        id: "there",
+        company: "There",
+      });
+      s.profile.name = "Named there";
+    });
+    apply("Here again");
+    await flushed();
+    assert.deepEqual(
+      saved().applications.map((a) => a.company),
+      ["Here", "There", "Here again"],
+    );
+    assert.equal(saved().profile.name, "Named there");
+    assert.deepEqual(getStore(), saved());
+    assert.deepEqual(data().get("rev"), { epoch: "", n: 3 });
+  });
+
+  it("drops its changes to data another tab replaced as a whole", async () => {
+    apply("Here");
+    await flushed();
+    otherTabSaves((s) => {
+      s.applications = [];
+      s.profile.name = "Imported";
+    }, "import");
+    apply("Made on the data replaced");
+    await flushed();
+    assert.deepEqual(saved().applications, []);
+    assert.equal(saved().profile.name, "Imported");
+    assert.deepEqual(getStore(), saved());
+  });
+
+  it("keeps the facts another tab saved in meta", async () => {
+    setMeta({ syncStamp: "mine" });
+    await loadMeta();
+    const meta = tables.get("meta");
+    meta?.set("meta", {
+      ...(meta.get("meta") as object),
+      printGuideSeen: true,
+    });
+    setMeta({ lastBackupAt: "2026-12-08T10:00:00.000Z" });
+    await loadMeta();
+    assert.equal(getMeta().printGuideSeen, true);
+    assert.equal(getMeta().syncStamp, "mine");
+    assert.equal(getMeta().lastBackupAt, "2026-12-08T10:00:00.000Z");
+  });
+
+  it("puts two tabs' changes together item by item", () => {
+    const app = (id: string, company: string) =>
+      ({ id, company }) as Store["applications"][number];
+    const base = {
+      ...emptyStore("en"),
+      applications: [
+        app("a", "A"),
+        app("b", "B"),
+        app("c", "C"),
+        app("d", "D"),
+      ],
+    };
+    const mine = {
+      ...base,
+      // Changed, deleted, added here; "d" untouched.
+      applications: [
+        app("a", "A here"),
+        app("b", "B"),
+        app("d", "D"),
+        app("f", "F"),
+      ],
+      settings: { ...base.settings, staleDays: 7 },
+    };
+    const theirs = {
+      ...base,
+      // Changed there too, changed only there, added; "d" deleted.
+      applications: [
+        app("a", "A there"),
+        app("b", "B there"),
+        app("c", "C"),
+        app("e", "E"),
+      ],
+      profile: { ...base.profile, name: "Named there" },
+    };
+    const out = rebase(base, mine, theirs);
+    assert.deepEqual(
+      out.applications.map((a) => a.company),
+      ["A here", "B there", "E", "F"],
+    );
+    assert.equal(out.settings.staleDays, 7);
+    assert.equal(out.profile.name, "Named there");
+    assert.equal(out.activities, theirs.activities);
+  });
+
+  it("keeps a snapshot while a document points to it", () => {
+    const snapshot = {
+      profile: {},
+      photoSha: "",
+    } as unknown as Store["snapshots"][string];
+    const sent = (id: string) =>
+      ({
+        id,
+        frozen: { snapshotId: "s1", template: { id: "t", version: 1 } },
+      }) as unknown as Store["documents"][number];
+    const base = {
+      ...emptyStore("en"),
+      documents: [sent("d1")],
+      snapshots: { s1: snapshot },
+    };
+    // There, the only document sent with it was deleted, and it went too…
+    const theirs = { ...base, documents: [], snapshots: {} };
+    // …while here, another one was sent with the same content.
+    const mine = { ...base, documents: [sent("d1"), sent("d2")] };
+    const out = rebase(base, mine, theirs);
+    assert.deepEqual(
+      out.documents.map((d) => d.id),
+      ["d2"],
+    );
+    assert.deepEqual(Object.keys(out.snapshots), ["s1"]);
+  });
+
+  it("counts a key holding undefined as absent", () => {
+    assert.equal(deepEqual({ a: 1, b: undefined }, { a: 1 }), true);
+    assert.equal(deepEqual({ a: undefined }, { a: null }), false);
+    assert.equal(deepEqual({ a: 1 }, { a: 1, b: 2 }), false);
   });
 });

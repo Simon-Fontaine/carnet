@@ -71,11 +71,15 @@ export function getMeta(): Meta {
 
 export function setMeta(patch: Partial<Meta>) {
   meta = { ...meta, ...patch };
-  const snapshot = meta;
   for (const listener of listeners) listener();
+  // Only what changed here: another tab may have changed the rest since.
   writing = writing
     .then(async () => {
-      await idb.put("meta", "meta", snapshot);
+      await idb.update<Partial<Meta>>("meta", "meta", (saved) => ({
+        ...defaults,
+        ...saved,
+        ...patch,
+      }));
       broadcast({ type: "meta" });
     })
     .catch((error) => {

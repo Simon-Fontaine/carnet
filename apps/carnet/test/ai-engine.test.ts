@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+// The store saves in the background: to an IndexedDB in memory.
+import "./fake-idb";
 import {
   CONVERSATION_VERSION,
   migrateConversation,
@@ -33,56 +35,6 @@ import { emptyStore, getStore, mutate } from "~/lib/store";
 import type { Application, LetterDoc, Store } from "~/lib/types";
 
 function resetStore(next: Store) {
-  if (!("indexedDB" in globalThis)) {
-    // Minimal silent stub so background store saves don't log ReferenceError in Node tests.
-    Object.defineProperty(globalThis, "indexedDB", {
-      value: {
-        open: () => {
-          const req = {
-            result: {
-              objectStoreNames: { contains: () => true },
-              createObjectStore: () => {},
-              close: () => {},
-              onversionchange: null,
-              transaction: () => {
-                const tx = {
-                  oncomplete: null as (() => void) | null,
-                  onerror: null,
-                  onabort: null,
-                  error: null,
-                  objectStore: () => ({
-                    put: () => {
-                      const r = { result: undefined };
-                      queueMicrotask(() => tx.oncomplete?.());
-                      return r;
-                    },
-                    get: () => {
-                      const r = { result: undefined };
-                      queueMicrotask(() => tx.oncomplete?.());
-                      return r;
-                    },
-                    delete: () => {
-                      const r = { result: undefined };
-                      queueMicrotask(() => tx.oncomplete?.());
-                      return r;
-                    },
-                  }),
-                };
-                return tx;
-              },
-            },
-            onsuccess: null as (() => void) | null,
-            onupgradeneeded: null,
-            onerror: null,
-            onblocked: null,
-          };
-          queueMicrotask(() => req.onsuccess?.());
-          return req;
-        },
-      },
-      configurable: true,
-    });
-  }
   mutate((s) => {
     Object.assign(s, structuredClone(next));
   });
