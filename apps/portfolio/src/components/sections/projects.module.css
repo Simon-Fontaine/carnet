@@ -117,7 +117,7 @@
     height: 3rem;
     flex-shrink: 0;
     border-radius: var(--radius-tile);
-    background-color: #fff;
+    background-color: var(--plate);
     object-fit: contain;
     padding: 0.25rem;
   }

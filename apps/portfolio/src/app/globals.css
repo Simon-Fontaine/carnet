@@ -115,7 +115,7 @@
 
   /* The page takes html's background (base.css): white there, none on body. */
   html:has(.cv-sheet) {
-    background: #fff;
+    background: var(--doc-paper);
   }
 
   html:has(.cv-sheet) body {

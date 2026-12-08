@@ -8,7 +8,8 @@
    line     borders (line-strong: a firmer one)
    ink      text (ink-2, ink-3: quieter)
    accent   what can be acted on, or where you are (accent-ink: text on it)
-   desk     behind a document; shadow-rgb: the colour of shadows */
+   desk     behind a document; shadow-rgb: the colour of shadows
+   plate    behind a picture made for a white page: white in both themes */
 @layer tokens {
   :root {
     --bg: oklch(0.982 0.005 85);
@@ -37,6 +38,7 @@
     --red-soft: oklch(0.955 0.025 25);
     --red-press: oklch(0.47 0.17 27);
     --desk: oklch(0.93 0.008 80);
+    --plate: oklch(1 0 0);
     --shadow-rgb: 40 28 12;
     /* One motion curve for both apps: a quick start and a soft landing. */
     --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -72,6 +74,7 @@
     --red-soft: oklch(0.3 0.06 25);
     --red-press: oklch(0.68 0.14 25);
     --desk: oklch(0.15 0.005 60);
+    --plate: oklch(1 0 0);
     --shadow-rgb: 0 0 0;
     color-scheme: dark;
   }

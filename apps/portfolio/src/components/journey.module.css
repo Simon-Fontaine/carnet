@@ -166,7 +166,7 @@
     }
 
     &::backdrop {
-      background: oklch(0.15 0.01 55 / 0);
+      background: transparent;
       transition:
         background-color 240ms ease,
         overlay 240ms allow-discrete,
@@ -174,10 +174,10 @@
     }
 
     &[open]::backdrop {
-      background: oklch(0.15 0.01 55 / 0.45);
+      background: rgb(var(--shadow-rgb) / 0.45);
 
       @starting-style {
-        background: oklch(0.15 0.01 55 / 0);
+        background: transparent;
       }
     }
   }
