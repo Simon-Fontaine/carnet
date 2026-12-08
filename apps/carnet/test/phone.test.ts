@@ -11,6 +11,8 @@ import {
   isInternational,
   normalizePhone,
   parsePhone,
+  readPhone,
+  settlePhone,
 } from "~/lib/phone";
 import { emptyStore } from "~/lib/store";
 
@@ -137,6 +139,20 @@ describe("lib/phone", () => {
     assert.equal(normalizePhone("  on request ", "BE"), "on request");
     // Stays within the profile schema's 40 characters.
     assert.ok(normalizePhone("+999 123456789012345", "BE").length <= 40);
+  });
+
+  it("shows the number saved when a field is left on an unfinished code", () => {
+    const saved = "+32 470 12 34 56";
+    const shown = { country: "BE", text: "470 12 34 56" };
+    assert.deepEqual(readPhone(saved, "FR"), shown);
+    assert.deepEqual(settlePhone("+3", "BE", saved), shown);
+    assert.deepEqual(settlePhone("00", "FR", saved), shown);
+    assert.deepEqual(settlePhone("+", "BE", saved), shown);
+    // Nothing saved: an empty field, in the country shown.
+    assert.deepEqual(settlePhone("+3", "FR", ""), { country: "FR", text: "" });
+    // A number cleared on purpose stays empty; a typed one is grouped.
+    assert.deepEqual(settlePhone("", "BE", ""), { country: "BE", text: "" });
+    assert.deepEqual(settlePhone("0470123456", "BE", ""), shown);
   });
 });
 

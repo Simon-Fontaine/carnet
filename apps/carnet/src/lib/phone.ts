@@ -307,6 +307,22 @@ export function formatNational(iso: string, national: string): string {
   return parts.join(" ");
 }
 
+/** A phone field's country and national text for a stored value. */
+export function readPhone(value: string, fallback: string) {
+  const { country = fallback, national } = parsePhone(value, fallback);
+  return { country, text: formatNational(country, national) };
+}
+
+/**
+ * A phone field's country and text once left: the number typed, grouped.
+ * An unfinished code ("+3", "00") saved nothing: the saved number again.
+ */
+export function settlePhone(text: string, country: string, saved: string) {
+  if (isInternational(text)) return readPhone(saved, country);
+  const { national } = parsePhone(text, country);
+  return { country, text: formatNational(country, national) };
+}
+
 /** The stored form: "+32 470 12 34 56"; empty without a number. */
 export function formatPhone(iso: string, national: string): string {
   const country = byIso.get(iso);

@@ -669,6 +669,21 @@ test.describe("desktop light and dark", () => {
       await expect.poll(phoneOf).toBe("+49 470 12 34 56");
     });
 
+    await test.step("left on an unfinished code, the saved number shows", async () => {
+      await number.fill("+3");
+      await number.blur();
+      await expect(number).toHaveValue("470 12 34 56");
+      await expect(code).toHaveAccessibleName(named("Allemagne", "49"));
+      expect(await phoneOf()).toBe("+49 470 12 34 56");
+      // Cleared on purpose, the profile has no number any more.
+      await number.fill("");
+      await number.blur();
+      await expect.poll(phoneOf).toBeUndefined();
+      await number.fill("+49 470 12 34 56");
+      await number.blur();
+      await expect.poll(phoneOf).toBe("+49 470 12 34 56");
+    });
+
     await test.step("saved, and an older number loads untouched", async () => {
       await page.reload();
       await settled(page);

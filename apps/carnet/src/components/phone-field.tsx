@@ -24,18 +24,14 @@ import {
   formatPhone,
   isInternational,
   parsePhone,
+  readPhone,
   SUGGESTED,
+  settlePhone,
 } from "~/lib/phone";
 import { Icon } from "./icons";
 import { Floating, usePopover } from "./overlays";
 import styles from "./phone-field.module.css";
 import { Input } from "./ui";
-
-/** Country and national text for a stored value. */
-function read(value: string, fallback: string) {
-  const { country = fallback, national } = parsePhone(value, fallback);
-  return { country, text: formatNational(country, national) };
-}
 
 export function PhoneField({
   id,
@@ -52,7 +48,7 @@ export function PhoneField({
   className?: string;
 }) {
   const fallback = useMemo(defaultCountry, []);
-  const [state, setState] = useState(() => read(value ?? "", fallback));
+  const [state, setState] = useState(() => readPhone(value ?? "", fallback));
   const { country, text } = state;
   // The last value this field handed back: a different one came from elsewhere.
   const emitted = useRef(value ?? "");
@@ -69,7 +65,7 @@ export function PhoneField({
   useEffect(() => {
     if ((value ?? "") === emitted.current) return;
     emitted.current = value ?? "";
-    setState(read(value ?? "", fallback));
+    setState(readPhone(value ?? "", fallback));
   }, [value, fallback]);
 
   const emit = (iso: string, national: string) => {
@@ -135,11 +131,7 @@ export function PhoneField({
         value={text}
         onChange={(e) => type(e.target.value)}
         onBlur={() => {
-          if (!isInternational(text))
-            setState({
-              country,
-              text: formatNational(country, parsePhone(text, country).national),
-            });
+          setState(settlePhone(text, country, emitted.current));
           onBlur?.();
         }}
         className={styles.input}
