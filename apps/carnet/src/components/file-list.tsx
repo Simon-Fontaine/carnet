@@ -11,6 +11,7 @@ import { locale, t, tPlural } from "~/i18n";
 import {
   addToLibrary,
   deleteFile,
+  nameFromLabel,
   renameFile,
   restoreFile,
   uploadFile,
@@ -73,7 +74,9 @@ function RenameDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  const owner = useStore().profile.name;
   const [label, setLabel] = useState(file.label);
+  const name = nameFromLabel(owner, file, label.trim() || file.label);
   const save = () =>
     attempt(() => {
       renameFile(file.id, label);
@@ -84,7 +87,7 @@ function RenameDialog({
       open={open}
       onClose={onClose}
       title={t("common.rename")}
-      description={t("fileList.theFileWillBeNamed")}
+      description={name && t("fileList.theFileWillBeNamed", { name })}
       width="sm"
       footer={
         <>

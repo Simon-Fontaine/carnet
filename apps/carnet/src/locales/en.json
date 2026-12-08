@@ -782,7 +782,7 @@
   },
   "fileList.proofAdded": "Proof added",
   "fileList.somethingYouSent": "Something you sent",
-  "fileList.theFileWillBeNamed": "The file will be named First_Last_<name>.",
+  "fileList.theFileWillBeNamed": "The file will be named {name}.",
   "fileList.thePdfYouSentTo": "The PDF you sent, to add if you have it",
   "files.thisFileIsNoLonger": "This file is no longer in this browser. Restore a backup that has it.",
   "inlineField.edit": "Edit: {value}",

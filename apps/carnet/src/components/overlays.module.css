@@ -172,6 +172,7 @@
     font-size: var(--text-base);
     line-height: var(--leading-base);
     color: var(--ink-2);
+    overflow-wrap: anywhere;
   }
 
   .dialogClose {

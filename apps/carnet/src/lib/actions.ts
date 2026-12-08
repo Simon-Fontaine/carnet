@@ -766,15 +766,19 @@ export function addToLibrary(fileId: string): FileRecord | null {
   });
 }
 
+/** The name a file added here takes from its label (not a document's PDF). */
+export function nameFromLabel(owner: string, file: FileRecord, label: string) {
+  if (!file.sha || fileDocumentId(file)) return undefined;
+  return attachmentFileName(owner, label, extensionOf(file.name));
+}
+
 export function renameFile(id: string, label: string) {
   mutate((store) => {
-    const owner = store.profile.name;
     const file = store.files.find((f) => f.id === id);
     if (!file) throw new Error(t("common.fileNotFound"));
     file.label = label.trim() || file.label;
-    if (file.sha && !fileDocumentId(file)) {
-      file.name = attachmentFileName(owner, file.label, extensionOf(file.name));
-    }
+    const name = nameFromLabel(store.profile.name, file, file.label);
+    if (name) file.name = name;
   });
 }
 

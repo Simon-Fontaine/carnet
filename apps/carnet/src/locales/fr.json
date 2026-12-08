@@ -782,7 +782,7 @@
   },
   "fileList.proofAdded": "Preuve ajoutée",
   "fileList.somethingYouSent": "Une pièce envoyée",
-  "fileList.theFileWillBeNamed": "Le fichier s'appellera Prénom_Nom_<nom>.",
+  "fileList.theFileWillBeNamed": "Le fichier s'appellera {name}.",
   "fileList.thePdfYouSentTo": "Le PDF envoyé, à ajouter si vous l'avez",
   "files.thisFileIsNoLonger": "Ce fichier n'est plus dans ce navigateur. Restaurez une sauvegarde qui le contient.",
   "inlineField.edit": "Modifier : {value}",
